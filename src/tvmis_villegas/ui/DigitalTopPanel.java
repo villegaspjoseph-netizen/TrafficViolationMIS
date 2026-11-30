@@ -495,9 +495,15 @@ public class DigitalTopPanel extends JPanel {
         ivLabel.setFont(FONT_SMALL_B);
         ivLabel.setForeground(TEXT_DARK);
         String legalText = "This Temporary Operator's Permit (TOP) shall authorize the driver to operate a motor vehicle for a period of seventy-two (72) hours only. Further, all apprehensions are deemed admitted unless contested by filing a written contest within five (5) days from date of apprehension. However, failure of the driver to pay the corresponding penalty within fifteen (15) days from the date of apprehension shall cause the automatic suspension of his driver's license for a period of thirty (30) days from the date of apprehension, in addition to the fines and penalties prescribed hereunder. The LTO shall resolve any contested case within five (5) days from receipt of said written contest.";
-        JLabel legalTextLabel = new JLabel("<html>" + legalText.replace(" ", "&nbsp;") + "</html>");
+        JTextArea legalTextLabel = new JTextArea(legalText);
         legalTextLabel.setFont(FONT_SMALL);
         legalTextLabel.setForeground(TEXT_MUTED);
+        legalTextLabel.setBackground(new Color(241, 245, 249));
+        legalTextLabel.setLineWrap(true);
+        legalTextLabel.setWrapStyleWord(true);
+        legalTextLabel.setEditable(false);
+        legalTextLabel.setFocusable(false);
+        legalTextLabel.setBorder(BorderFactory.createEmptyBorder());
         JPanel legalInner = new JPanel(new BorderLayout(4, 0));
         legalInner.setBackground(new Color(241, 245, 249));
         legalInner.add(ivLabel, BorderLayout.WEST);
@@ -593,10 +599,17 @@ public class DigitalTopPanel extends JPanel {
         gbc.gridx = 2; gbc.gridy = row; gbc.gridwidth = 2;
         formCard.add(officerDetails, gbc);
 
-        // Add form card to scroll pane
+        // Add form card to scroll pane — vertical scroll only, no horizontal
         JScrollPane scrollPane = new JScrollPane(formCard);
         scrollPane.setBorder(BorderFactory.createEmptyBorder());
+        scrollPane.setHorizontalScrollBarPolicy(JScrollPane.HORIZONTAL_SCROLLBAR_NEVER);
+        scrollPane.setVerticalScrollBarPolicy(JScrollPane.VERTICAL_SCROLLBAR_AS_NEEDED);
         scrollPane.getVerticalScrollBar().setUnitIncrement(16);
+        // Constrain content width to viewport so text never forces horizontal scroll
+        scrollPane.getViewport().addChangeListener(e -> {
+            int vw = scrollPane.getViewport().getExtentSize().width;
+            formCard.setPreferredSize(new Dimension(vw, formCard.getPreferredSize().height));
+        });
         add(scrollPane, BorderLayout.CENTER);
 
         // Bottom action buttons

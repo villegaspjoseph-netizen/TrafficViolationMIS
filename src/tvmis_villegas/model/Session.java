@@ -59,10 +59,16 @@ public class Session {
     }
 
     public boolean isEnforcer() {
-        return "LTO Traffic Enforcer".equalsIgnoreCase(roleName);
+        // The canonical schema uses "LTO Traffic Enforcer"; some live databases
+        // store the shorter "LTO Enforcer", so accept both.
+        return "LTO Traffic Enforcer".equalsIgnoreCase(roleName)
+                || "LTO Enforcer".equalsIgnoreCase(roleName);
     }
 
     public boolean isPoliceDeputizedAgent() {
-        return "Deputized Police Officer".equalsIgnoreCase(roleName);
+        // "Deputized Police Officer" (schema) and "Police Deputized Agent"
+        // (live data) refer to the same role.
+        return "Deputized Police Officer".equalsIgnoreCase(roleName)
+                || "Police Deputized Agent".equalsIgnoreCase(roleName);
     }
 }

@@ -1,0 +1,140 @@
+package tvmis_villegas.dao;
+
+import java.sql.Connection;
+import java.sql.PreparedStatement;
+import java.sql.ResultSet;
+import java.sql.SQLException;
+import java.util.ArrayList;
+import java.util.List;
+import tvmis_villegas.model.Vehicle;
+
+public class VehicleDAO extends BaseDAO {
+
+    public List<Vehicle> listAll() {
+        List<Vehicle> list = new ArrayList<>();
+        String sql = "SELECT * FROM vehicles ORDER BY vehicle_id DESC";
+        try (Connection conn = conn(); PreparedStatement ps = conn.prepareStatement(sql);
+             ResultSet rs = ps.executeQuery()) {
+            while (rs.next()) list.add(map(rs));
+        } catch (SQLException e) { e.printStackTrace(); }
+        return list;
+    }
+
+    public Vehicle findById(int id) {
+        String sql = "SELECT * FROM vehicles WHERE vehicle_id = ?";
+        try (Connection conn = conn(); PreparedStatement ps = conn.prepareStatement(sql)) {
+            ps.setInt(1, id);
+            try (ResultSet rs = ps.executeQuery()) {
+                if (rs.next()) return map(rs);
+            }
+        } catch (SQLException e) { e.printStackTrace(); }
+        return null;
+    }
+
+    public Vehicle findByPlate(String plateNumber) {
+        String sql = "SELECT * FROM vehicles WHERE plate_number = ?";
+        try (Connection conn = conn(); PreparedStatement ps = conn.prepareStatement(sql)) {
+            ps.setString(1, plateNumber);
+            try (ResultSet rs = ps.executeQuery()) {
+                if (rs.next()) return map(rs);
+            }
+        } catch (SQLException e) { e.printStackTrace(); }
+        return null;
+    }
+
+    public List<Vehicle> listByViolator(int violatorId) {
+        List<Vehicle> list = new ArrayList<>();
+        String sql = "SELECT * FROM vehicles WHERE violator_id = ? ORDER BY vehicle_id DESC";
+        try (Connection conn = conn(); PreparedStatement ps = conn.prepareStatement(sql)) {
+            ps.setInt(1, violatorId);
+            try (ResultSet rs = ps.executeQuery()) {
+                while (rs.next()) list.add(map(rs));
+            }
+        } catch (SQLException e) { e.printStackTrace(); }
+        return list;
+    }
+
+    public List<Vehicle> search(String keyword) {
+        List<Vehicle> list = new ArrayList<>();
+        String sql = "SELECT * FROM vehicles WHERE plate_number LIKE ? OR vehicle_type LIKE ? OR brand LIKE ? ORDER BY vehicle_id DESC";
+        try (Connection conn = conn(); PreparedStatement ps = conn.prepareStatement(sql)) {
+            ps.setString(1, "%" + keyword + "%");
+            ps.setString(2, "%" + keyword + "%");
+            ps.setString(3, "%" + keyword + "%");
+            try (ResultSet rs = ps.executeQuery()) {
+                while (rs.next()) list.add(map(rs));
+            }
+        } catch (SQLException e) { e.printStackTrace(); }
+        return list;
+    }
+
+    public boolean create(Vehicle v) {
+        String sql = "INSERT INTO vehicles (violator_id, plate_number, vehicle_type, brand, model, color, is_active) VALUES (?,?,?,?,?,?,1)";
+        try (Connection conn = conn(); PreparedStatement ps = conn.prepareStatement(sql, PreparedStatement.RETURN_GENERATED_KEYS)) {
+            ps.setInt(1, v.getViolatorId());
+            ps.setString(2, v.getPlateNumber());
+            ps.setString(3, v.getVehicleType());
+            ps.setString(4, v.getBrand());
+            ps.setString(5, v.getModel());
+            ps.setString(6, v.getColor());
+            int rows = ps.executeUpdate();
+            if (rows > 0) {
+                try (ResultSet keys = ps.getGeneratedKeys()) { if (keys.next()) v.setVehicleId(keys.getInt(1)); }
+            }
+            return rows > 0;
+        } catch (SQLException e) { e.printStackTrace(); }
+        return false;
+    }
+
+    public boolean update(Vehicle v) {
+        String sql = "UPDATE vehicles SET violator_id=?, plate_number=?, vehicle_type=?, brand=?, model=?, color=?, is_active=? WHERE vehicle_id=?";
+        try (Connection conn = conn(); PreparedStatement ps = conn.prepareStatement(sql)) {
+            ps.setInt(1, v.getViolatorId());
+            ps.setString(2, v.getPlateNumber());
+            ps.setString(3, v.getVehicleType());
+            ps.setString(4, v.getBrand());
+            ps.setString(5, v.getModel());
+            ps.setString(6, v.getColor());
+            ps.setBoolean(7, v.isActive());
+            ps.setInt(8, v.getVehicleId());
+            return ps.executeUpdate() > 0;
+        } catch (SQLException e) { e.printStackTrace(); }
+        return false;
+    }
+
+    public boolean deactivate(int id) {
+        String sql = "UPDATE vehicles SET is_active=0 WHERE vehicle_id=?";
+        try (Connection conn = conn(); PreparedStatement ps = conn.prepareStatement(sql)) {
+            ps.setInt(1, id);
+            return ps.executeUpdate() > 0;
+        } catch (SQLException e) { e.printStackTrace(); }
+        return false;
+    }
+
+    public boolean plateExists(String plateNumber, int excludeId) {
+        String sql = excludeId > 0
+            ? "SELECT COUNT(*) FROM vehicles WHERE plate_number = ? AND vehicle_id <> ?"
+            : "SELECT COUNT(*) FROM vehicles WHERE plate_number = ?";
+        try (Connection conn = conn(); PreparedStatement ps = conn.prepareStatement(sql)) {
+            ps.setString(1, plateNumber);
+            if (excludeId > 0) ps.setInt(2, excludeId);
+            try (ResultSet rs = ps.executeQuery()) {
+                if (rs.next()) return rs.getInt(1) > 0;
+            }
+        } catch (SQLException e) { e.printStackTrace(); }
+        return false;
+    }
+
+    private Vehicle map(ResultSet rs) throws SQLException {
+        Vehicle v = new Vehicle();
+        v.setVehicleId(rs.getInt("vehicle_id"));
+        v.setViolatorId(rs.getInt("violator_id"));
+        v.setPlateNumber(rs.getString("plate_number"));
+        v.setVehicleType(rs.getString("vehicle_type"));
+        v.setBrand(rs.getString("brand"));
+        v.setModel(rs.getString("model"));
+        v.setColor(rs.getString("color"));
+        v.setActive(rs.getInt("is_active") == 1);
+        return v;
+    }
+}

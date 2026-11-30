@@ -44,13 +44,30 @@ public class PersonnelDAO extends BaseDAO {
         return list;
     }
 
+    /**
+     * Returns the next personnel_id, used to suggest a human-readable Employee ID.
+     */
+    public int nextId() {
+        String sql = "SELECT COALESCE(MAX(personnel_id), 0) + 1 FROM personnel";
+        try (Connection conn = conn(); PreparedStatement ps = conn.prepareStatement(sql);
+             ResultSet rs = ps.executeQuery()) {
+            if (rs.next()) return rs.getInt(1);
+        } catch (SQLException e) { e.printStackTrace(); }
+        return 1;
+    }
+
     public boolean create(Personnel p) {
-        String sql = "INSERT INTO personnel (full_name, contact_number, address, position) VALUES (?,?,?,?)";
+        String sql = "INSERT INTO personnel "
+                + "(full_name, employee_id, email, contact_number, office_branch, address, position) "
+                + "VALUES (?,?,?,?,?,?,?)";
         try (Connection conn = conn(); PreparedStatement ps = conn.prepareStatement(sql, PreparedStatement.RETURN_GENERATED_KEYS)) {
             ps.setString(1, p.getFullName());
-            ps.setString(2, p.getContactNumber());
-            ps.setString(3, p.getAddress());
-            ps.setString(4, p.getPosition());
+            ps.setString(2, p.getEmployeeId());
+            ps.setString(3, p.getEmail());
+            ps.setString(4, p.getContactNumber());
+            ps.setString(5, p.getOfficeBranch());
+            ps.setString(6, p.getAddress());
+            ps.setString(7, p.getPosition());
             int rows = ps.executeUpdate();
             if (rows > 0) {
                 try (ResultSet keys = ps.getGeneratedKeys()) { if (keys.next()) p.setPersonnelId(keys.getInt(1)); }
@@ -61,13 +78,20 @@ public class PersonnelDAO extends BaseDAO {
     }
 
     public boolean update(Personnel p) {
-        String sql = "UPDATE personnel SET full_name=?, contact_number=?, address=?, position=? WHERE personnel_id=?";
+        // COALESCE keeps the stored employee id / email / office when a caller
+        // (for example the Personnel panel) does not supply them.
+        String sql = "UPDATE personnel SET full_name=?, contact_number=?, address=?, position=?, "
+                + "employee_id=COALESCE(?, employee_id), email=COALESCE(?, email), "
+                + "office_branch=COALESCE(?, office_branch) WHERE personnel_id=?";
         try (Connection conn = conn(); PreparedStatement ps = conn.prepareStatement(sql)) {
             ps.setString(1, p.getFullName());
             ps.setString(2, p.getContactNumber());
             ps.setString(3, p.getAddress());
             ps.setString(4, p.getPosition());
-            ps.setInt(5, p.getPersonnelId());
+            ps.setString(5, p.getEmployeeId());
+            ps.setString(6, p.getEmail());
+            ps.setString(7, p.getOfficeBranch());
+            ps.setInt(8, p.getPersonnelId());
             return ps.executeUpdate() > 0;
         } catch (SQLException e) { e.printStackTrace(); }
         return false;
@@ -77,7 +101,10 @@ public class PersonnelDAO extends BaseDAO {
         Personnel p = new Personnel();
         p.setPersonnelId(rs.getInt("personnel_id"));
         p.setFullName(rs.getString("full_name"));
+        p.setEmployeeId(rs.getString("employee_id"));
+        p.setEmail(rs.getString("email"));
         p.setContactNumber(rs.getString("contact_number"));
+        p.setOfficeBranch(rs.getString("office_branch"));
         p.setAddress(rs.getString("address"));
         p.setPosition(rs.getString("position"));
         return p;

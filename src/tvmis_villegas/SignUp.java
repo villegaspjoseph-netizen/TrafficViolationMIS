@@ -1,10 +1,22 @@
-/*
- * Click nbfs://nbhost/SystemFileSystem/Templates/Licenses/license-default.txt to change this license
- * Click nbfs://nbhost/SystemFileSystem/Templates/GUIForms/JFrame.java to edit this template
- */
 package tvmis_villegas;
 
+import javax.swing.*;
+import javax.swing.plaf.basic.BasicPasswordFieldUI;
+import javax.swing.plaf.basic.BasicTextFieldUI;
+import java.awt.*;
+import java.awt.event.ActionEvent;
+
 /**
+ * TVMIS personnel registration screen.
+ *
+ * The layout mirrors the official portal: the same night-checkpoint chrome as
+ * the login screen, a "Register/Sign up" heading, and a "Personnel Information"
+ * form with translucent fields, dark combo boxes and a terms checkbox.
+ *
+ * The form writes to the {@code personnel} and {@code users} tables. The
+ * {@code personnel.employee_id}, {@code personnel.email} and
+ * {@code personnel.office_branch} columns are created automatically by
+ * {@link tvmis_villegas.db.DatabaseConnection} when an older database is used.
  *
  * @author Dell
  */
@@ -12,15 +24,32 @@ public class SignUp extends javax.swing.JFrame {
 
     private static final java.util.logging.Logger logger = java.util.logging.Logger.getLogger(SignUp.class.getName());
 
+    private static final int W = 900;
+    private static final int H = 800;
+
+    private static final Color CREAM = new Color(242, 227, 196);
+    private static final Color MUTED = new Color(198, 210, 223);
+
+    private static final Font F_LABEL = new Font("Courier New", Font.BOLD, 14);
+    private static final Font F_HEAD = new Font("Arial Black", Font.BOLD, 22);
+
+    private static final int LABEL_X = 10;
+    private static final int LABEL_W = 180;
+    private static final int FIELD_X = 200;
+    private static final int FIELD_W = 270;
+    private static final int ROW_H = 27;
+    private static final int STEP = 36;
+
     private javax.swing.JTextField txtFullName;
+    private javax.swing.JTextField txtEmployeeId;
+    private javax.swing.JTextField txtEmail;
     private javax.swing.JTextField txtContact;
-    private javax.swing.JTextField txtAddress;
-    private javax.swing.JTextField txtPosition;
     private javax.swing.JTextField txtUsername;
     private javax.swing.JPasswordField txtPassword;
     private javax.swing.JPasswordField txtConfirmPassword;
     private javax.swing.JComboBox<String> cmbRole;
-    private javax.swing.JLabel lblPersonnelId;
+    private javax.swing.JComboBox<String> cmbOffice;
+    private javax.swing.JCheckBox chkTerms;
     private javax.swing.JButton btnRegister;
     private javax.swing.JButton btnBack;
 
@@ -31,29 +60,31 @@ public class SignUp extends javax.swing.JFrame {
         initComponents();
         setLocationRelativeTo(null);
         loadRoles();
-        generatePersonnelId();
+        generateEmployeeId();
     }
 
     private void loadRoles() {
         cmbRole.removeAllItems();
+        cmbRole.addItem("");
         try {
             java.util.List<tvmis_villegas.model.Role> roles = new tvmis_villegas.dao.RoleDAO().listAll();
             for (tvmis_villegas.model.Role r : roles) {
                 cmbRole.addItem(r.getRoleName());
             }
         } catch (Exception e) {
-            cmbRole.addItem("LTO Traffic Enforcer");
+            cmbRole.addItem("Administrator");
             cmbRole.addItem("LTO Field Officer");
-            cmbRole.addItem("Deputized Police Officer");
+            cmbRole.addItem("LTO Enforcer");
+            cmbRole.addItem("Police Deputized Agent");
         }
     }
 
-    private void generatePersonnelId() {
+    private void generateEmployeeId() {
         try {
-            int nextId = new tvmis_villegas.dao.PersonnelDAO().listAll().size() + 1;
-            lblPersonnelId.setText("P-" + String.format("%04d", nextId));
+            int nextId = new tvmis_villegas.dao.PersonnelDAO().nextId();
+            txtEmployeeId.setText("EMP-" + String.format("%04d", nextId));
         } catch (Exception e) {
-            lblPersonnelId.setText( "P-0001");
+            txtEmployeeId.setText("EMP-0001");
         }
     }
 
@@ -61,169 +92,171 @@ public class SignUp extends javax.swing.JFrame {
 
         setDefaultCloseOperation(javax.swing.WindowConstants.DISPOSE_ON_CLOSE);
         setTitle("TVMIS - Personnel Registration");
-        setSize(500, 620);
         setResizable(false);
 
-        javax.swing.JPanel panel = new javax.swing.JPanel();
-        panel.setBackground(new java.awt.Color(240, 243, 248));
-        panel.setBorder(javax.swing.BorderFactory.createEmptyBorder(20, 20, 20, 20));
+        // Reuse the login screen's painted night-checkpoint chrome (header band,
+        // title band, seals and left-side shading) so both screens match.
+        login.LoginBackground background = new login.LoginBackground();
+        background.setLayout(null);
+        background.setPreferredSize(new Dimension(W, H));
+        setContentPane(background);
 
-        javax.swing.JLabel title = new javax.swing.JLabel("Personnel Registration");
-        title.setFont(new java.awt.Font("Segoe UI", java.awt.Font.BOLD, 20));
-        title.setForeground(new java.awt.Color(14, 42, 71));
+        // ================= OFFICIAL HEADER =================
+        background.add(login.label("Republic of The Philippines",
+                new Font("Segoe UI", Font.BOLD, 17), Color.WHITE, 94, 21, 430, 24));
+        background.add(login.label("Land Transportation Office",
+                new Font("Segoe UI", Font.ITALIC, 14), new Color(224, 232, 240), 94, 45, 430, 22));
 
-        javax.swing.JLabel subtitle = new javax.swing.JLabel("Create a new LTO personnel account");
-        subtitle.setFont(new java.awt.Font("Segoe UI", java.awt.Font.PLAIN, 13));
-        subtitle.setForeground(new java.awt.Color(100, 116, 139));
+        // ================= TITLE BAND =================
+        background.add(login.label("Traffic Violation Management Information System",
+                new Font("Segoe UI", Font.BOLD, 27), Color.WHITE, 30, 119, 840, 40));
 
-        javax.swing.JLabel lblPid = new javax.swing.JLabel("Personnel ID (auto):");
-        lblPid.setFont(new java.awt.Font("Segoe UI", java.awt.Font.BOLD, 13));
-        lblPid.setForeground(new java.awt.Color(31, 41, 55));
-        lblPersonnelId = new javax.swing.JLabel("P-0001");
-        lblPersonnelId.setFont(new java.awt.Font("Segoe UI", java.awt.Font.PLAIN, 13));
-        lblPersonnelId.setForeground(new java.awt.Color(37, 99, 235));
+        JLabel subtitle = new JLabel("<html>Authorized portal for traffic law enforcement, citation recording,<br>"
+                + "adjudications, and official clearance verification.</html>");
+        subtitle.setFont(new Font("Segoe UI", Font.PLAIN, 13));
+        subtitle.setForeground(MUTED);
+        subtitle.setBounds(32, 164, 730, 44);
+        background.add(subtitle);
 
-        javax.swing.JLabel lblName = new javax.swing.JLabel("Full Name:");
-        lblName.setFont(new java.awt.Font("Segoe UI", java.awt.Font.BOLD, 13));
-        lblName.setForeground(new java.awt.Color(31, 41, 55));
-        txtFullName = new javax.swing.JTextField();
-        txtFullName.setPreferredSize(new java.awt.Dimension(400, 36));
+        // ================= REGISTER HEADING =================
+        background.add(login.label("Register/Sign up", F_HEAD, Color.WHITE, 28, 248, 540, 36));
+        background.add(login.label("Create an account to access Traffic Violation Management Information System",
+                new Font("Segoe UI", Font.PLAIN, 12), MUTED, 30, 286, 640, 20));
+        background.add(login.label("Personnel Information",
+                new Font("Arial Black", Font.BOLD, 18), Color.WHITE, 38, 314, 400, 30));
 
-        javax.swing.JLabel lblContact = new javax.swing.JLabel("Contact Number:");
-        lblContact.setFont(new java.awt.Font("Segoe UI", java.awt.Font.BOLD, 13));
-        lblContact.setForeground(new java.awt.Color(31, 41, 55));
-        txtContact = new javax.swing.JTextField();
-        txtContact.setPreferredSize(new java.awt.Dimension(400, 36));
+        // ================= FORM =================
+        int y = 360;
 
-        javax.swing.JLabel lblAddr = new javax.swing.JLabel("Address:");
-        lblAddr.setFont(new java.awt.Font("Segoe UI", java.awt.Font.BOLD, 13));
-        lblAddr.setForeground(new java.awt.Color(31, 41, 55));
-        txtAddress = new javax.swing.JTextField();
-        txtAddress.setPreferredSize(new java.awt.Dimension(400, 36));
+        txtFullName = textField();
+        addRow(background, "Full name :", txtFullName, y);
+        y += STEP;
 
-        javax.swing.JLabel lblPos = new javax.swing.JLabel("Position:");
-        lblPos.setFont(new java.awt.Font("Segoe UI", java.awt.Font.BOLD, 13));
-        lblPos.setForeground(new java.awt.Color(31, 41, 55));
-        txtPosition = new javax.swing.JTextField();
-        txtPosition.setPreferredSize(new java.awt.Dimension(400, 36));
+        txtEmployeeId = textField();
+        addRow(background, "Employee Id :", txtEmployeeId, y);
+        y += STEP;
 
-        javax.swing.JLabel lblUser = new javax.swing.JLabel("Username:");
-        lblUser.setFont(new java.awt.Font("Segoe UI", java.awt.Font.BOLD, 13));
-        lblUser.setForeground(new java.awt.Color(31, 41, 55));
-        txtUsername = new javax.swing.JTextField();
-        txtUsername.setPreferredSize(new java.awt.Dimension(400, 36));
+        cmbRole = new javax.swing.JComboBox<>(new String[]{""});
+        login.styleCombo(cmbRole, "Select System User Role");
+        addRow(background, "System User Role:", cmbRole, y);
+        y += STEP;
 
-        javax.swing.JLabel lblPass = new javax.swing.JLabel("Password:");
-        lblPass.setFont(new java.awt.Font("Segoe UI", java.awt.Font.BOLD, 13));
-        lblPass.setForeground(new java.awt.Color(31, 41, 55));
-        txtPassword = new javax.swing.JPasswordField();
-        txtPassword.setPreferredSize(new java.awt.Dimension(400, 36));
+        cmbOffice = new javax.swing.JComboBox<>(new String[]{
+            "", "LTO Central Office", "LTO Regional Office",
+            "LTO District Office", "LTO Extension Office"
+        });
+        login.styleCombo(cmbOffice, "Select Office / Branch");
+        addRow(background, "Office/ Branch :", cmbOffice, y);
+        y += STEP;
 
-        javax.swing.JLabel lblConfirm = new javax.swing.JLabel("Confirm Password:");
-        lblConfirm.setFont(new java.awt.Font("Segoe UI", java.awt.Font.BOLD, 13));
-        lblConfirm.setForeground(new java.awt.Color(31, 41, 55));
-        txtConfirmPassword = new javax.swing.JPasswordField();
-        txtConfirmPassword.setPreferredSize(new java.awt.Dimension(400, 36));
+        txtEmail = textField();
+        addRow(background, "Email Address :", txtEmail, y);
+        y += STEP;
 
-        javax.swing.JLabel lblRole = new javax.swing.JLabel("Assign Role:");
-        lblRole.setFont(new java.awt.Font("Segoe UI", java.awt.Font.BOLD, 13));
-        lblRole.setForeground(new java.awt.Color(31, 41, 55));
-        cmbRole = new javax.swing.JComboBox<>();
-        cmbRole.setPreferredSize(new java.awt.Dimension(400, 36));
+        txtContact = textField();
+        addRow(background, "Contact Number :", txtContact, y);
+        y += STEP;
 
-        btnRegister = new javax.swing.JButton("Register Account");
-        btnRegister.setBackground(new java.awt.Color(37, 99, 235));
-        btnRegister.setForeground(java.awt.Color.WHITE);
-        btnRegister.setFont(new java.awt.Font("Segoe UI", java.awt.Font.BOLD, 14));
-        btnRegister.setFocusPainted(false);
-        btnRegister.setBorderPainted(false);
-        btnRegister.setPreferredSize(new java.awt.Dimension(400, 40));
+        txtUsername = textField();
+        addRow(background, "Username :", txtUsername, y);
+        y += STEP;
+
+        txtPassword = passwordField();
+        addRow(background, "Password :", txtPassword, y);
+        y += STEP;
+
+        txtConfirmPassword = passwordField();
+        addRow(background, "Confirm Password :", txtConfirmPassword, y);
+        y += STEP;
+
+        // ================= TERMS =================
+        chkTerms = new javax.swing.JCheckBox("Terms and Conditions");
+        chkTerms.setOpaque(false);
+        chkTerms.setForeground(new Color(214, 224, 235));
+        chkTerms.setFont(new Font("Segoe UI", Font.PLAIN, 12));
+        chkTerms.setFocusPainted(false);
+        chkTerms.setIcon(new CheckBoxIcon(false));
+        chkTerms.setSelectedIcon(new CheckBoxIcon(true));
+        chkTerms.setBounds(FIELD_X, y + 6, 320, 22);
+        background.add(chkTerms);
+
+        // ================= BUTTONS =================
+        btnRegister = new login.LoginButton("Register");
+        btnRegister.setBounds(FIELD_X, y + 38, FIELD_W, 34);
         btnRegister.addActionListener(this::btnRegisterActionPerformed);
+        background.add(btnRegister);
 
-        btnBack = new javax.swing.JButton("Back to Login");
-        btnBack.setBackground(java.awt.Color.WHITE);
-        btnBack.setForeground(new java.awt.Color(31, 41, 55));
-        btnBack.setFont(new java.awt.Font("Segoe UI", java.awt.Font.PLAIN, 13));
-        btnBack.setFocusPainted(false);
-        btnBack.setBorder(javax.swing.BorderFactory.createLineBorder(new java.awt.Color(222, 226, 232), 1));
-        btnBack.setPreferredSize(new java.awt.Dimension(400, 36));
+        btnBack = new login.LoginButton("Back to Login");
+        btnBack.setFont(new Font("Segoe UI", Font.PLAIN, 12));
+        btnBack.setBounds(735, y + 40, 120, 30);
         btnBack.addActionListener(this::btnBackActionPerformed);
+        background.add(btnBack);
 
-        javax.swing.GroupLayout layout = new javax.swing.GroupLayout(panel);
-        panel.setLayout(layout);
-        layout.setAutoCreateGaps(true);
-        layout.setAutoCreateContainerGaps(true);
-
-        layout.setHorizontalGroup(
-            layout.createSequentialGroup()
-                .addGroup(layout.createParallelGroup(javax.swing.GroupLayout.Alignment.CENTER)
-                    .addComponent(title)
-                    .addComponent(subtitle)
-                    .addComponent(createFieldRow(lblPid, lblPersonnelId), 400, 400, 400)
-                    .addComponent(createFieldRow(lblName, txtFullName), 400, 400, 400)
-                    .addComponent(createFieldRow(lblContact, txtContact), 400, 400, 400)
-                    .addComponent(createFieldRow(lblAddr, txtAddress), 400, 400, 400)
-                    .addComponent(createFieldRow(lblPos, txtPosition), 400, 400, 400)
-                    .addComponent(createFieldRow(lblUser, txtUsername), 400, 400, 400)
-                    .addComponent(createFieldRow(lblPass, txtPassword), 400, 400, 400)
-                    .addComponent(createFieldRow(lblConfirm, txtConfirmPassword), 400, 400, 400)
-                    .addComponent(createFieldRow(lblRole, cmbRole), 400, 400, 400)
-                    .addComponent(btnRegister)
-                    .addComponent(btnBack)
-                )
-        );
-        layout.setVerticalGroup(
-            layout.createSequentialGroup()
-                .addComponent(title)
-                .addPreferredGap(javax.swing.LayoutStyle.ComponentPlacement.RELATED)
-                .addComponent(subtitle)
-                .addGap(15, 15, 15)
-                .addComponent(createFieldRow(lblPid, lblPersonnelId), 30, 30, 30)
-                .addComponent(createFieldRow(lblName, txtFullName), 40, 40, 40)
-                .addComponent(createFieldRow(lblContact, txtContact), 40, 40, 40)
-                .addComponent(createFieldRow(lblAddr, txtAddress), 40, 40, 40)
-                .addComponent(createFieldRow(lblPos, txtPosition), 40, 40, 40)
-                .addComponent(createFieldRow(lblUser, txtUsername), 40, 40, 40)
-                .addComponent(createFieldRow(lblPass, txtPassword), 40, 40, 40)
-                .addComponent(createFieldRow(lblConfirm, txtConfirmPassword), 40, 40, 40)
-                .addComponent(createFieldRow(lblRole, cmbRole), 40, 40, 40)
-                .addGap(15, 15, 15)
-                .addComponent(btnRegister)
-                .addGap(10, 10, 10)
-                .addComponent(btnBack)
-        );
-
-        getContentPane().add(panel);
+        getRootPane().setDefaultButton(btnRegister);
         pack();
         setLocationRelativeTo(null);
     }
 
-    private javax.swing.JPanel createFieldRow(javax.swing.JLabel label, javax.swing.JComponent field) {
-        javax.swing.JPanel row = new javax.swing.JPanel(new java.awt.BorderLayout(8, 0));
-        row.setBackground(new java.awt.Color(240, 243, 248));
-        row.add(label, java.awt.BorderLayout.WEST);
-        row.add(field, java.awt.BorderLayout.CENTER);
-        return row;
+    /**
+     * A borderless text field whose background is painted by its FieldBox.
+     * The Basic UI is required because Nimbus paints its own field background
+     * even when the component is non-opaque.
+     */
+    private static javax.swing.JTextField textField() {
+        javax.swing.JTextField field = new javax.swing.JTextField();
+        field.setUI(new BasicTextFieldUI());
+        return field;
     }
 
-    private void btnRegisterActionPerformed(java.awt.event.ActionEvent evt) {
+    private static javax.swing.JPasswordField passwordField() {
+        javax.swing.JPasswordField field = new javax.swing.JPasswordField();
+        field.setUI(new BasicPasswordFieldUI());
+        return field;
+    }
+
+    private void addRow(java.awt.Container parent, String labelText, javax.swing.JComponent field, int y) {
+        JLabel label = new JLabel(labelText);
+        label.setFont(F_LABEL);
+        label.setForeground(CREAM);
+        label.setHorizontalAlignment(SwingConstants.RIGHT);
+        label.setBounds(LABEL_X, y, LABEL_W, ROW_H);
+        parent.add(label);
+
+        login.FieldBox box = login.wrap(field);
+        box.setBounds(FIELD_X, y, FIELD_W, ROW_H);
+        parent.add(box);
+    }
+
+    private void btnRegisterActionPerformed(ActionEvent evt) {
         String fullName = txtFullName.getText().trim();
+        String employeeId = txtEmployeeId.getText().trim();
+        String roleName = selectedItem(cmbRole);
+        String office = selectedItem(cmbOffice);
+        String email = txtEmail.getText().trim();
         String contact = txtContact.getText().trim();
-        String address = txtAddress.getText().trim();
-        String position = txtPosition.getText().trim();
         String username = txtUsername.getText().trim();
         String password = new String(txtPassword.getPassword());
         String confirm = new String(txtConfirmPassword.getPassword());
-        String roleName = (String) cmbRole.getSelectedItem();
 
-        if (fullName.isEmpty() || contact.isEmpty() || address.isEmpty() || position.isEmpty()
-            || username.isEmpty() || password.isEmpty() || confirm.isEmpty()) {
+        if (fullName.isEmpty() || employeeId.isEmpty() || roleName.isEmpty() || office.isEmpty()
+                || email.isEmpty() || contact.isEmpty() || username.isEmpty()
+                || password.isEmpty() || confirm.isEmpty()) {
             showMsg("Please fill in all fields.", false);
+            return;
+        }
+
+        if (!email.matches("^[^@\\s]+@[^@\\s]+\\.[^@\\s]+$")) {
+            showMsg("Please enter a valid email address.", false);
             return;
         }
 
         if (!password.equals(confirm)) {
             showMsg("Password and confirm password do not match.", false);
+            return;
+        }
+
+        if (!chkTerms.isSelected()) {
+            showMsg("Please accept the Terms and Conditions to continue.", false);
             return;
         }
 
@@ -241,32 +274,49 @@ public class SignUp extends javax.swing.JFrame {
 
         tvmis_villegas.model.Personnel personnel = new tvmis_villegas.model.Personnel();
         personnel.setFullName(fullName);
+        personnel.setEmployeeId(employeeId);
+        personnel.setEmail(email);
         personnel.setContactNumber(contact);
-        personnel.setAddress(address);
-        personnel.setPosition(position);
+        personnel.setOfficeBranch(office);
+        personnel.setPosition(roleName);
 
         if (!new tvmis_villegas.dao.PersonnelDAO().create(personnel)) {
-            showMsg("Failed to create personnel record.", false);
+            showMsg("Failed to create personnel record. The Employee ID may already exist.", false);
             return;
         }
 
         int roleId = new tvmis_villegas.dao.RoleDAO().getIdByName(roleName);
-        if (roleId < 0) roleId = 3; // default to enforcer
+        if (roleId < 0) roleId = 2; // fall back to a non-admin role
 
         if (!new tvmis_villegas.dao.UserDAO().createUser(personnel.getPersonnelId(), username, password, roleId)) {
             showMsg("Failed to create user account.", false);
             return;
         }
 
-        new tvmis_villegas.dao.ActivityLogDAO().log(personnel.getPersonnelId(), "CREATE_PERSONNEL", "users", personnel.getPersonnelId(), null, "Registered new personnel: " + fullName);
+        new tvmis_villegas.dao.ActivityLogDAO().log(personnel.getPersonnelId(), "CREATE_PERSONNEL",
+                "users", personnel.getPersonnelId(), null, "Registered new personnel: " + fullName);
 
         showMsg("Account registered successfully! You can now log in.", true);
         clearFields();
     }
 
-    private void btnBackActionPerformed(java.awt.event.ActionEvent evt) {
+    private void btnBackActionPerformed(ActionEvent evt) {
+        // If the login screen is already open behind us, reveal it instead of
+        // opening a second copy. Only create one when launched standalone.
+        for (Window window : Window.getWindows()) {
+            if (window instanceof login && window.isVisible()) {
+                window.toFront();
+                dispose();
+                return;
+            }
+        }
         new login().setVisible(true);
         dispose();
+    }
+
+    private static String selectedItem(javax.swing.JComboBox<String> combo) {
+        Object value = combo.getSelectedItem();
+        return value == null ? "" : value.toString().trim();
     }
 
     private void showMsg(String msg, boolean success) {
@@ -277,13 +327,54 @@ public class SignUp extends javax.swing.JFrame {
 
     private void clearFields() {
         txtFullName.setText("");
+        txtEmail.setText("");
         txtContact.setText("");
-        txtAddress.setText("");
-        txtPosition.setText("");
         txtUsername.setText("");
         txtPassword.setText("");
         txtConfirmPassword.setText("");
-        generatePersonnelId();
+        cmbRole.setSelectedIndex(0);
+        cmbOffice.setSelectedIndex(0);
+        chkTerms.setSelected(false);
+        generateEmployeeId();
+    }
+
+    /**
+     * Small square checkbox glyph that matches the dark glass fields.
+     */
+    private static class CheckBoxIcon implements Icon {
+
+        private final boolean selected;
+
+        CheckBoxIcon(boolean selected) {
+            this.selected = selected;
+        }
+
+        @Override
+        public int getIconWidth() {
+            return 14;
+        }
+
+        @Override
+        public int getIconHeight() {
+            return 14;
+        }
+
+        @Override
+        public void paintIcon(Component c, Graphics g, int x, int y) {
+            Graphics2D g2 = (Graphics2D) g.create();
+            g2.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
+            g2.setColor(selected ? new Color(37, 99, 235) : new Color(30, 38, 49, 220));
+            g2.fillRoundRect(x, y, 14, 14, 3, 3);
+            g2.setColor(selected ? new Color(150, 190, 255) : new Color(255, 255, 255, 90));
+            g2.drawRoundRect(x, y, 13, 13, 3, 3);
+            if (selected) {
+                g2.setColor(Color.WHITE);
+                g2.setStroke(new BasicStroke(2f, BasicStroke.CAP_ROUND, BasicStroke.JOIN_ROUND));
+                g2.drawLine(x + 3, y + 7, x + 6, y + 10);
+                g2.drawLine(x + 6, y + 10, x + 11, y + 4);
+            }
+            g2.dispose();
+        }
     }
 
     /**

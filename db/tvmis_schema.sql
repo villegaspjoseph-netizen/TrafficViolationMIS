@@ -37,7 +37,10 @@ CREATE TABLE roles (
 CREATE TABLE personnel (
     personnel_id    INT AUTO_INCREMENT PRIMARY KEY,
     full_name       VARCHAR(100) NOT NULL,
+    employee_id     VARCHAR(30)  UNIQUE,
+    email           VARCHAR(100),
     contact_number  VARCHAR(20),
+    office_branch   VARCHAR(100),
     address         VARCHAR(255),
     position        VARCHAR(100),
     created_at      DATETIME     DEFAULT CURRENT_TIMESTAMP
@@ -219,6 +222,55 @@ INSERT INTO roles (role_name, description) VALUES
 ('LTO Field Officer', 'Dashboard, violators, vehicles, violations, payments'),
 ('LTO Traffic Enforcer', 'Search, verify, record violations'),
 ('Deputized Police Officer', 'Search, record violations, view history');
+
+-- ----------------------------------------------------------------------------
+-- Digital TOP (Temporary Operator's Permit) Tables
+-- Mirrors the digital LTO Temporary Operator's Permit form design
+-- ----------------------------------------------------------------------------
+CREATE TABLE top_permits (
+    top_permit_id      INT AUTO_INCREMENT PRIMARY KEY,
+    permit_number      VARCHAR(30)  NOT NULL UNIQUE,
+    last_name          VARCHAR(100) NOT NULL,
+    first_name         VARCHAR(100) NOT NULL,
+    middle_name        VARCHAR(100),
+    address            VARCHAR(255),
+    license_type       VARCHAR(50),
+    license_number     VARCHAR(30),
+    license_other      VARCHAR(100),
+    plate_no           VARCHAR(20),
+    file_no            VARCHAR(20),
+    make_and_type      VARCHAR(100),
+    engine_no          VARCHAR(50),
+    chassis_no         VARCHAR(50),
+    registered_owner   VARCHAR(100),
+    owner_address      VARCHAR(255),
+    place_apprehension VARCHAR(255),
+    apprehension_date  DATE,
+    apprehension_time  TIME,
+    confiscated_items  VARCHAR(100),
+    redemption_office  VARCHAR(100),
+    notes_remarks      TEXT,
+    officer_name       VARCHAR(100),
+    dep_id_no          VARCHAR(30),
+    unit_station       VARCHAR(100),
+    created_at         DATETIME     DEFAULT CURRENT_TIMESTAMP,
+    created_by         INT,
+    CONSTRAINT fk_top_permits_created_by FOREIGN KEY (created_by) REFERENCES personnel(personnel_id)
+) ENGINE=InnoDB;
+
+CREATE TABLE top_violations (
+    top_violation_id   INT AUTO_INCREMENT PRIMARY KEY,
+    top_permit_id      INT          NOT NULL,
+    violation_category VARCHAR(20),
+    violation_code     VARCHAR(20),
+    violation_desc     VARCHAR(255) NOT NULL,
+    is_other           TINYINT(1)   DEFAULT 0,
+    CONSTRAINT fk_top_violations_permit FOREIGN KEY (top_permit_id) REFERENCES top_permits(top_permit_id) ON DELETE CASCADE
+) ENGINE=InnoDB;
+
+CREATE INDEX idx_top_permits_number ON top_permits(permit_number);
+CREATE INDEX idx_top_permits_date   ON top_permits(created_at);
+CREATE INDEX idx_top_violations_permit ON top_violations(top_permit_id);
 
 -- ============================================================================
 -- END OF SCHEMA

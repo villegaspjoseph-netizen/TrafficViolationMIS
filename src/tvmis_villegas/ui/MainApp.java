@@ -110,6 +110,7 @@ public class MainApp extends JFrame {
         Object[][] navItems = {
             {"Dashboard", "dashboard"},
             {"Digital T.O.P", "digitop"},
+            {"Digital T.O.P Records", "digitoprecords"},
             {"Violators", "violators"},
             {"Vehicles", "vehicles"},
             {"Violations", "violations"},
@@ -217,6 +218,7 @@ public class MainApp extends JFrame {
         DashboardPanel dashboard = new DashboardPanel();
         content.add(dashboard, "dashboard");
         content.add(new DigitalTopPanel(), "digitop");
+        content.add(new DigitalTopRecordsPanel(), "digitoprecords");
         content.add(new ViolatorsPanel(), "violators");
         content.add(new VehiclePanel(), "vehicles");
         content.add(new ViolationsPanel(), "violations");
@@ -253,6 +255,7 @@ public class MainApp extends JFrame {
         switch (target) {
             case "dashboard": return true;
             case "digitop": return s.isAdministrator() || s.isFieldOfficer() || s.isEnforcer() || s.isPoliceDeputizedAgent();
+            case "digitoprecords": return s.isAdministrator() || s.isFieldOfficer() || s.isEnforcer() || s.isPoliceDeputizedAgent();
             case "violators": return s.isAdministrator() || s.isFieldOfficer() || s.isEnforcer() || s.isPoliceDeputizedAgent();
             case "vehicles":  return s.isAdministrator() || s.isFieldOfficer();
             case "violations": return s.isAdministrator() || s.isFieldOfficer() || s.isEnforcer() || s.isPoliceDeputizedAgent();

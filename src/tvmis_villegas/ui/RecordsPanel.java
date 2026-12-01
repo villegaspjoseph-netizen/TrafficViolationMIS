@@ -12,14 +12,15 @@ import javax.swing.JScrollPane;
 import javax.swing.JTable;
 import javax.swing.border.EmptyBorder;
 import javax.swing.table.DefaultTableModel;
-import tvmis_villegas.dao.ViolationDAO;
-import tvmis_villegas.dao.ViolatorDAO;
-import tvmis_villegas.dao.VehicleDAO;
-import tvmis_villegas.dao.ViolationTypeDAO;
 import tvmis_villegas.model.Violation;
 import tvmis_villegas.model.Violator;
 import tvmis_villegas.model.Vehicle;
 import tvmis_villegas.model.ViolationType;
+import tvmis_villegas.service.ServiceFactory;
+import tvmis_villegas.service.ViolationService;
+import tvmis_villegas.service.ViolatorService;
+import tvmis_villegas.service.VehicleService;
+import tvmis_villegas.service.ViolationTypeService;
 
 public class RecordsPanel extends JPanel {
 
@@ -37,10 +38,10 @@ public class RecordsPanel extends JPanel {
     private PlaceholderTextField txtSearch;
     private JTable table;
     private DefaultTableModel model;
-    private ViolationDAO vdao = new ViolationDAO();
-    private ViolatorDAO violDao = new ViolatorDAO();
-    private VehicleDAO vhdao = new VehicleDAO();
-    private ViolationTypeDAO vtdao = new ViolationTypeDAO();
+    private ViolationService vdao = ServiceFactory.getViolationService();
+    private ViolatorService violDao = ServiceFactory.getViolatorService();
+    private VehicleService vhdao = ServiceFactory.getVehicleService();
+    private ViolationTypeService vtdao = ServiceFactory.getViolationTypeService();
 
     public RecordsPanel() {
         setBackground(GRAY_BG);
@@ -135,7 +136,7 @@ public class RecordsPanel extends JPanel {
 
     private void loadTable() {
         model.setRowCount(0);
-        List<Violation> list = vdao.listAll();
+        List<Violation> list = vdao.findAll();
         for (Violation v : list) model.addRow(rowFor(v));
     }
 

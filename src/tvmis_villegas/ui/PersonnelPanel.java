@@ -15,11 +15,13 @@ import javax.swing.JTable;
 import javax.swing.JTextField;
 import javax.swing.border.EmptyBorder;
 import javax.swing.table.DefaultTableModel;
-import tvmis_villegas.dao.PersonnelDAO;
-import tvmis_villegas.dao.UserDAO;
-import tvmis_villegas.dao.RoleDAO;
 import tvmis_villegas.model.Personnel;
 import tvmis_villegas.model.Session;
+import tvmis_villegas.service.ServiceFactory;
+import tvmis_villegas.service.PersonnelService;
+import tvmis_villegas.service.RoleService;
+import tvmis_villegas.service.UserService;
+import tvmis_villegas.model.Role;
 
 public class PersonnelPanel extends JPanel {
 
@@ -36,9 +38,9 @@ public class PersonnelPanel extends JPanel {
 
     private JTable table;
     private DefaultTableModel model;
-    private PersonnelDAO pdao = new PersonnelDAO();
-    private UserDAO udao = new UserDAO();
-    private RoleDAO rdao = new RoleDAO();
+    private PersonnelService pdao = ServiceFactory.getPersonnelService();
+    private UserService udao = ServiceFactory.getUserService();
+    private RoleService rdao = ServiceFactory.getRoleService();
     private JTextField txtName, txtContact, txtAddress, txtPosition, txtUsername, txtPassword;
     private JComboBox<String> cmbRole;
     private int editingPersonnelId = -1;
@@ -71,7 +73,7 @@ public class PersonnelPanel extends JPanel {
 
         cmbRole = new JComboBox<>();
         try {
-            List<tvmis_villegas.model.Role> roles = rdao.listAll();
+            List<tvmis_villegas.model.Role> roles = rdao.findAll();
             for (tvmis_villegas.model.Role r : roles) cmbRole.addItem(r.getRoleName());
         } catch (Exception e) {}
 
@@ -170,7 +172,7 @@ public class PersonnelPanel extends JPanel {
 
     private void loadTable() {
         model.setRowCount(0);
-        List<Personnel> list = pdao.listAll();
+        List<Personnel> list = pdao.findAll();
         for (Personnel p : list) {
             String roleName = "";
             String active = "";
@@ -226,13 +228,15 @@ public class PersonnelPanel extends JPanel {
 
         boolean created = false;
         if (editingPersonnelId < 0) {
-            created = pdao.create(p);
+            created = pdao.save(name, contact, address, position);
         } else {
-            created = pdao.update(p);
+            created = pdao.update(editingPersonnelId, name, contact, address, position);
         }
         if (!created) { showMsg("Save failed.", false); return; }
 
-        int personnelId = p.getPersonnelId();
+        int personnelId = editingPersonnelId >= 0 ? editingPersonnelId : pdao.findAll().stream()
+            .filter(per -> per.getFullName().equals(name) && per.getContactNumber().equals(contact))
+            .findFirst().map(Personnel::getPersonnelId).orElse(-1);
         int userId = udao.getUserIdByPersonnel(personnelId);
         int roleId = rdao.getIdByName(roleName);
 

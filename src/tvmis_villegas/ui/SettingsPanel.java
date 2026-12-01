@@ -10,8 +10,9 @@ import javax.swing.JLabel;
 import javax.swing.JOptionPane;
 import javax.swing.JPanel;
 import javax.swing.border.EmptyBorder;
-import tvmis_villegas.dao.UserDAO;
 import tvmis_villegas.model.Session;
+import tvmis_villegas.service.ServiceFactory;
+import tvmis_villegas.service.UserService;
 
 public class SettingsPanel extends JPanel {
 
@@ -102,7 +103,7 @@ public class SettingsPanel extends JPanel {
         }
 
         int userId = Session.getInstance().getUserId();
-        UserDAO udao = new UserDAO();
+        UserService udao = ServiceFactory.getUserService();
         if (!udao.verifyPassword(userId, current)) {
             showMsg("Current password is incorrect.", false);
             return;

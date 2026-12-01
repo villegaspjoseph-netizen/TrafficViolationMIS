@@ -10,9 +10,10 @@ import java.util.ArrayList;
 import java.util.List;
 import tvmis_villegas.model.Payment;
 
-public class PaymentDAO extends BaseDAO {
+public class PaymentDaoImpl extends GenericDao<Payment, Integer> implements PaymentDao {
 
-    public List<Payment> listAll() {
+    @Override
+    public List<Payment> findAll() {
         List<Payment> list = new ArrayList<>();
         String sql = "SELECT * FROM payments ORDER BY payment_id DESC";
         try (Connection conn = conn(); PreparedStatement ps = conn.prepareStatement(sql);
@@ -22,7 +23,8 @@ public class PaymentDAO extends BaseDAO {
         return list;
     }
 
-    public Payment findById(int id) {
+    @Override
+    public Payment findById(Integer id) {
         String sql = "SELECT * FROM payments WHERE payment_id = ?";
         try (Connection conn = conn(); PreparedStatement ps = conn.prepareStatement(sql)) {
             ps.setInt(1, id);
@@ -33,6 +35,7 @@ public class PaymentDAO extends BaseDAO {
         return null;
     }
 
+    @Override
     public Payment findByViolation(int violationId) {
         String sql = "SELECT * FROM payments WHERE violation_id = ?";
         try (Connection conn = conn(); PreparedStatement ps = conn.prepareStatement(sql)) {
@@ -44,14 +47,50 @@ public class PaymentDAO extends BaseDAO {
         return null;
     }
 
+    @Override
+    public boolean save(Payment payment) {
+        String sql = "INSERT INTO payments (violation_id, payment_date, amount_paid, payment_method, receipt_number, payment_status) VALUES (?,?,?,?,?,?)";
+        try (Connection conn = conn(); PreparedStatement ps = conn.prepareStatement(sql, PreparedStatement.RETURN_GENERATED_KEYS)) {
+            ps.setInt(1, payment.getViolationId());
+            ps.setTimestamp(2, payment.getPaymentDate());
+            ps.setDouble(3, payment.getAmountPaid());
+            ps.setString(4, payment.getPaymentMethod());
+            ps.setString(5, payment.getReceiptNumber());
+            ps.setString(6, payment.getPaymentStatus());
+            int rows = ps.executeUpdate();
+            if (rows > 0) {
+                try (ResultSet keys = ps.getGeneratedKeys()) {
+                    if (keys.next()) payment.setPaymentId(keys.getInt(1));
+                }
+            }
+            return rows > 0;
+        } catch (SQLException e) { e.printStackTrace(); return false; }
+    }
+
+    @Override
+    public boolean update(Payment payment) {
+        String sql = "UPDATE payments SET amount_paid=?, payment_method=?, receipt_number=?, payment_status=? WHERE payment_id=?";
+        try (Connection conn = conn(); PreparedStatement ps = conn.prepareStatement(sql)) {
+            ps.setDouble(1, payment.getAmountPaid());
+            ps.setString(2, payment.getPaymentMethod());
+            ps.setString(3, payment.getReceiptNumber());
+            ps.setString(4, payment.getPaymentStatus());
+            ps.setInt(5, payment.getPaymentId());
+            return ps.executeUpdate() > 0;
+        } catch (SQLException e) { e.printStackTrace(); return false; }
+    }
+
+    @Override
     public int unpaidCount() {
         return countByStatus("UNPAID");
     }
 
+    @Override
     public int paidCount() {
         return countByStatus("PAID");
     }
 
+    @Override
     public double totalCollected() {
         String sql = "SELECT COALESCE(SUM(amount_paid),0) FROM payments";
         try (Connection conn = conn(); PreparedStatement ps = conn.prepareStatement(sql);
@@ -59,6 +98,52 @@ public class PaymentDAO extends BaseDAO {
             if (rs.next()) return rs.getDouble(1);
         } catch (SQLException e) { e.printStackTrace(); }
         return 0.0;
+    }
+
+    @Override
+    public boolean processPayment(int violationId, double amountPaid, String paymentMethod,
+                                  String receiptNumber) {
+        Connection conn = null;
+        try {
+            conn = conn();
+            conn.setAutoCommit(false);
+
+            ViolationDao vdao = new ViolationDaoImpl();
+            if (vdao.isPaid(violationId)) {
+                conn.rollback();
+                return false;
+            }
+
+            String paySql = "INSERT INTO payments (violation_id, payment_date, amount_paid, payment_method, receipt_number, payment_status) "
+                + "VALUES (?,?,?,?,?,'PAID')";
+            try (PreparedStatement ps = conn.prepareStatement(paySql, PreparedStatement.RETURN_GENERATED_KEYS)) {
+                ps.setInt(1, violationId);
+                ps.setTimestamp(2, Timestamp.valueOf(LocalDateTime.now()));
+                ps.setDouble(3, amountPaid);
+                ps.setString(4, paymentMethod);
+                ps.setString(5, receiptNumber);
+                ps.executeUpdate();
+            }
+
+            vdao.setPaymentStatus(violationId, "PAID");
+            conn.commit();
+            return true;
+        } catch (SQLException e) {
+            try { if (conn != null) conn.rollback(); } catch (SQLException ignored) {}
+            e.printStackTrace();
+            return false;
+        } finally {
+            try { if (conn != null) conn.setAutoCommit(true); conn.close(); } catch (SQLException ignored) {}
+        }
+    }
+
+    @Override
+    public boolean delete(Integer id) {
+        String sql = "DELETE FROM payments WHERE payment_id = ?";
+        try (Connection conn = conn(); PreparedStatement ps = conn.prepareStatement(sql)) {
+            ps.setInt(1, id);
+            return ps.executeUpdate() > 0;
+        } catch (SQLException e) { e.printStackTrace(); return false; }
     }
 
     private int countByStatus(String status) {
@@ -70,47 +155,6 @@ public class PaymentDAO extends BaseDAO {
             }
         } catch (SQLException e) { e.printStackTrace(); }
         return 0;
-    }
-
-    /**
-     * Process a payment inside a single transaction: insert the payment row and
-     * update the violation status to PAID atomically. Prevents double payment.
-     */
-    public boolean processPayment(int violationId, double amountPaid, String paymentMethod, String receiptNumber) {
-        Connection conn = null;
-        try {
-            conn = conn();
-            conn.setAutoCommit(false);
-
-            // Check already paid
-            ViolationDAO vdao = new ViolationDAO();
-            if (vdao.isPaid(violationId)) {
-                conn.rollback();
-                return false;
-            }
-
-            String paySql = "INSERT INTO payments (violation_id, payment_date, amount_paid, payment_method, receipt_number, payment_status) " +
-                            "VALUES (?,?,?,?,?,'PAID')";
-            try (PreparedStatement ps = conn.prepareStatement(paySql, PreparedStatement.RETURN_GENERATED_KEYS)) {
-                ps.setInt(1, violationId);
-                ps.setTimestamp(2, Timestamp.valueOf(LocalDateTime.now()));
-                ps.setDouble(3, amountPaid);
-                ps.setString(4, paymentMethod);
-                ps.setString(5, receiptNumber);
-                ps.executeUpdate();
-            }
-
-            vdao.setPaymentStatus(violationId, "PAID");
-
-            conn.commit();
-            return true;
-        } catch (SQLException e) {
-            try { if (conn != null) conn.rollback(); } catch (SQLException ignored) {}
-            e.printStackTrace();
-            return false;
-        } finally {
-            try { if (conn != null) conn.setAutoCommit(true); conn.close(); } catch (SQLException ignored) {}
-        }
     }
 
     private Payment map(ResultSet rs) throws SQLException {

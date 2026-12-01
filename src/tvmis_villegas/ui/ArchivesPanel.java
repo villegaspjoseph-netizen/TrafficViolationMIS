@@ -13,10 +13,11 @@ import javax.swing.JScrollPane;
 import javax.swing.JTable;
 import javax.swing.border.EmptyBorder;
 import javax.swing.table.DefaultTableModel;
-import tvmis_villegas.dao.ArchiveDAO;
-import tvmis_villegas.dao.ViolationDAO;
 import tvmis_villegas.model.Archive;
 import tvmis_villegas.model.Session;
+import tvmis_villegas.service.ServiceFactory;
+import tvmis_villegas.service.ArchiveService;
+import tvmis_villegas.service.ViolationService;
 
 public class ArchivesPanel extends JPanel {
 
@@ -33,8 +34,8 @@ public class ArchivesPanel extends JPanel {
 
     private JTable table;
     private DefaultTableModel model;
-    private ArchiveDAO adao = new ArchiveDAO();
-    private ViolationDAO vdao = new ViolationDAO();
+    private ArchiveService adao = ServiceFactory.getArchiveService();
+    private ViolationService vdao = ServiceFactory.getViolationService();
 
     public ArchivesPanel() {
         if (!Session.getInstance().isAdministrator()) {
@@ -109,7 +110,7 @@ public class ArchivesPanel extends JPanel {
 
     private void loadTable() {
         model.setRowCount(0);
-        List<Archive> list = adao.listArchived();
+        List<Archive> list = adao.findAll();
         for (Archive a : list) {
             model.addRow(new Object[] {
                 a.getArchiveId(), a.getViolationId(),

@@ -27,9 +27,10 @@ import javax.swing.JTextArea;
 import javax.swing.JTextField;
 import javax.swing.border.EmptyBorder;
 import javax.swing.table.DefaultTableModel;
-import tvmis_villegas.dao.TopPermitDAO;
 import tvmis_villegas.model.Session;
 import tvmis_villegas.model.TopPermit;
+import tvmis_villegas.service.ServiceFactory;
+import tvmis_villegas.service.TopPermitService;
 
 public class DigitalTopPanel extends JPanel {
 
@@ -59,7 +60,7 @@ public class DigitalTopPanel extends JPanel {
     private static final Font FONT_SMALL_B = new Font("Segoe UI", Font.BOLD, 11);
     private static final Font FONT_MONO = new Font("JetBrains Mono", Font.BOLD, 14);
 
-    private TopPermitDAO dao = new TopPermitDAO();
+    private TopPermitService dao = ServiceFactory.getTopPermitService();
 
     private JTextField txtPermitNo, txtLastName, txtFirstName, txtMiddleName;
     private JTextField txtAddress, txtLicenseNo, txtLicenseOther;
@@ -791,14 +792,28 @@ public class DigitalTopPanel extends JPanel {
         p.setCreatedBy(Session.getInstance().getPersonnelId());
 
         if (editMode) {
-            p.setTopPermitId(editingId);
-            if (dao.update(p)) {
+            boolean ok = dao.update(editingId, p.getPermitNumber(), p.getLastName(), p.getFirstName(),
+                p.getMiddleName(), p.getAddress(), p.getLicenseType(), p.getLicenseNumber(),
+                p.getLicenseOther(), p.getPlateNo(), p.getFileNo(), p.getMakeAndType(),
+                p.getEngineNo(), p.getChassisNo(), p.getRegisteredOwner(), p.getOwnerAddress(),
+                p.getPlaceApprehension(), p.getApprehensionDate(), p.getApprehensionTime(),
+                p.getConfiscatedItems(), p.getRedemptionOffice(), p.getNotesRemarks(),
+                p.getOfficerName(), p.getDepIdNo(), p.getUnitStation());
+            if (ok) {
                 JOptionPane.showMessageDialog(this, "TOP record updated successfully.");
             } else {
                 JOptionPane.showMessageDialog(this, "Failed to update TOP record.", "Error", JOptionPane.ERROR_MESSAGE);
             }
         } else {
-            if (dao.create(p)) {
+            boolean ok = dao.save(p.getPermitNumber(), p.getLastName(), p.getFirstName(),
+                p.getMiddleName(), p.getAddress(), p.getLicenseType(), p.getLicenseNumber(),
+                p.getLicenseOther(), p.getPlateNo(), p.getFileNo(), p.getMakeAndType(),
+                p.getEngineNo(), p.getChassisNo(), p.getRegisteredOwner(), p.getOwnerAddress(),
+                p.getPlaceApprehension(), p.getApprehensionDate(), p.getApprehensionTime(),
+                p.getConfiscatedItems(), p.getRedemptionOffice(), p.getNotesRemarks(),
+                p.getOfficerName(), p.getDepIdNo(), p.getUnitStation(),
+                Session.getInstance().getPersonnelId());
+            if (ok) {
                 JOptionPane.showMessageDialog(this, "TOP record saved successfully. Permit No: " + permitNo);
             } else {
                 JOptionPane.showMessageDialog(this, "Failed to save TOP record. Permit number may already exist.", "Error", JOptionPane.ERROR_MESSAGE);

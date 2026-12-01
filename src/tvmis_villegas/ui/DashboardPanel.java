@@ -38,11 +38,8 @@ import javax.swing.plaf.basic.BasicScrollBarUI;
 import javax.swing.table.DefaultTableCellRenderer;
 import javax.swing.table.DefaultTableModel;
 import javax.swing.table.JTableHeader;
-import tvmis_villegas.dao.PaymentDAO;
-import tvmis_villegas.dao.VehicleDAO;
-import tvmis_villegas.dao.ViolationDAO;
-import tvmis_villegas.dao.ViolatorDAO;
 import tvmis_villegas.model.Session;
+import tvmis_villegas.service.ServiceFactory;
 
 /**
  * Homepage / dashboard for TVMIS.
@@ -235,17 +232,17 @@ public class DashboardPanel extends JPanel {
 
     private JPanel buildStats() {
         JPanel stats = transparent(new GridLayout(2, 3, 14, 14));
-        addStatCard(stats, "Total Violators", count(() -> new ViolatorDAO().listAll().size(), 0),
+        addStatCard(stats, "Total Violators", count(() -> ServiceFactory.getViolatorService().findAll().size(), 0),
                 ACCENT, "registered records");
-        addStatCard(stats, "Total Vehicles", count(() -> new VehicleDAO().listAll().size(), 0),
+        addStatCard(stats, "Total Vehicles", count(() -> ServiceFactory.getVehicleService().findAll().size(), 0),
                 CYAN, "in the registry");
-        addStatCard(stats, "Total Violations", count(() -> new ViolationDAO().listAll().size(), 0),
+        addStatCard(stats, "Total Violations", count(() -> ServiceFactory.getViolationService().findAll().size(), 0),
                 INDIGO, "citation records");
-        addStatCard(stats, "Pending Payments", count(() -> new PaymentDAO().unpaidCount(), 0),
+        addStatCard(stats, "Pending Payments", count(() -> ServiceFactory.getPaymentService().unpaidCount(), 0),
                 AMBER, "awaiting settlement");
-        addStatCard(stats, "Paid Violations", count(() -> new PaymentDAO().paidCount(), 0),
+        addStatCard(stats, "Paid Violations", count(() -> ServiceFactory.getPaymentService().paidCount(), 0),
                 GREEN, "settled citations");
-        addStatCard(stats, "Total Collected", formatMoney(countDbl(() -> new PaymentDAO().totalCollected(), 0.0)),
+        addStatCard(stats, "Total Collected", formatMoney(countDbl(() -> ServiceFactory.getPaymentService().totalCollected(), 0.0)),
                 TEAL, "fines collected");
         return stats;
     }
@@ -319,7 +316,7 @@ public class DashboardPanel extends JPanel {
             }
         });
         try {
-            List<Object[]> rows = new ViolationDAO().listAll().stream().limit(8).map(v -> new Object[] {
+            List<Object[]> rows = ServiceFactory.getViolationService().findAll().stream().limit(8).map(v -> new Object[] {
                 v.getViolationId(),
                 v.getViolatorId(),
                 v.getVehicleId() == null ? "-" : String.valueOf(v.getVehicleId()),
@@ -361,7 +358,7 @@ public class DashboardPanel extends JPanel {
             }
         });
         try {
-            List<Object[]> rows = new PaymentDAO().listAll().stream().limit(8).map(p -> new Object[] {
+            List<Object[]> rows = ServiceFactory.getPaymentService().findAll().stream().limit(8).map(p -> new Object[] {
                 p.getReceiptNumber(),
                 formatMoney(p.getAmountPaid()),
                 p.getPaymentMethod(),

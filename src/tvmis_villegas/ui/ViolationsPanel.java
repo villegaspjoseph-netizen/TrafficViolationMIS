@@ -21,14 +21,15 @@ import javax.swing.JTextArea;
 import javax.swing.JTextField;
 import javax.swing.border.EmptyBorder;
 import javax.swing.table.DefaultTableModel;
-import tvmis_villegas.dao.ViolationDAO;
-import tvmis_villegas.dao.ViolationTypeDAO;
-import tvmis_villegas.dao.VehicleDAO;
-import tvmis_villegas.dao.ViolatorDAO;
 import tvmis_villegas.model.Violation;
 import tvmis_villegas.model.ViolationType;
 import tvmis_villegas.model.Vehicle;
 import tvmis_villegas.model.Violator;
+import tvmis_villegas.service.ServiceFactory;
+import tvmis_villegas.service.VehicleService;
+import tvmis_villegas.service.ViolationService;
+import tvmis_villegas.service.ViolationTypeService;
+import tvmis_villegas.service.ViolatorService;
 
 public class ViolationsPanel extends JPanel {
 
@@ -48,10 +49,10 @@ public class ViolationsPanel extends JPanel {
     private JTextArea txtDescription;
     private JTable table;
     private DefaultTableModel model;
-    private ViolationDAO dao = new ViolationDAO();
-    private ViolationTypeDAO vtdao = new ViolationTypeDAO();
-    private VehicleDAO vdao = new VehicleDAO();
-    private ViolatorDAO violDao = new ViolatorDAO();
+    private ViolationService dao = ServiceFactory.getViolationService();
+    private ViolationTypeService vtdao = ServiceFactory.getViolationTypeService();
+    private VehicleService vdao = ServiceFactory.getVehicleService();
+    private ViolatorService violDao = ServiceFactory.getViolatorService();
     private int editingId = -1;
 
     public ViolationsPanel() {
@@ -178,7 +179,7 @@ public class ViolationsPanel extends JPanel {
     private void loadViolators() {
         cmbViolator.removeAllItems();
         try {
-            List<Violator> list = violDao.listAll();
+            List<Violator> list = violDao.findAll();
             for (Violator v : list) {
                 if (v.isActive()) cmbViolator.addItem(v.getViolatorId() + " - " + v.getFullName());
             }
@@ -192,7 +193,9 @@ public class ViolationsPanel extends JPanel {
             Object sel = cmbViolator.getSelectedItem();
             if (sel == null) return;
             int vid = Integer.parseInt(((String) sel).split(" - ")[0]);
-            List<Vehicle> list = vdao.listByViolator(vid);
+            List<Vehicle> list = vdao.findAll().stream()
+                .filter(v -> v.getViolatorId() == vid && v.isActive())
+                .collect(java.util.stream.Collectors.toList());
             for (Vehicle v : list) {
                 if (v.isActive()) cmbVehicle.addItem(v.getVehicleId() + " - " + v.getPlateNumber());
             }
@@ -202,7 +205,7 @@ public class ViolationsPanel extends JPanel {
     private void loadViolationTypes() {
         cmbViolationType.removeAllItems();
         try {
-            List<ViolationType> list = vtdao.listActive();
+            List<ViolationType> list = vtdao.findActive();
             for (ViolationType vt : list) {
                 cmbViolationType.addItem(vt.getViolationTypeId() + " - " + vt.getDescription() + " (₱" + String.format("%.2f", vt.getFineAmount()) + ")");
             }
@@ -221,7 +224,7 @@ public class ViolationsPanel extends JPanel {
 
     private void loadTable() {
         model.setRowCount(0);
-        List<Violation> list = dao.listAll();
+        List<Violation> list = dao.findAll();
         for (Violation v : list) {
             String violator = "", plate = "", type = "";
             try {
@@ -273,12 +276,16 @@ public class ViolationsPanel extends JPanel {
         v.setFineAmount(fine);
         v.setPaymentStatus("UNPAID");
 
+        int personnelId = tvmis_villegas.model.Session.getInstance().getPersonnelId();
         if (editingId >= 0) {
-            v.setViolationId(editingId);
-            if (dao.update(v)) { showMsg("Violation updated.", true); editingId = -1; clear(); loadTable(); }
+            boolean ok = dao.update(editingId, violatorId, vehicleId, personnelId, vtId,
+                v.getViolationDate(), location, desc, fine);
+            if (ok) { showMsg("Violation updated.", true); editingId = -1; clear(); loadTable(); }
             else { showMsg("Update failed.", false); }
         } else {
-            if (dao.create(v)) { showMsg("Violation recorded (UNPAID).", true); clear(); loadTable(); }
+            boolean ok = dao.save(violatorId, vehicleId, personnelId, vtId,
+                Timestamp.valueOf(LocalDateTime.now()), location, desc, fine);
+            if (ok) { showMsg("Violation recorded (UNPAID).", true); clear(); loadTable(); }
             else { showMsg("Record failed.", false); }
         }
     }

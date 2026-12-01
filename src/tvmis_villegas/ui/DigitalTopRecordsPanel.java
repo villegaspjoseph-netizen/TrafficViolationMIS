@@ -23,9 +23,10 @@ import javax.swing.border.EmptyBorder;
 import javax.swing.event.DocumentListener;
 import javax.swing.table.DefaultTableModel;
 import javax.swing.table.TableRowSorter;
-import tvmis_villegas.dao.TopPermitDAO;
 import tvmis_villegas.model.Session;
 import tvmis_villegas.model.TopPermit;
+import tvmis_villegas.service.ServiceFactory;
+import tvmis_villegas.service.TopPermitService;
 
 /**
  * Digital T.O.P Records panel.
@@ -54,7 +55,7 @@ public class DigitalTopRecordsPanel extends JPanel {
     private static final Font FONT_SMALL = new Font("Segoe UI", Font.PLAIN, 11);
     private static final Font FONT_SMALL_B = new Font("Segoe UI", Font.BOLD, 11);
 
-    private TopPermitDAO dao = new TopPermitDAO();
+    private TopPermitService dao = ServiceFactory.getTopPermitService();
     private SimpleDateFormat sdf = new SimpleDateFormat("yyyy-MM-dd HH:mm");
 
     private JTextField txtSearch;
@@ -178,7 +179,7 @@ public class DigitalTopRecordsPanel extends JPanel {
 
     private void loadTable() {
         model.setRowCount(0);
-        List<TopPermit> list = dao.listAll(); // already ordered by created_at DESC
+        List<TopPermit> list = dao.findAll(); // already ordered by created_at DESC
         for (TopPermit p : list) {
             String dateStr = p.getApprehensionDate() != null
                 ? sdf.format(p.getApprehensionDate()) : "-";

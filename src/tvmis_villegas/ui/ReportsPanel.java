@@ -11,11 +11,12 @@ import javax.swing.JScrollPane;
 import javax.swing.JTable;
 import javax.swing.border.EmptyBorder;
 import javax.swing.table.DefaultTableModel;
-import tvmis_villegas.dao.PaymentDAO;
-import tvmis_villegas.dao.ViolationDAO;
-import tvmis_villegas.dao.ActivityLogDAO;
 import tvmis_villegas.model.ActivityLog;
 import tvmis_villegas.model.Session;
+import tvmis_villegas.service.ServiceFactory;
+import tvmis_villegas.service.ActivityLogService;
+import tvmis_villegas.service.PaymentService;
+import tvmis_villegas.service.ViolationService;
 
 public class ReportsPanel extends JPanel {
 
@@ -51,10 +52,10 @@ public class ReportsPanel extends JPanel {
         stats.setBackground(GRAY_BG);
         stats.setBorder(new EmptyBorder(0, 0, 10, 0));
 
-        ViolationDAO vdao = new ViolationDAO();
-        PaymentDAO pdao = new PaymentDAO();
+        ViolationService vdao = ServiceFactory.getViolationService();
+        PaymentService pdao = ServiceFactory.getPaymentService();
 
-        addStatCard(stats, "Total Violations", String.valueOf(vdao.listAll().size()), NAVY);
+        addStatCard(stats, "Total Violations", String.valueOf(vdao.findAll().size()), NAVY);
         addStatCard(stats, "Pending Payments", String.valueOf(pdao.unpaidCount()), new Color(245, 158, 11));
         addStatCard(stats, "Paid Violations", String.valueOf(pdao.paidCount()), new Color(16, 185, 129));
         addStatCard(stats, "Total Collected", "₱" + String.format("%.2f", pdao.totalCollected()), new Color(16, 185, 129));
@@ -112,7 +113,7 @@ public class ReportsPanel extends JPanel {
         styleTable(atable);
 
         try {
-            List<ActivityLog> logs = new ActivityLogDAO().listRecent(20);
+            List<ActivityLog> logs = ServiceFactory.getActivityLogService().listRecent(20);
             for (ActivityLog l : logs) {
                 amodel.addRow(new Object[] {
                     l.getPersonnelId() != null ? l.getPersonnelId() : "-",

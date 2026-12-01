@@ -2,13 +2,18 @@ package tvmis_villegas.dao;
 
 import java.sql.Connection;
 import java.sql.PreparedStatement;
+import java.sql.ResultSet;
 import java.sql.SQLException;
+import java.util.ArrayList;
+import java.util.List;
 import tvmis_villegas.db.DatabaseConnection;
 
 /**
- * Base data access object providing a shared connection helper.
+ * Abstract base DAO providing shared connection + resource cleanup.
+ * Inheritance is used here only to share common JDBC boilerplate,
+ * not to model domain relationships.
  */
-public class BaseDAO {
+public abstract class GenericDao<T, ID> {
 
     protected Connection conn() throws SQLException {
         return DatabaseConnection.getConnection();
@@ -21,4 +26,10 @@ public class BaseDAO {
             }
         }
     }
+
+    public abstract List<T> findAll();
+    public abstract T findById(ID id);
+    public abstract boolean save(T entity);
+    public abstract boolean update(T entity);
+    public abstract boolean delete(ID id);
 }

@@ -184,21 +184,22 @@ public class login extends javax.swing.JFrame {
             return;
         }
 
-        int[] result = new tvmis_villegas.dao.UserDAO().authenticate(username, password);
-        if (result == null) {
+        java.util.Optional<Integer[]> result = tvmis_villegas.service.ServiceFactory.getUserService().authenticate(username, password);
+        if (result.isEmpty()) {
             showMsg("Invalid username or password.", false);
             return;
         }
 
-        int userId = result[0];
-        int personnelId = result[1];
-        tvmis_villegas.dao.UserDAO udao = new tvmis_villegas.dao.UserDAO();
+        Integer[] creds = result.get();
+        int userId = creds[0];
+        int personnelId = creds[1];
+        tvmis_villegas.service.UserService udao = tvmis_villegas.service.ServiceFactory.getUserService();
         String fullName = udao.getFullName(personnelId);
         String roleName = udao.getRoleName(userId);
 
         tvmis_villegas.model.Session.getInstance().login(userId, personnelId, username, fullName, roleName);
 
-        new tvmis_villegas.dao.ActivityLogDAO().log(personnelId, "LOGIN", "users", userId, null, "User logged in: " + username);
+        tvmis_villegas.service.ServiceFactory.getActivityLogService().log(personnelId, "LOGIN", "users", userId, null, "User logged in: " + username);
 
         new MainApp().setVisible(true);
         dispose();
@@ -688,11 +689,62 @@ public class login extends javax.swing.JFrame {
 
             paintStars(g);
             paintPhSeal(g, 24, 20, 56);
-            paintBadgeOne(g, 788, 21, 52);
-            paintBadgeTwo(g, 846, 21, 52);
+
+            // Official LTO / DOTr seals at the top-right of the header. Uses the
+            // artwork in src/tvmis_villegas/resources/lto_seals.png when present
+            // and falls back to the painted badges otherwise.
+            BufferedImage seals = ltoSeals();
+            if (seals != null) {
+                int sealH = 54;
+                int sealW = Math.round(seals.getWidth() * (sealH / (float) seals.getHeight()));
+                int sealX = W - 12 - sealW;
+                int sealY = 20;
+                g.setRenderingHint(RenderingHints.KEY_INTERPOLATION,
+                        RenderingHints.VALUE_INTERPOLATION_BILINEAR);
+                g.drawImage(seals, sealX, sealY, sealW, sealH, null);
+            } else {
+                paintBadgeOne(g, 788, 21, 52);
+                paintBadgeTwo(g, 846, 21, 52);
+            }
 
             g.dispose();
             return img;
+        }
+
+        private static BufferedImage ltoSeals;
+        private static boolean ltoSealsChecked;
+
+        /** Loads the official two-seal artwork, or null when it is not installed. */
+        private static BufferedImage ltoSeals() {
+            if (!ltoSealsChecked) {
+                ltoSealsChecked = true;
+                String[] paths = {
+                    "src/tvmis_villegas/resources/lto_seals.png",
+                    "src/resources/lto_seals.png"
+                };
+                for (String path : paths) {
+                    File file = new File(path);
+                    if (file.isFile()) {
+                        try {
+                            ltoSeals = ImageIO.read(file);
+                            break;
+                        } catch (Exception ignored) {
+                            // Try the next candidate.
+                        }
+                    }
+                }
+                if (ltoSeals == null) {
+                    try (InputStream in = login.class.getResourceAsStream(
+                            "/tvmis_villegas/resources/lto_seals.png")) {
+                        if (in != null) {
+                            ltoSeals = ImageIO.read(in);
+                        }
+                    } catch (Exception ignored) {
+                        // Keep the painted fallback.
+                    }
+                }
+            }
+            return ltoSeals;
         }
 
         private static BufferedImage loadBackgroundPhoto() {

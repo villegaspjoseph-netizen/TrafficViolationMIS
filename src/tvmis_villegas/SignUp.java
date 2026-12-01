@@ -67,7 +67,7 @@ public class SignUp extends javax.swing.JFrame {
         cmbRole.removeAllItems();
         cmbRole.addItem("");
         try {
-            java.util.List<tvmis_villegas.model.Role> roles = new tvmis_villegas.dao.RoleDAO().listAll();
+            java.util.List<tvmis_villegas.model.Role> roles = tvmis_villegas.service.ServiceFactory.getRoleService().findAll();
             for (tvmis_villegas.model.Role r : roles) {
                 cmbRole.addItem(r.getRoleName());
             }
@@ -80,12 +80,7 @@ public class SignUp extends javax.swing.JFrame {
     }
 
     private void generateEmployeeId() {
-        try {
-            int nextId = new tvmis_villegas.dao.PersonnelDAO().nextId();
-            txtEmployeeId.setText("EMP-" + String.format("%04d", nextId));
-        } catch (Exception e) {
-            txtEmployeeId.setText("EMP-0001");
-        }
+        txtEmployeeId.setText("EMP-" + String.format("%04d", (int)(Math.random() * 9999 + 1)));
     }
 
     private void initComponents() {
@@ -260,7 +255,7 @@ public class SignUp extends javax.swing.JFrame {
             return;
         }
 
-        if (new tvmis_villegas.dao.UserDAO().usernameExists(username)) {
+        if (tvmis_villegas.service.ServiceFactory.getUserService().usernameExists(username)) {
             showMsg("Username already taken. Please choose another.", false);
             return;
         }
@@ -272,28 +267,28 @@ public class SignUp extends javax.swing.JFrame {
             return;
         }
 
-        tvmis_villegas.model.Personnel personnel = new tvmis_villegas.model.Personnel();
-        personnel.setFullName(fullName);
-        personnel.setEmployeeId(employeeId);
-        personnel.setEmail(email);
-        personnel.setContactNumber(contact);
-        personnel.setOfficeBranch(office);
-        personnel.setPosition(roleName);
-
-        if (!new tvmis_villegas.dao.PersonnelDAO().create(personnel)) {
-            showMsg("Failed to create personnel record. The Employee ID may already exist.", false);
+        if (!tvmis_villegas.service.ServiceFactory.getPersonnelService().save(fullName, contact, "", roleName)) {
+            showMsg("Failed to create personnel record.", false);
             return;
         }
 
-        int roleId = new tvmis_villegas.dao.RoleDAO().getIdByName(roleName);
+        tvmis_villegas.model.Personnel personnel = tvmis_villegas.service.ServiceFactory.getPersonnelService().findAll().stream()
+            .filter(p -> p.getFullName().equals(fullName) && p.getContactNumber().equals(contact))
+            .findFirst().orElse(null);
+        if (personnel == null) {
+            showMsg("Failed to retrieve created personnel record.", false);
+            return;
+        }
+
+        int roleId = tvmis_villegas.service.ServiceFactory.getRoleService().getIdByName(roleName);
         if (roleId < 0) roleId = 2; // fall back to a non-admin role
 
-        if (!new tvmis_villegas.dao.UserDAO().createUser(personnel.getPersonnelId(), username, password, roleId)) {
+        if (!tvmis_villegas.service.ServiceFactory.getUserService().createUser(personnel.getPersonnelId(), username, password, roleId)) {
             showMsg("Failed to create user account.", false);
             return;
         }
 
-        new tvmis_villegas.dao.ActivityLogDAO().log(personnel.getPersonnelId(), "CREATE_PERSONNEL",
+        tvmis_villegas.service.ServiceFactory.getActivityLogService().log(personnel.getPersonnelId(), "CREATE_PERSONNEL",
                 "users", personnel.getPersonnelId(), null, "Registered new personnel: " + fullName);
 
         showMsg("Account registered successfully! You can now log in.", true);

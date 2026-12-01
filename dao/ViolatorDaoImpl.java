@@ -8,21 +8,21 @@ import java.util.ArrayList;
 import java.util.List;
 import tvmis_villegas.model.Violator;
 
-public class ViolatorDAO extends BaseDAO {
+public class ViolatorDaoImpl extends GenericDao<Violator, Integer> implements ViolatorDao {
 
-    public List<Violator> listAll() {
+    @Override
+    public List<Violator> findAll() {
         List<Violator> list = new ArrayList<>();
         String sql = "SELECT * FROM violators ORDER BY violator_id DESC";
         try (Connection conn = conn(); PreparedStatement ps = conn.prepareStatement(sql);
              ResultSet rs = ps.executeQuery()) {
-            while (rs.next()) {
-                list.add(map(rs));
-            }
+            while (rs.next()) list.add(map(rs));
         } catch (SQLException e) { e.printStackTrace(); }
         return list;
     }
 
-    public Violator findById(int id) {
+    @Override
+    public Violator findById(Integer id) {
         String sql = "SELECT * FROM violators WHERE violator_id = ?";
         try (Connection conn = conn(); PreparedStatement ps = conn.prepareStatement(sql)) {
             ps.setInt(1, id);
@@ -33,6 +33,7 @@ public class ViolatorDAO extends BaseDAO {
         return null;
     }
 
+    @Override
     public Violator findByLicense(String licenseNumber) {
         String sql = "SELECT * FROM violators WHERE license_number = ?";
         try (Connection conn = conn(); PreparedStatement ps = conn.prepareStatement(sql)) {
@@ -44,6 +45,7 @@ public class ViolatorDAO extends BaseDAO {
         return null;
     }
 
+    @Override
     public List<Violator> search(String keyword) {
         List<Violator> list = new ArrayList<>();
         String sql = "SELECT * FROM violators WHERE full_name LIKE ? OR license_number LIKE ? ORDER BY violator_id DESC";
@@ -57,45 +59,51 @@ public class ViolatorDAO extends BaseDAO {
         return list;
     }
 
-    public boolean create(Violator v) {
+    @Override
+    public boolean save(Violator violator) {
         String sql = "INSERT INTO violators (full_name, license_number, address, contact_number, is_active) VALUES (?,?,?,?,1)";
         try (Connection conn = conn(); PreparedStatement ps = conn.prepareStatement(sql, PreparedStatement.RETURN_GENERATED_KEYS)) {
-            ps.setString(1, v.getFullName());
-            ps.setString(2, v.getLicenseNumber());
-            ps.setString(3, v.getAddress());
-            ps.setString(4, v.getContactNumber());
+            ps.setString(1, violator.getFullName());
+            ps.setString(2, violator.getLicenseNumber());
+            ps.setString(3, violator.getAddress());
+            ps.setString(4, violator.getContactNumber());
             int rows = ps.executeUpdate();
             if (rows > 0) {
-                try (ResultSet keys = ps.getGeneratedKeys()) { if (keys.next()) v.setViolatorId(keys.getInt(1)); }
+                try (ResultSet keys = ps.getGeneratedKeys()) {
+                    if (keys.next()) violator.setViolatorId(keys.getInt(1));
+                }
             }
             return rows > 0;
-        } catch (SQLException e) { e.printStackTrace(); }
-        return false;
+        } catch (SQLException e) { e.printStackTrace(); return false; }
     }
 
-    public boolean update(Violator v) {
+    @Override
+    public boolean update(Violator violator) {
         String sql = "UPDATE violators SET full_name=?, license_number=?, address=?, contact_number=?, is_active=? WHERE violator_id=?";
         try (Connection conn = conn(); PreparedStatement ps = conn.prepareStatement(sql)) {
-            ps.setString(1, v.getFullName());
-            ps.setString(2, v.getLicenseNumber());
-            ps.setString(3, v.getAddress());
-            ps.setString(4, v.getContactNumber());
-            ps.setBoolean(5, v.isActive());
-            ps.setInt(6, v.getViolatorId());
+            ps.setString(1, violator.getFullName());
+            ps.setString(2, violator.getLicenseNumber());
+            ps.setString(3, violator.getAddress());
+            ps.setString(4, violator.getContactNumber());
+            ps.setBoolean(5, violator.isActive());
+            ps.setInt(6, violator.getViolatorId());
             return ps.executeUpdate() > 0;
-        } catch (SQLException e) { e.printStackTrace(); }
-        return false;
+        } catch (SQLException e) { e.printStackTrace(); return false; }
     }
 
+    @Override
+    public boolean delete(Integer id) { return deactivate(id); }
+
+    @Override
     public boolean deactivate(int id) {
         String sql = "UPDATE violators SET is_active=0 WHERE violator_id=?";
         try (Connection conn = conn(); PreparedStatement ps = conn.prepareStatement(sql)) {
             ps.setInt(1, id);
             return ps.executeUpdate() > 0;
-        } catch (SQLException e) { e.printStackTrace(); }
-        return false;
+        } catch (SQLException e) { e.printStackTrace(); return false; }
     }
 
+    @Override
     public boolean licenseExists(String licenseNumber, int excludeId) {
         String sql = excludeId > 0
             ? "SELECT COUNT(*) FROM violators WHERE license_number = ? AND violator_id <> ?"

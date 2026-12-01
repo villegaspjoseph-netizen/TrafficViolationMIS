@@ -18,17 +18,18 @@ import javax.swing.JTable;
 import javax.swing.JTextField;
 import javax.swing.border.EmptyBorder;
 import javax.swing.table.DefaultTableModel;
-import tvmis_villegas.dao.PaymentDAO;
-import tvmis_villegas.dao.ViolationDAO;
-import tvmis_villegas.dao.ViolationTypeDAO;
-import tvmis_villegas.dao.VehicleDAO;
-import tvmis_villegas.dao.ViolatorDAO;
 import tvmis_villegas.model.Payment;
 import tvmis_villegas.model.Vehicle;
 import tvmis_villegas.model.ViolationType;
 import tvmis_villegas.model.Violation;
 import tvmis_villegas.model.Violator;
 import tvmis_villegas.model.Session;
+import tvmis_villegas.service.ServiceFactory;
+import tvmis_villegas.service.PaymentService;
+import tvmis_villegas.service.VehicleService;
+import tvmis_villegas.service.ViolationService;
+import tvmis_villegas.service.ViolationTypeService;
+import tvmis_villegas.service.ViolatorService;
 
 public class PaymentsPanel extends JPanel {
 
@@ -49,11 +50,11 @@ public class PaymentsPanel extends JPanel {
     private javax.swing.JTextField txtAmount, txtMethod, txtReceipt;
     private JTable table;
     private DefaultTableModel model;
-    private PaymentDAO pdao = new PaymentDAO();
-    private ViolationDAO vdao = new ViolationDAO();
-    private ViolationTypeDAO vtdao = new ViolationTypeDAO();
-    private VehicleDAO vhdao = new VehicleDAO();
-    private ViolatorDAO violDao = new ViolatorDAO();
+    private PaymentService pdao = ServiceFactory.getPaymentService();
+    private ViolationService vdao = ServiceFactory.getViolationService();
+    private ViolationTypeService vtdao = ServiceFactory.getViolationTypeService();
+    private VehicleService vhdao = ServiceFactory.getVehicleService();
+    private ViolatorService violDao = ServiceFactory.getViolatorService();
 
     public PaymentsPanel() {
         setBackground(GRAY_BG);
@@ -173,7 +174,7 @@ public class PaymentsPanel extends JPanel {
     private void loadUnpaidViolations() {
         cmbViolation.removeAllItems();
         try {
-            List<Violation> list = vdao.listUnpaid();
+            List<Violation> list = vdao.findUnpaid();
             for (Violation v : list) {
                 cmbViolation.addItem(v.getViolationId() + " - " + v.getViolatorId());
             }
@@ -209,7 +210,7 @@ public class PaymentsPanel extends JPanel {
 
     private void loadTable() {
         model.setRowCount(0);
-        List<Payment> list = pdao.listAll();
+        List<Payment> list = pdao.findAll();
         for (Payment p : list) {
             model.addRow(new Object[] {
                 p.getPaymentId(), p.getViolationId(),

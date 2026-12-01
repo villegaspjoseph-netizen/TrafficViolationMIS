@@ -19,8 +19,9 @@ import javax.swing.JTextField;
 import javax.swing.SwingConstants;
 import javax.swing.border.EmptyBorder;
 import javax.swing.table.DefaultTableModel;
-import tvmis_villegas.dao.ViolatorDAO;
 import tvmis_villegas.model.Violator;
+import tvmis_villegas.service.ServiceFactory;
+import tvmis_villegas.service.ViolatorService;
 
 public class ViolatorsPanel extends JPanel {
 
@@ -40,7 +41,7 @@ public class ViolatorsPanel extends JPanel {
     private PlaceholderTextField txtSearch;
     private JTable table;
     private DefaultTableModel model;
-    private ViolatorDAO dao = new ViolatorDAO();
+    private ViolatorService dao = ServiceFactory.getViolatorService();
     private int editingId = -1;
 
     public ViolatorsPanel() {
@@ -172,7 +173,7 @@ public class ViolatorsPanel extends JPanel {
 
     private void loadTable() {
         model.setRowCount(0);
-        List<Violator> list = dao.listAll();
+        List<Violator> list = dao.findAll();
         for (Violator v : list) {
             model.addRow(new Object[] {
                 v.getViolatorId(), v.getFullName(), v.getLicenseNumber(),
@@ -210,14 +211,7 @@ public class ViolatorsPanel extends JPanel {
                 showMsg("License number already exists.", false);
                 return;
             }
-            Violator v = new Violator();
-            v.setViolatorId(editingId);
-            v.setFullName(name);
-            v.setLicenseNumber(license);
-            v.setAddress(address);
-            v.setContactNumber(contact);
-            v.setActive(true);
-            if (dao.update(v)) {
+            if (dao.update(editingId, name, license, address, contact, true)) {
                 showMsg("Violator updated.", true);
                 editingId = -1;
                 clear();
@@ -230,13 +224,7 @@ public class ViolatorsPanel extends JPanel {
                 showMsg("License number already exists.", false);
                 return;
             }
-            Violator v = new Violator();
-            v.setFullName(name);
-            v.setLicenseNumber(license);
-            v.setAddress(address);
-            v.setContactNumber(contact);
-            v.setActive(true);
-            if (dao.create(v)) {
+            if (dao.save(name, license, address, contact)) {
                 showMsg("Violator added.", true);
                 clear();
                 loadTable();

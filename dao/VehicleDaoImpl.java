@@ -8,9 +8,10 @@ import java.util.ArrayList;
 import java.util.List;
 import tvmis_villegas.model.Vehicle;
 
-public class VehicleDAO extends BaseDAO {
+public class VehicleDaoImpl extends GenericDao<Vehicle, Integer> implements VehicleDao {
 
-    public List<Vehicle> listAll() {
+    @Override
+    public List<Vehicle> findAll() {
         List<Vehicle> list = new ArrayList<>();
         String sql = "SELECT * FROM vehicles ORDER BY vehicle_id DESC";
         try (Connection conn = conn(); PreparedStatement ps = conn.prepareStatement(sql);
@@ -20,7 +21,8 @@ public class VehicleDAO extends BaseDAO {
         return list;
     }
 
-    public Vehicle findById(int id) {
+    @Override
+    public Vehicle findById(Integer id) {
         String sql = "SELECT * FROM vehicles WHERE vehicle_id = ?";
         try (Connection conn = conn(); PreparedStatement ps = conn.prepareStatement(sql)) {
             ps.setInt(1, id);
@@ -31,6 +33,7 @@ public class VehicleDAO extends BaseDAO {
         return null;
     }
 
+    @Override
     public Vehicle findByPlate(String plateNumber) {
         String sql = "SELECT * FROM vehicles WHERE plate_number = ?";
         try (Connection conn = conn(); PreparedStatement ps = conn.prepareStatement(sql)) {
@@ -42,7 +45,8 @@ public class VehicleDAO extends BaseDAO {
         return null;
     }
 
-    public List<Vehicle> listByViolator(int violatorId) {
+    @Override
+    public List<Vehicle> findByViolator(int violatorId) {
         List<Vehicle> list = new ArrayList<>();
         String sql = "SELECT * FROM vehicles WHERE violator_id = ? ORDER BY vehicle_id DESC";
         try (Connection conn = conn(); PreparedStatement ps = conn.prepareStatement(sql)) {
@@ -54,6 +58,7 @@ public class VehicleDAO extends BaseDAO {
         return list;
     }
 
+    @Override
     public List<Vehicle> search(String keyword) {
         List<Vehicle> list = new ArrayList<>();
         String sql = "SELECT * FROM vehicles WHERE plate_number LIKE ? OR vehicle_type LIKE ? OR brand LIKE ? ORDER BY vehicle_id DESC";
@@ -68,49 +73,55 @@ public class VehicleDAO extends BaseDAO {
         return list;
     }
 
-    public boolean create(Vehicle v) {
+    @Override
+    public boolean save(Vehicle vehicle) {
         String sql = "INSERT INTO vehicles (violator_id, plate_number, vehicle_type, brand, model, color, is_active) VALUES (?,?,?,?,?,?,1)";
         try (Connection conn = conn(); PreparedStatement ps = conn.prepareStatement(sql, PreparedStatement.RETURN_GENERATED_KEYS)) {
-            ps.setInt(1, v.getViolatorId());
-            ps.setString(2, v.getPlateNumber());
-            ps.setString(3, v.getVehicleType());
-            ps.setString(4, v.getBrand());
-            ps.setString(5, v.getModel());
-            ps.setString(6, v.getColor());
+            ps.setInt(1, vehicle.getViolatorId());
+            ps.setString(2, vehicle.getPlateNumber());
+            ps.setString(3, vehicle.getVehicleType());
+            ps.setString(4, vehicle.getBrand());
+            ps.setString(5, vehicle.getModel());
+            ps.setString(6, vehicle.getColor());
             int rows = ps.executeUpdate();
             if (rows > 0) {
-                try (ResultSet keys = ps.getGeneratedKeys()) { if (keys.next()) v.setVehicleId(keys.getInt(1)); }
+                try (ResultSet keys = ps.getGeneratedKeys()) {
+                    if (keys.next()) vehicle.setVehicleId(keys.getInt(1));
+                }
             }
             return rows > 0;
-        } catch (SQLException e) { e.printStackTrace(); }
-        return false;
+        } catch (SQLException e) { e.printStackTrace(); return false; }
     }
 
-    public boolean update(Vehicle v) {
+    @Override
+    public boolean update(Vehicle vehicle) {
         String sql = "UPDATE vehicles SET violator_id=?, plate_number=?, vehicle_type=?, brand=?, model=?, color=?, is_active=? WHERE vehicle_id=?";
         try (Connection conn = conn(); PreparedStatement ps = conn.prepareStatement(sql)) {
-            ps.setInt(1, v.getViolatorId());
-            ps.setString(2, v.getPlateNumber());
-            ps.setString(3, v.getVehicleType());
-            ps.setString(4, v.getBrand());
-            ps.setString(5, v.getModel());
-            ps.setString(6, v.getColor());
-            ps.setBoolean(7, v.isActive());
-            ps.setInt(8, v.getVehicleId());
+            ps.setInt(1, vehicle.getViolatorId());
+            ps.setString(2, vehicle.getPlateNumber());
+            ps.setString(3, vehicle.getVehicleType());
+            ps.setString(4, vehicle.getBrand());
+            ps.setString(5, vehicle.getModel());
+            ps.setString(6, vehicle.getColor());
+            ps.setBoolean(7, vehicle.isActive());
+            ps.setInt(8, vehicle.getVehicleId());
             return ps.executeUpdate() > 0;
-        } catch (SQLException e) { e.printStackTrace(); }
-        return false;
+        } catch (SQLException e) { e.printStackTrace(); return false; }
     }
 
+    @Override
+    public boolean delete(Integer id) { return deactivate(id); }
+
+    @Override
     public boolean deactivate(int id) {
         String sql = "UPDATE vehicles SET is_active=0 WHERE vehicle_id=?";
         try (Connection conn = conn(); PreparedStatement ps = conn.prepareStatement(sql)) {
             ps.setInt(1, id);
             return ps.executeUpdate() > 0;
-        } catch (SQLException e) { e.printStackTrace(); }
-        return false;
+        } catch (SQLException e) { e.printStackTrace(); return false; }
     }
 
+    @Override
     public boolean plateExists(String plateNumber, int excludeId) {
         String sql = excludeId > 0
             ? "SELECT COUNT(*) FROM vehicles WHERE plate_number = ? AND vehicle_id <> ?"

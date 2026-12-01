@@ -19,6 +19,7 @@ import javax.swing.Timer;
 import javax.swing.border.EmptyBorder;
 import tvmis_villegas.model.Session;
 import tvmis_villegas.login;
+import tvmis_villegas.service.ServiceFactory;
 
 /**
  * Main application shell: dark navy sidebar navigation + card-based content area.
@@ -63,6 +64,9 @@ public class MainApp extends JFrame {
         setMinimumSize(new Dimension(1120, 720));
         setLocationRelativeTo(null);
         setDefaultCloseOperation(JFrame.EXIT_ON_CLOSE);
+
+        // Bootstrap the service layer once
+        ServiceFactory.init();
 
         JPanel root = new JPanel(new BorderLayout());
         root.setBackground(GRAY_BG);

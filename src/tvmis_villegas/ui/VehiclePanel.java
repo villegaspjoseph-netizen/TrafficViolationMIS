@@ -15,10 +15,11 @@ import javax.swing.JTable;
 import javax.swing.JTextField;
 import javax.swing.border.EmptyBorder;
 import javax.swing.table.DefaultTableModel;
-import tvmis_villegas.dao.VehicleDAO;
-import tvmis_villegas.dao.ViolatorDAO;
 import tvmis_villegas.model.Vehicle;
 import tvmis_villegas.model.Violator;
+import tvmis_villegas.service.ServiceFactory;
+import tvmis_villegas.service.VehicleService;
+import tvmis_villegas.service.ViolatorService;
 
 public class VehiclePanel extends JPanel {
 
@@ -38,8 +39,8 @@ public class VehiclePanel extends JPanel {
     private javax.swing.JComboBox<String> cmbViolator;
     private JTable table;
     private DefaultTableModel model;
-    private VehicleDAO dao = new VehicleDAO();
-    private ViolatorDAO vdao = new ViolatorDAO();
+    private VehicleService dao = ServiceFactory.getVehicleService();
+    private ViolatorService vdao = ServiceFactory.getViolatorService();
     private int editingId = -1;
 
     public VehiclePanel() {
@@ -173,7 +174,7 @@ public class VehiclePanel extends JPanel {
     private void loadViolators() {
         cmbViolator.removeAllItems();
         try {
-            List<Violator> list = vdao.listAll();
+            List<Violator> list = vdao.findAll();
             for (Violator v : list) {
                 cmbViolator.addItem(v.getViolatorId() + " - " + v.getFullName());
             }
@@ -182,7 +183,7 @@ public class VehiclePanel extends JPanel {
 
     private void loadTable() {
         model.setRowCount(0);
-        List<Vehicle> list = dao.listAll();
+        List<Vehicle> list = dao.findAll();
         for (Vehicle v : list) {
             String owner = "";
             try {
@@ -246,19 +247,11 @@ public class VehiclePanel extends JPanel {
             v.setModel(model);
             v.setColor(color);
             v.setActive(true);
-            if (dao.update(v)) { showMsg("Vehicle updated.", true); editingId = -1; clear(); loadTable(); }
+            if (dao.update(editingId, violatorId, plate, type, brand, model, color, true)) { showMsg("Vehicle updated.", true); editingId = -1; clear(); loadTable(); }
             else { showMsg("Update failed.", false); }
         } else {
             if (dao.plateExists(plate, 0)) { showMsg("Plate number already exists.", false); return; }
-            Vehicle v = new Vehicle();
-            v.setViolatorId(violatorId);
-            v.setPlateNumber(plate);
-            v.setVehicleType(type);
-            v.setBrand(brand);
-            v.setModel(model);
-            v.setColor(color);
-            v.setActive(true);
-            if (dao.create(v)) { showMsg("Vehicle added.", true); clear(); loadTable(); }
+            if (dao.save(violatorId, plate, type, brand, model, color)) { showMsg("Vehicle added.", true); clear(); loadTable(); }
             else { showMsg("Add failed.", false); }
         }
     }

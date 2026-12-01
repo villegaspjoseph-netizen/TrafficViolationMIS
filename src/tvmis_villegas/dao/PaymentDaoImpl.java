@@ -49,8 +49,10 @@ public class PaymentDaoImpl extends GenericDao<Payment, Integer> implements Paym
 
     @Override
     public boolean save(Payment payment) {
-        String sql = "INSERT INTO payments (violation_id, payment_date, amount_paid, payment_method, receipt_number, payment_status) VALUES (?,?,?,?,?,?)";
-        try (Connection conn = conn(); PreparedStatement ps = conn.prepareStatement(sql, PreparedStatement.RETURN_GENERATED_KEYS)) {
+        String sql = "INSERT INTO payments (violation_id, payment_date, amount_paid, payment_method, "
+            + "receipt_number, payment_status) VALUES (?,?,?,?,?,?)";
+        try (Connection conn = conn();
+             PreparedStatement ps = conn.prepareStatement(sql, PreparedStatement.RETURN_GENERATED_KEYS)) {
             ps.setInt(1, payment.getViolationId());
             ps.setTimestamp(2, payment.getPaymentDate());
             ps.setDouble(3, payment.getAmountPaid());
@@ -69,13 +71,23 @@ public class PaymentDaoImpl extends GenericDao<Payment, Integer> implements Paym
 
     @Override
     public boolean update(Payment payment) {
-        String sql = "UPDATE payments SET amount_paid=?, payment_method=?, receipt_number=?, payment_status=? WHERE payment_id=?";
+        String sql = "UPDATE payments SET amount_paid=?, payment_method=?, receipt_number=?, "
+            + "payment_status=? WHERE payment_id=?";
         try (Connection conn = conn(); PreparedStatement ps = conn.prepareStatement(sql)) {
             ps.setDouble(1, payment.getAmountPaid());
             ps.setString(2, payment.getPaymentMethod());
             ps.setString(3, payment.getReceiptNumber());
             ps.setString(4, payment.getPaymentStatus());
             ps.setInt(5, payment.getPaymentId());
+            return ps.executeUpdate() > 0;
+        } catch (SQLException e) { e.printStackTrace(); return false; }
+    }
+
+    @Override
+    public boolean delete(Integer id) {
+        String sql = "DELETE FROM payments WHERE payment_id = ?";
+        try (Connection conn = conn(); PreparedStatement ps = conn.prepareStatement(sql)) {
+            ps.setInt(1, id);
             return ps.executeUpdate() > 0;
         } catch (SQLException e) { e.printStackTrace(); return false; }
     }
@@ -97,7 +109,7 @@ public class PaymentDaoImpl extends GenericDao<Payment, Integer> implements Paym
              ResultSet rs = ps.executeQuery()) {
             if (rs.next()) return rs.getDouble(1);
         } catch (SQLException e) { e.printStackTrace(); }
-        return 0.0;
+        return 0;
     }
 
     @Override
@@ -108,15 +120,21 @@ public class PaymentDaoImpl extends GenericDao<Payment, Integer> implements Paym
             conn = conn();
             conn.setAutoCommit(false);
 
-            ViolationDao vdao = new ViolationDaoImpl();
-            if (vdao.isPaid(violationId)) {
-                conn.rollback();
-                return false;
+            // Only unpaid violations can be settled.
+            try (PreparedStatement ps = conn.prepareStatement(
+                    "SELECT payment_status FROM violations WHERE violation_id = ?")) {
+                ps.setInt(1, violationId);
+                try (ResultSet rs = ps.executeQuery()) {
+                    if (!rs.next() || "PAID".equals(rs.getString(1))) {
+                        conn.rollback();
+                        return false;
+                    }
+                }
             }
 
-            String paySql = "INSERT INTO payments (violation_id, payment_date, amount_paid, payment_method, receipt_number, payment_status) "
-                + "VALUES (?,?,?,?,?,'PAID')";
-            try (PreparedStatement ps = conn.prepareStatement(paySql, PreparedStatement.RETURN_GENERATED_KEYS)) {
+            String sql = "INSERT INTO payments (violation_id, payment_date, amount_paid, payment_method, "
+                + "receipt_number, payment_status) VALUES (?,?,?,?,?,'PAID')";
+            try (PreparedStatement ps = conn.prepareStatement(sql)) {
                 ps.setInt(1, violationId);
                 ps.setTimestamp(2, Timestamp.valueOf(LocalDateTime.now()));
                 ps.setDouble(3, amountPaid);
@@ -125,25 +143,23 @@ public class PaymentDaoImpl extends GenericDao<Payment, Integer> implements Paym
                 ps.executeUpdate();
             }
 
-            vdao.setPaymentStatus(violationId, "PAID");
+            try (PreparedStatement ps = conn.prepareStatement(
+                    "UPDATE violations SET payment_status = 'PAID' WHERE violation_id = ?")) {
+                ps.setInt(1, violationId);
+                ps.executeUpdate();
+            }
+
             conn.commit();
             return true;
         } catch (SQLException e) {
-            try { if (conn != null) conn.rollback(); } catch (SQLException ignored) {}
+            try { if (conn != null) conn.rollback(); } catch (SQLException ignored) { }
             e.printStackTrace();
             return false;
         } finally {
-            try { if (conn != null) conn.setAutoCommit(true); conn.close(); } catch (SQLException ignored) {}
+            if (conn != null) {
+                try { conn.setAutoCommit(true); conn.close(); } catch (SQLException ignored) { }
+            }
         }
-    }
-
-    @Override
-    public boolean delete(Integer id) {
-        String sql = "DELETE FROM payments WHERE payment_id = ?";
-        try (Connection conn = conn(); PreparedStatement ps = conn.prepareStatement(sql)) {
-            ps.setInt(1, id);
-            return ps.executeUpdate() > 0;
-        } catch (SQLException e) { e.printStackTrace(); return false; }
     }
 
     private int countByStatus(String status) {

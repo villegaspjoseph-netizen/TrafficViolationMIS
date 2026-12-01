@@ -695,10 +695,10 @@ public class login extends javax.swing.JFrame {
             // and falls back to the painted badges otherwise.
             BufferedImage seals = ltoSeals();
             if (seals != null) {
-                int sealH = 54;
+                int sealH = 62;
                 int sealW = Math.round(seals.getWidth() * (sealH / (float) seals.getHeight()));
                 int sealX = W - 12 - sealW;
-                int sealY = 20;
+                int sealY = 17;
                 g.setRenderingHint(RenderingHints.KEY_INTERPOLATION,
                         RenderingHints.VALUE_INTERPOLATION_BILINEAR);
                 g.drawImage(seals, sealX, sealY, sealW, sealH, null);

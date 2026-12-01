@@ -62,6 +62,7 @@ public class DatabaseConnection {
             }
         }
         if (!usernames.isEmpty()) {
+            repairBlankAdminPassword(conn);
             return; // already seeded
         }
 
@@ -101,5 +102,35 @@ public class DatabaseConnection {
         }
 
         System.out.println("[Bootstrap] Default admin created: admin / admin123");
+    }
+
+    /**
+     * Repairs an administrator account whose password hash is missing or
+     * malformed (which makes sign-in impossible). Only runs when there is no
+     * usable hash, so a deliberately changed password is never overwritten.
+     */
+    private static void repairBlankAdminPassword(java.sql.Connection conn) throws SQLException {
+        try (java.sql.PreparedStatement ps = conn.prepareStatement(
+                "SELECT user_id, password_hash FROM users WHERE username = 'admin'")) {
+            try (java.sql.ResultSet rs = ps.executeQuery()) {
+                if (!rs.next()) {
+                    return;
+                }
+                String stored = rs.getString(2);
+                if (stored != null && stored.split(":").length == 3) {
+                    return; // valid hash, leave it alone
+                }
+                int userId = rs.getInt(1);
+                tvmis_villegas.security.PasswordHasher hasher = new tvmis_villegas.security.PasswordHasher();
+                String hash = hasher.hashPassword("admin123", hasher.generateSalt());
+                try (java.sql.PreparedStatement fix = conn.prepareStatement(
+                        "UPDATE users SET password_hash = ?, is_active = 1 WHERE user_id = ?")) {
+                    fix.setString(1, hash);
+                    fix.setInt(2, userId);
+                    fix.executeUpdate();
+                }
+                System.out.println("[Bootstrap] Repaired admin password: admin / admin123");
+            }
+        }
     }
 }

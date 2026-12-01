@@ -24,6 +24,9 @@ public class ServiceFactory {
     }
 
     public static synchronized void init() {
+        if (userService != null) {
+            return; // already bootstrapped
+        }
         tvmis_villegas.dao.ViolatorDao violatorDao = new tvmis_villegas.dao.ViolatorDaoImpl();
         tvmis_villegas.dao.VehicleDao vehicleDao = new tvmis_villegas.dao.VehicleDaoImpl();
         tvmis_villegas.dao.ViolationDao violationDao = new tvmis_villegas.dao.ViolationDaoImpl();
@@ -49,15 +52,23 @@ public class ServiceFactory {
         activityLogService = new ActivityLogServiceImpl(activityLogDao);
     }
 
-    public static ViolatorService getViolatorService() { return violatorService; }
-    public static VehicleService getVehicleService() { return vehicleService; }
-    public static ViolationService getViolationService() { return violationService; }
-    public static PaymentService getPaymentService() { return paymentService; }
-    public static UserService getUserService() { return userService; }
-    public static PersonnelService getPersonnelService() { return personnelService; }
-    public static RoleService getRoleService() { return roleService; }
-    public static ViolationTypeService getViolationTypeService() { return violationTypeService; }
-    public static ArchiveService getArchiveService() { return archiveService; }
-    public static TopPermitService getTopPermitService() { return topPermitService; }
-    public static ActivityLogService getActivityLogService() { return activityLogService; }
+    public static ViolatorService getViolatorService() { ensureInit(); return violatorService; }
+    public static VehicleService getVehicleService() { ensureInit(); return vehicleService; }
+    public static ViolationService getViolationService() { ensureInit(); return violationService; }
+    public static PaymentService getPaymentService() { ensureInit(); return paymentService; }
+    public static UserService getUserService() { ensureInit(); return userService; }
+    public static PersonnelService getPersonnelService() { ensureInit(); return personnelService; }
+    public static RoleService getRoleService() { ensureInit(); return roleService; }
+    public static ViolationTypeService getViolationTypeService() { ensureInit(); return violationTypeService; }
+    public static ArchiveService getArchiveService() { ensureInit(); return archiveService; }
+    public static TopPermitService getTopPermitService() { ensureInit(); return topPermitService; }
+    public static ActivityLogService getActivityLogService() { ensureInit(); return activityLogService; }
+
+    /** Lazily bootstraps the factory so the login and registration screens work
+     *  even when they are opened before the main window is constructed. */
+    private static synchronized void ensureInit() {
+        if (userService == null) {
+            init();
+        }
+    }
 }

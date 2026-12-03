@@ -1,9 +1,7 @@
 package tvmis_villegas.ui;
 
 import java.awt.BorderLayout;
-import java.awt.Color;
 import java.util.List;
-import javax.swing.BorderFactory;
 import javax.swing.JLabel;
 import javax.swing.JPanel;
 import javax.swing.JScrollPane;
@@ -45,10 +43,10 @@ public class ReportsPanel extends JPanel {
         ViolationService vdao = ServiceFactory.getViolationService();
         PaymentService pdao = ServiceFactory.getPaymentService();
 
-        addStatCard(stats, "Total Violations", String.valueOf(vdao.findAll().size()), UiKit.NAVY);
-        addStatCard(stats, "Pending Payments", String.valueOf(pdao.unpaidCount()), UiKit.AMBER);
-        addStatCard(stats, "Paid Violations", String.valueOf(pdao.paidCount()), UiKit.GREEN);
-        addStatCard(stats, "Total Collected", "₱" + String.format("%.2f", pdao.totalCollected()), UiKit.GREEN);
+        stats.add(UiKit.statCard("Total Violations", String.valueOf(vdao.findAll().size()), UiKit.NAVY, ""));
+        stats.add(UiKit.statCard("Pending Payments", String.valueOf(pdao.unpaidCount()), UiKit.AMBER, ""));
+        stats.add(UiKit.statCard("Paid Violations", String.valueOf(pdao.paidCount()), UiKit.GREEN, ""));
+        stats.add(UiKit.statCard("Total Collected", "₱" + String.format("%.2f", pdao.totalCollected()), UiKit.GREEN, ""));
 
         add(stats, BorderLayout.NORTH);
 
@@ -109,29 +107,4 @@ public class ReportsPanel extends JPanel {
         add(bottom, BorderLayout.SOUTH);
     }
 
-    private void addStatCard(JPanel parent, String label, String value, Color accent) {
-        JPanel card = new JPanel();
-        card.setBackground(UiKit.OFF_PAPER);
-        card.setLayout(new BorderLayout());
-        card.setBorder(BorderFactory.createCompoundBorder(
-            BorderFactory.createLineBorder(UiKit.GRAY_LINE, 1), new EmptyBorder(12, 12, 12, 12)));
-
-        JPanel strip = new JPanel();
-        strip.setBackground(accent);
-        strip.setPreferredSize(new java.awt.Dimension(4, 0));
-
-        JLabel val = new JLabel(value);
-        val.setFont(UiKit.F_TITLE.deriveFont(24f));
-        val.setForeground(UiKit.TEXT_DARK);
-        val.setBorder(new EmptyBorder(0, 0, 4, 0));
-
-        JLabel lab = new JLabel(label);
-        lab.setFont(UiKit.F_FIELD);
-        lab.setForeground(UiKit.TEXT_MUTED);
-
-        card.add(strip, BorderLayout.WEST);
-        card.add(val, BorderLayout.CENTER);
-        card.add(lab, BorderLayout.SOUTH);
-        parent.add(card);
-    }
 }

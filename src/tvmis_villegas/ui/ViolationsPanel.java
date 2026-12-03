@@ -1,13 +1,9 @@
 package tvmis_villegas.ui;
 
 import java.awt.BorderLayout;
-import java.awt.Color;
 import java.awt.Dimension;
 import java.awt.FlowLayout;
 import java.awt.Font;
-import java.awt.GridBagConstraints;
-import java.awt.GridBagLayout;
-import java.awt.Insets;
 import java.awt.event.ItemEvent;
 import java.sql.Timestamp;
 import java.time.LocalDateTime;
@@ -25,7 +21,6 @@ import javax.swing.JScrollPane;
 import javax.swing.JTable;
 import javax.swing.JTextArea;
 import javax.swing.JTextField;
-import javax.swing.SwingConstants;
 import javax.swing.border.EmptyBorder;
 import javax.swing.table.DefaultTableModel;
 import javax.swing.table.TableRowSorter;
@@ -83,26 +78,24 @@ public class ViolationsPanel extends JPanel {
     private JTextField txtSearch;
 
     public ViolationsPanel() {
-        setBackground(UiKit.GRAY_BG);
+        setBackground(UiKit.SLATE_100);
         setLayout(new BorderLayout(10, 10));
         setBorder(new EmptyBorder(10, 10, 10, 10));
 
         // Header: title + stat cards
         JPanel header = new JPanel(new BorderLayout(0, 12));
-        header.setBackground(UiKit.GRAY_BG);
-
+        header.setBackground(UiKit.SLATE_100);
         JLabel title = new JLabel("Traffic Apprehension Management");
         title.setFont(UiKit.F_TITLE);
         title.setForeground(UiKit.TEXT_DARK);
         header.add(title, BorderLayout.NORTH);
         header.add(buildStatCards(), BorderLayout.SOUTH);
-
         add(header, BorderLayout.NORTH);
 
-        // Scrollable content
+        // Scrollable content — sections stack vertically
         JPanel content = new JPanel();
         content.setLayout(new BoxLayout(content, BoxLayout.Y_AXIS));
-        content.setBackground(UiKit.GRAY_BG);
+        content.setBackground(UiKit.SLATE_100);
 
         content.add(buildViolatorVehicleSection());
         content.add(Box.createVerticalStrut(12));
@@ -127,44 +120,30 @@ public class ViolationsPanel extends JPanel {
 
     /* ===================== Section 1: Violator & Vehicle ===================== */
     private JPanel buildViolatorVehicleSection() {
-        JPanel card = UiKit.card();
-        card.setLayout(new GridBagLayout());
-        GridBagConstraints g = new GridBagConstraints();
-        g.insets = new Insets(8, 10, 8, 10);
-        g.anchor = GridBagConstraints.WEST;
-        g.fill = GridBagConstraints.HORIZONTAL;
+        JPanel section = UiKit.sectionPanel("Violator & Vehicle");
+        JPanel body = UiKit.sectionBodyOf(section);
+        body.setLayout(new BoxLayout(body, BoxLayout.Y_AXIS));
 
-        JLabel section = new JLabel("1. Violator & Vehicle");
-        section.setFont(UiKit.F_SECTION);
-        section.setForeground(UiKit.NAVY);
-        g.gridx = 0; g.gridy = 0; g.gridwidth = 4; g.weightx = 1;
-        card.add(section, g);
-
-        // Violator
-        g.gridwidth = 1; g.weightx = 0;
-        g.gridx = 0; g.gridy = 1;
-        card.add(UiKit.label("Violator:"), g);
-        g.gridx = 1; g.weightx = 1;
         cmbViolator = new JComboBox<>();
-        cmbViolator.setPreferredSize(new Dimension(300, 36));
-        card.add(cmbViolator, g);
+        cmbViolator.setPreferredSize(new Dimension(300, 34));
+        UiKit.setFieldHeight(cmbViolator);
 
-        // Vehicle
-        g.gridx = 2; g.weightx = 0;
-        card.add(UiKit.label("Vehicle:"), g);
-        g.gridx = 3; g.weightx = 1;
         cmbVehicle = new JComboBox<>();
-        cmbVehicle.setPreferredSize(new Dimension(300, 36));
-        card.add(cmbVehicle, g);
+        cmbVehicle.setPreferredSize(new Dimension(300, 34));
+        UiKit.setFieldHeight(cmbVehicle);
 
-        // Selection status
-        g.gridx = 0; g.gridy = 2; g.gridwidth = 4; g.weightx = 1;
-        g.anchor = GridBagConstraints.WEST;
+        JPanel row = new JPanel(new FlowLayout(FlowLayout.LEFT, 12, 0));
+        row.setOpaque(false);
+        row.add(UiKit.labeled("Violator:", cmbViolator));
+        row.add(UiKit.labeled("Vehicle:", cmbVehicle));
+        body.add(row);
+
         JLabel selStatus = new JLabel("Select a violator to begin.");
         selStatus.setFont(UiKit.F_LABEL);
         selStatus.setForeground(UiKit.TEXT_MUTED);
         selStatus.setName("selStatus");
-        card.add(selStatus, g);
+        selStatus.setBorder(new EmptyBorder(8, 0, 0, 0));
+        body.add(selStatus);
 
         cmbViolator.addItemListener((ItemEvent ie) -> {
             if (ie.getStateChange() != ItemEvent.SELECTED) return;
@@ -189,75 +168,64 @@ public class ViolationsPanel extends JPanel {
             }
         });
 
-        return card;
+        return section;
     }
 
     /* ===================== Section 2: Violation Details ===================== */
     private JPanel buildViolationSection() {
-        JPanel card = UiKit.card();
-        card.setLayout(new GridBagLayout());
-        GridBagConstraints g = new GridBagConstraints();
-        g.insets = new Insets(8, 10, 8, 10);
-        g.anchor = GridBagConstraints.WEST;
-        g.fill = GridBagConstraints.HORIZONTAL;
-
-        JLabel section = new JLabel("2. Violation Details");
-        section.setFont(UiKit.F_SECTION);
-        section.setForeground(UiKit.NAVY);
-        g.gridx = 0; g.gridy = 0; g.gridwidth = 4; g.weightx = 1;
-        card.add(section, g);
+        JPanel section = UiKit.sectionPanel("Violation Details");
+        JPanel body = UiKit.sectionBodyOf(section);
+        body.setLayout(new BoxLayout(body, BoxLayout.Y_AXIS));
 
         String[] statuses = {"UNPAID", "PAID"};
 
-        // Violation Type
-        g.gridwidth = 1; g.weightx = 0;
-        g.gridx = 0; g.gridy = 1;
-        card.add(UiKit.label("Violation Type:"), g);
-        g.gridx = 1; g.weightx = 1;
+        // Row 1: Violation Type + Fine Amount
+        JPanel row1 = new JPanel(new FlowLayout(FlowLayout.LEFT, 12, 0));
+        row1.setOpaque(false);
         cmbViolationType = new JComboBox<>();
-        cmbViolationType.setPreferredSize(new Dimension(340, 36));
-        card.add(cmbViolationType, g);
-        g.gridx = 2; g.weightx = 0;
-        card.add(UiKit.label("Fine Amount (₱):"), g);
-        g.gridx = 3; g.weightx = 1;
+        cmbViolationType.setPreferredSize(new Dimension(340, 34));
+        UiKit.setFieldHeight(cmbViolationType);
         txtFineAmount = UiKit.field("0.00");
-        card.add(txtFineAmount, g);
+        txtFineAmount.setPreferredSize(new Dimension(140, 34));
+        row1.add(UiKit.labeled("Violation Type:", cmbViolationType));
+        row1.add(UiKit.labeled("Fine Amount (₱):", txtFineAmount));
+        body.add(row1);
 
-        // Location
-        g.gridx = 0; g.gridy = 2; g.weightx = 0;
-        card.add(UiKit.label("Location:"), g);
-        g.gridx = 1; g.gridwidth = 3; g.weightx = 1;
+        // Location (full width row)
+        JPanel locRow = new JPanel(new FlowLayout(FlowLayout.LEFT, 12, 0));
+        locRow.setOpaque(false);
         txtViolationLocation = UiKit.field("e.g. Quimpo Blvd., Davao City");
-        card.add(txtViolationLocation, g);
+        txtViolationLocation.setPreferredSize(new Dimension(420, 34));
+        locRow.add(UiKit.labeled("Location:", txtViolationLocation));
+        body.add(locRow);
 
-        // Date
-        g.gridwidth = 1; g.gridx = 0; g.gridy = 3; g.weightx = 0;
-        card.add(UiKit.label("Date (YYYY-MM-DD):"), g);
-        g.gridx = 1; g.weightx = 1;
+        // Row 3: Date + Payment Status
+        JPanel row3 = new JPanel(new FlowLayout(FlowLayout.LEFT, 12, 0));
+        row3.setOpaque(false);
         txtViolationDate = UiKit.field(LocalDateTime.now().toLocalDate().toString());
-        card.add(txtViolationDate, g);
-        g.gridx = 2; g.weightx = 0;
-        card.add(UiKit.label("Payment Status:"), g);
-        g.gridx = 3; g.weightx = 1;
+        txtViolationDate.setPreferredSize(new Dimension(150, 34));
         cmbPaymentStatus = new JComboBox<>(statuses);
-        cmbPaymentStatus.setPreferredSize(new Dimension(140, 36));
+        cmbPaymentStatus.setPreferredSize(new Dimension(140, 34));
         cmbPaymentStatus.setSelectedItem("UNPAID");
-        card.add(cmbPaymentStatus, g);
+        UiKit.setFieldHeight(cmbPaymentStatus);
+        row3.add(UiKit.labeled("Date (YYYY-MM-DD):", txtViolationDate));
+        row3.add(UiKit.labeled("Payment Status:", cmbPaymentStatus));
+        body.add(row3);
 
         // Description
-        g.gridx = 0; g.gridy = 4; g.weightx = 0;
-        card.add(UiKit.label("Description:"), g);
-        g.gridx = 1; g.gridwidth = 3; g.weightx = 1;
+        JPanel descRow = new JPanel(new FlowLayout(FlowLayout.LEFT, 12, 0));
+        descRow.setOpaque(false);
         txtDescription = new JTextArea(3, 30);
         txtDescription.setLineWrap(true);
         txtDescription.setWrapStyleWord(true);
         txtDescription.setFont(UiKit.F_FIELD);
         txtDescription.setBorder(BorderFactory.createCompoundBorder(
-                new javax.swing.border.LineBorder(UiKit.GRAY_LINE, 1),
+                new javax.swing.border.LineBorder(UiKit.SLATE_200, 1),
                 new EmptyBorder(6, 8, 6, 8)));
         JScrollPane descScroll = new JScrollPane(txtDescription);
         descScroll.setPreferredSize(new Dimension(0, 80));
-        card.add(descScroll, g);
+        descRow.add(UiKit.labeled("Description:", descScroll));
+        body.add(descRow);
 
         // Auto-fill fine when type changes
         cmbViolationType.addItemListener((ItemEvent ie) -> {
@@ -270,43 +238,31 @@ public class ViolationsPanel extends JPanel {
             }
         });
 
-        return card;
+        return section;
     }
 
     /* ===================== Section 3: Actions ===================== */
     private JPanel buildActionsSection() {
-        JPanel card = UiKit.card();
-        card.setLayout(new GridBagLayout());
-        GridBagConstraints g = new GridBagConstraints();
-        g.insets = new Insets(10, 10, 10, 10);
-        g.anchor = GridBagConstraints.EAST;
-        g.fill = GridBagConstraints.NONE;
+        JPanel section = UiKit.sectionPanel("Actions");
+        JPanel body = UiKit.sectionBodyOf(section);
+        body.setLayout(new BoxLayout(body, BoxLayout.Y_AXIS));
 
-        JLabel section = new JLabel("3. Actions");
-        section.setFont(UiKit.F_SECTION);
-        section.setForeground(UiKit.NAVY);
-        g.gridx = 0; g.gridy = 0; g.gridwidth = 6; g.weightx = 1;
-        g.anchor = GridBagConstraints.WEST;
-        card.add(section, g);
-
-        g.gridy = 1; g.gridwidth = 1; g.anchor = GridBagConstraints.EAST;
+        JPanel btnRow = new JPanel(new FlowLayout(FlowLayout.LEFT, 8, 0));
+        btnRow.setOpaque(false);
         btnSave = UiKit.primaryButton("Save Violation");
         btnSave.setEnabled(false);
-        card.add(btnSave, g);
-        g.gridx = 1;
         btnUpdate = UiKit.ghostButton("Update Violation");
         btnUpdate.setEnabled(false);
-        card.add(btnUpdate, g);
-        g.gridx = 2;
         btnDelete = UiKit.dangerButton("Delete Violation");
         btnDelete.setEnabled(false);
-        card.add(btnDelete, g);
-        g.gridx = 3;
         btnClear = UiKit.ghostButton("Clear Form");
-        card.add(btnClear, g);
-        g.gridx = 4;
         btnProceedTop = UiKit.primaryButton("Proceed to Digital T.O.P.");
-        card.add(btnProceedTop, g);
+        btnRow.add(btnSave);
+        btnRow.add(btnUpdate);
+        btnRow.add(btnDelete);
+        btnRow.add(btnClear);
+        btnRow.add(btnProceedTop);
+        body.add(btnRow);
 
         btnSave.addActionListener(e -> onSave());
         btnUpdate.addActionListener(e -> onUpdate());
@@ -314,30 +270,23 @@ public class ViolationsPanel extends JPanel {
         btnClear.addActionListener(e -> clearForm());
         btnProceedTop.addActionListener(e -> proceedToTop());
 
-        return card;
+        return section;
     }
 
     /* ===================== Section 4: Records Table ===================== */
     private JPanel buildRecordsSection() {
-        JPanel card = UiKit.card();
-        card.setLayout(new BorderLayout(0, 8));
+        JPanel section = UiKit.sectionPanel("Violation Records");
+        JPanel body = UiKit.sectionBodyOf(section);
+        body.setLayout(new BorderLayout(0, 8));
 
-        // Header row: section title + search
-        JPanel headerRow = new JPanel(new BorderLayout(0, 0));
-        headerRow.setBackground(UiKit.GRAY_BG);
-        JLabel section = new JLabel("4. Violation Records");
-        section.setFont(UiKit.F_SECTION);
-        section.setForeground(UiKit.NAVY);
-        headerRow.add(section, BorderLayout.WEST);
-
+        // Search row
         JPanel searchRow = new JPanel(new FlowLayout(FlowLayout.RIGHT, 4, 0));
-        searchRow.setBackground(UiKit.GRAY_BG);
+        searchRow.setOpaque(false);
         searchRow.add(UiKit.label("Search:"));
         txtSearch = UiKit.field("search violator, plate, type…");
         txtSearch.setPreferredSize(new Dimension(260, 32));
         searchRow.add(txtSearch);
-        headerRow.add(searchRow, BorderLayout.EAST);
-        card.add(headerRow, BorderLayout.NORTH);
+        body.add(searchRow, BorderLayout.NORTH);
 
         String[] cols = {"ID", "Violator", "Vehicle", "Type", "Fine", "Date", "Location", "Status"};
         model = new DefaultTableModel(cols, 0) {
@@ -350,7 +299,7 @@ public class ViolationsPanel extends JPanel {
         sorter = new TableRowSorter<>(model);
         table.setRowSorter(sorter);
         UiKit.styleTable(table);
-        card.add(new JScrollPane(table), BorderLayout.CENTER);
+        body.add(new JScrollPane(table), BorderLayout.CENTER);
 
         // Row selection -> populate edit form
         table.getSelectionModel().addListSelectionListener(e -> {
@@ -368,7 +317,7 @@ public class ViolationsPanel extends JPanel {
             public void changedUpdate(javax.swing.event.DocumentEvent e) { filterTable(); }
         });
 
-        return card;
+        return section;
     }
 
     /* ===================== Stat Cards ===================== */
@@ -376,51 +325,23 @@ public class ViolationsPanel extends JPanel {
         JPanel row = new JPanel(new FlowLayout(FlowLayout.LEFT, 12, 0));
         row.setOpaque(false);
 
-        Object[] c1 = statCardWithValue("Total Violations", "0", UiKit.NAVY);
+        Object[] c1 = UiKit.statCardWithValue("Total Violations", "0", UiKit.NAVY);
         statTotalVal = (JLabel) c1[1];
         row.add((JPanel) c1[0]);
 
-        Object[] c2 = statCardWithValue("Unpaid", "0", UiKit.RED);
+        Object[] c2 = UiKit.statCardWithValue("Unpaid", "0", UiKit.RED);
         statPendingVal = (JLabel) c2[1];
         row.add((JPanel) c2[0]);
 
-        Object[] c3 = statCardWithValue("Paid", "0", UiKit.GREEN);
+        Object[] c3 = UiKit.statCardWithValue("Paid", "0", UiKit.GREEN);
         statPaidVal = (JLabel) c3[1];
         row.add((JPanel) c3[0]);
 
-        Object[] c4 = statCardWithValue("Total Fines (₱)", "0.00", UiKit.AMBER);
+        Object[] c4 = UiKit.statCardWithValue("Total Fines (₱)", "0.00", UiKit.AMBER);
         statCollectedVal = (JLabel) c4[1];
         row.add((JPanel) c4[0]);
 
         return row;
-    }
-
-    private Object[] statCardWithValue(String labelText, String value, Color accent) {
-        JPanel card = new JPanel(new BorderLayout(6, 4));
-        card.setBackground(Color.WHITE);
-        card.setBorder(new EmptyBorder(14, 16, 14, 16));
-
-        JLabel val = statValue(value, Color.BLACK);
-        JLabel lab = new JLabel(labelText);
-        lab.setFont(UiKit.F_LABEL);
-        lab.setForeground(UiKit.TEXT_MUTED);
-
-        JLabel accentStrip = new JLabel();
-        accentStrip.setOpaque(true);
-        accentStrip.setBackground(accent);
-        accentStrip.setPreferredSize(new Dimension(4, 36));
-
-        card.add(accentStrip, BorderLayout.WEST);
-        card.add(val, BorderLayout.CENTER);
-        card.add(lab, BorderLayout.SOUTH);
-        return new Object[]{card, val};
-    }
-
-    private JLabel statValue(String value, Color fg) {
-        JLabel l = new JLabel(value, SwingConstants.CENTER);
-        l.setFont(UiKit.F_TITLE);
-        l.setForeground(fg);
-        return l;
     }
 
     /* ===================== Data Loading ===================== */
@@ -479,9 +400,7 @@ public class ViolationsPanel extends JPanel {
                         v.getViolationLocation(), v.getPaymentStatus()
                 });
             }
-        } catch (Exception ex) {
-            ex.printStackTrace();
-        }
+        } catch (Exception ex) { ex.printStackTrace(); }
         loadStats();
     }
 
@@ -788,5 +707,10 @@ public class ViolationsPanel extends JPanel {
         } catch (Exception ignored) {
         }
         return "—";
+    }
+
+    private void showMsg(String msg, boolean success) {
+        JOptionPane.showMessageDialog(this, msg, success ? "Success" : "Error",
+            success ? JOptionPane.INFORMATION_MESSAGE : JOptionPane.ERROR_MESSAGE);
     }
 }

@@ -239,32 +239,52 @@ public class MainApp extends JFrame {
         sidebar.add(Box.createGlue());
         root.add(sidebar, BorderLayout.WEST);
 
-        // ============ HEADER (HTML: sticky top-0 bg-white/90 backdrop-blur-md border-b border-slate-200) ============
-        JPanel top = new JPanel(new BorderLayout(12, 8));
-        top.setBackground(WHITE);
-        top.setBorder(BorderFactory.createCompoundBorder(
+        // ============ HERO STRIP — dashboard-style brand + title (top) ============
+        // Sidebar logo + TVMIS branding moved here, following the DashboardPanel hero.
+        JPanel hero = new JPanel(new BorderLayout(16, 0));
+        hero.setBackground(WHITE);
+        hero.setBorder(BorderFactory.createCompoundBorder(
             BorderFactory.createMatteBorder(0, 0, 1, 0, SLATE_200),
-            new EmptyBorder(8, 16, 8, 16)));
+            new EmptyBorder(10, 16, 10, 16)));
 
-        JPanel left = new JPanel(new BorderLayout(8, 0));
-        left.setOpaque(false);
+        // Brand (west): LTO badge + agency / portal text
+        JPanel brand = new JPanel(new FlowLayout(FlowLayout.LEFT, 14, 0));
+        brand.setOpaque(false);
+        brand.add(new JLabel(DashboardPanel.ltoBadge(44)));
 
-        JLabel breadcrumb = new JLabel("Dashboard");
-        breadcrumb.setFont(UiKit.lato(Font.BOLD, 11f));
-        breadcrumb.setForeground(new Color(100, 116, 139));
-        breadcrumb.setBorder(new EmptyBorder(0, 0, 2, 0));
-        breadcrumbLabel = breadcrumb;
+        JPanel brandTextCol = new JPanel();
+        brandTextCol.setLayout(new BoxLayout(brandTextCol, BoxLayout.Y_AXIS));
+        brandTextCol.setOpaque(false);
+        brandTextCol.add(UiKit.label("Republic of the Philippines"));
+        brandTextCol.add(UiKit.label("Land Transportation Office"));
+        brandTextCol.add(Box.createRigidArea(new Dimension(0, 4)));
+        JLabel portal = new JLabel("TVMIS Official Portal");
+        portal.setFont(UiKit.F_TITLE);
+        portal.setForeground(UiKit.SLATE_900);
+        brandTextCol.add(portal);
 
-        JLabel title = new JLabel("Executive Overview & Activity");
-        title.setFont(FONT_TITLE);
-        title.setForeground(SLATE_900);
-        pageTitle = title;
+        brand.add(brandTextCol);
 
-        left.add(breadcrumb, BorderLayout.NORTH);
-        left.add(title, BorderLayout.SOUTH);
-        top.add(left, BorderLayout.WEST);
+        // Title column (center): page title + breadcrumb subtitle
+        JPanel titleCol = new JPanel();
+        titleCol.setLayout(new BoxLayout(titleCol, BoxLayout.Y_AXIS));
+        titleCol.setOpaque(false);
+        pageTitle = new JLabel();
+        pageTitle.setFont(FONT_TITLE);
+        pageTitle.setForeground(SLATE_900);
+        titleCol.add(pageTitle);
+        titleCol.add(Box.createRigidArea(new Dimension(0, 4)));
+        breadcrumbLabel = new JLabel("Dashboard");
+        breadcrumbLabel.setFont(UiKit.lato(Font.BOLD, 11f));
+        breadcrumbLabel.setForeground(new Color(100, 116, 139));
+        breadcrumbLabel.setBorder(new EmptyBorder(0, 0, 2, 0));
+        titleCol.add(breadcrumbLabel);
 
-        JPanel right = new JPanel(new FlowLayout(FlowLayout.RIGHT, 8, 0));
+        hero.add(brand, BorderLayout.WEST);
+        hero.add(titleCol, BorderLayout.CENTER);
+
+        // Right: office badge + clock
+        JPanel right = new JPanel(new FlowLayout(FlowLayout.RIGHT, 12, 0));
         right.setOpaque(false);
 
         JLabel officeBadge = new JLabel("LTO Region XI — Davao District Office");
@@ -276,7 +296,7 @@ public class MainApp extends JFrame {
         officeBadge.setOpaque(true);
         officeBadge.setBackground(new Color(248, 250, 252));
 
-        clockLabel = new JLabel("30:00");
+        clockLabel = new JLabel();
         clockLabel.setFont(UiKit.lato(Font.BOLD, 10f));
         clockLabel.setForeground(new Color(180, 83, 9));
         clockLabel.setBorder(BorderFactory.createCompoundBorder(
@@ -287,9 +307,9 @@ public class MainApp extends JFrame {
 
         right.add(officeBadge);
         right.add(clockLabel);
-        top.add(right, BorderLayout.EAST);
+        hero.add(right, BorderLayout.EAST);
 
-        root.add(top, BorderLayout.NORTH);
+        root.add(hero, BorderLayout.NORTH);
 
         // ============ CONTENT (HTML: flex-1 p-4 sm:p-7 max-w-[1440px] w-full mx-auto) ============
         content = new JPanel(new java.awt.CardLayout());

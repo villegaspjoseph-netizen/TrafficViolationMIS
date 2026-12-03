@@ -272,6 +272,42 @@ public final class UiKit {
         return card;
     }
 
+    /** KPI stat card that also returns its value label so callers can refresh it later. */
+    public static Object[] statCardWithValue(String labelText, String value, Color accent) {
+        JPanel card = new JPanel(new BorderLayout(0, 6));
+        card.setBackground(WHITE);
+        card.setBorder(BorderFactory.createCompoundBorder(
+            new LineBorder(SLATE_200, 1),
+            new EmptyBorder(14, 16, 14, 16)));
+
+        JPanel top = new JPanel(new BorderLayout(0, 0));
+        top.setBackground(WHITE);
+        JLabel lab = new JLabel(labelText.toUpperCase());
+        lab.setFont(F_SECTION);
+        lab.setForeground(SLATE_500);
+        JLabel accentChip = new JLabel();
+        accentChip.setPreferredSize(new Dimension(8, 8));
+        accentChip.setOpaque(true);
+        accentChip.setBackground(accent);
+        top.add(lab, BorderLayout.WEST);
+        top.add(accentChip, BorderLayout.EAST);
+
+        JLabel val = new JLabel(value);
+        val.setFont(F_STAT);
+        val.setForeground(SLATE_900);
+        val.setBorder(new EmptyBorder(4, 0, 0, 0));
+
+        JLabel h = new JLabel("");
+        h.setFont(F_LABEL.deriveFont(Font.PLAIN, 10f));
+        h.setForeground(SLATE_500);
+        h.setBorder(new EmptyBorder(2, 0, 0, 0));
+
+        card.add(top, BorderLayout.NORTH);
+        card.add(val, BorderLayout.CENTER);
+        card.add(h, BorderLayout.SOUTH);
+        return new Object[]{card, val};
+    }
+
     /** Pill-shaped status badge — HTML: px-2.5 py-1 rounded-full text-[10px] font-bold */
     public static JLabel statusBadge(String text, Color bgColor, Color textColor) {
         JLabel chip = new JLabel(text);

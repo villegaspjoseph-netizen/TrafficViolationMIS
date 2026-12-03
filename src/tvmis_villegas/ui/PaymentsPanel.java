@@ -1,7 +1,6 @@
 package tvmis_villegas.ui;
 
 import java.awt.BorderLayout;
-import java.awt.Color;
 import java.awt.Dimension;
 import java.awt.FlowLayout;
 import java.awt.Font;
@@ -18,7 +17,6 @@ import javax.swing.JOptionPane;
 import javax.swing.JPanel;
 import javax.swing.JScrollPane;
 import javax.swing.JTable;
-import javax.swing.SwingConstants;
 import javax.swing.border.EmptyBorder;
 import javax.swing.table.DefaultTableModel;
 import tvmis_villegas.model.Payment;
@@ -262,16 +260,16 @@ public class PaymentsPanel extends JPanel {
     private JPanel buildStatCards() {
         JPanel row = new JPanel(new FlowLayout(FlowLayout.LEFT, 12, 0));
         row.setOpaque(false);
-        Object[] c1 = statCardWithValue("Total Payments", "0", UiKit.NAVY);
+        Object[] c1 = UiKit.statCardWithValue("Total Payments", "0", UiKit.NAVY);
         statTotalCard = (JPanel) c1[0];
         statTotalVal = (JLabel) c1[1];
-        Object[] c2 = statCardWithValue("Pending", "0", UiKit.RED);
+        Object[] c2 = UiKit.statCardWithValue("Pending", "0", UiKit.RED);
         statPendingCard = (JPanel) c2[0];
         statPendingVal = (JLabel) c2[1];
-        Object[] c3 = statCardWithValue("Paid", "0", UiKit.GREEN);
+        Object[] c3 = UiKit.statCardWithValue("Paid", "0", UiKit.GREEN);
         statPaidCard = (JPanel) c3[0];
         statPaidVal = (JLabel) c3[1];
-        Object[] c4 = statCardWithValue("Total Collected (₱)", "0.00", UiKit.AMBER);
+        Object[] c4 = UiKit.statCardWithValue("Total Collected (₱)", "0.00", UiKit.AMBER);
         statCollectedCard = (JPanel) c4[0];
         statCollectedVal = (JLabel) c4[1];
         row.add(statTotalCard);
@@ -281,54 +279,6 @@ public class PaymentsPanel extends JPanel {
         return row;
     }
 
-    private JPanel statCard(String labelText, String value, Color accent) {
-        JPanel card = new JPanel(new BorderLayout(6, 4));
-        card.setBackground(Color.WHITE);
-        card.setBorder(new EmptyBorder(14, 16, 14, 16));
-
-        JLabel val = statValue(value, Color.BLACK);
-        JLabel lab = new JLabel(labelText);
-        lab.setFont(UiKit.F_LABEL);
-        lab.setForeground(UiKit.TEXT_MUTED);
-
-        JLabel accentStrip = new JLabel();
-        accentStrip.setOpaque(true);
-        accentStrip.setBackground(accent);
-        accentStrip.setPreferredSize(new Dimension(4, 36));
-
-        card.add(accentStrip, BorderLayout.WEST);
-        card.add(val, BorderLayout.CENTER);
-        card.add(lab, BorderLayout.SOUTH);
-        return card;
-    }
-
-    private Object[] statCardWithValue(String labelText, String value, Color accent) {
-        JPanel card = new JPanel(new BorderLayout(6, 4));
-        card.setBackground(Color.WHITE);
-        card.setBorder(new EmptyBorder(14, 16, 14, 16));
-
-        JLabel val = statValue(value, Color.BLACK);
-        JLabel lab = new JLabel(labelText);
-        lab.setFont(UiKit.F_LABEL);
-        lab.setForeground(UiKit.TEXT_MUTED);
-
-        JLabel accentStrip = new JLabel();
-        accentStrip.setOpaque(true);
-        accentStrip.setBackground(accent);
-        accentStrip.setPreferredSize(new Dimension(4, 36));
-
-        card.add(accentStrip, BorderLayout.WEST);
-        card.add(val, BorderLayout.CENTER);
-        card.add(lab, BorderLayout.SOUTH);
-        return new Object[]{card, val};
-    }
-
-    private JLabel statValue(String value, Color fg) {
-        JLabel l = new JLabel(value, SwingConstants.CENTER);
-        l.setFont(UiKit.F_TITLE);
-        l.setForeground(fg);
-        return l;
-    }
 
     private void loadStats() {
         try {

@@ -1,11 +1,15 @@
 package tvmis_villegas.ui;
 
 import java.awt.BorderLayout;
-import java.awt.GridBagConstraints;
-import java.awt.GridBagLayout;
-import java.awt.Insets;
+import java.awt.Dimension;
+import java.awt.FlowLayout;
+import java.awt.Font;
 import java.util.List;
+import javax.swing.BorderFactory;
+import javax.swing.Box;
+import javax.swing.BoxLayout;
 import javax.swing.JButton;
+import javax.swing.JComboBox;
 import javax.swing.JLabel;
 import javax.swing.JOptionPane;
 import javax.swing.JPanel;
@@ -36,7 +40,7 @@ public class VehiclePanel extends JPanel {
     private int editingId = -1;
 
     public VehiclePanel() {
-        setBackground(UiKit.GRAY_BG);
+        setBackground(UiKit.SLATE_100);
         setLayout(new BorderLayout(10, 10));
         setBorder(new EmptyBorder(10, 10, 10, 10));
 
@@ -44,14 +48,11 @@ public class VehiclePanel extends JPanel {
         title.setFont(UiKit.F_TITLE);
         title.setForeground(UiKit.TEXT_DARK);
         title.setBorder(new EmptyBorder(0, 0, 10, 0));
-        add(title, BorderLayout.NORTH);
 
-        JPanel form = UiKit.card();
-        form.setLayout(new GridBagLayout());
-        GridBagConstraints gc = new GridBagConstraints();
-        gc.insets = new Insets(4, 4, 4, 4);
-        gc.anchor = GridBagConstraints.WEST;
-        gc.fill = GridBagConstraints.HORIZONTAL;
+        // Form card — section header + labeled fields
+        JPanel section = UiKit.sectionPanel("Vehicle Details");
+        JPanel body = UiKit.sectionBodyOf(section);
+        body.setLayout(new BoxLayout(body, BoxLayout.Y_AXIS));
 
         txtPlate = UiKit.field("e.g. ABC 1234");
         txtType = UiKit.field("e.g. MC / Sedan");
@@ -68,6 +69,7 @@ public class VehiclePanel extends JPanel {
 
         cmbViolator = new javax.swing.JComboBox<>();
         loadViolators();
+        cmbViolator.setPreferredSize(new Dimension(300, 34));
         UiKit.setFieldHeight(cmbViolator);
 
         JButton btnSave = UiKit.primaryButton("Save Vehicle");
@@ -75,51 +77,54 @@ public class VehiclePanel extends JPanel {
         JButton btnDel = UiKit.dangerButton("Deactivate");
 
         // Row 1 — owner / plate / type
-        gc.gridx = 0; gc.gridy = 0; gc.weightx = 0; form.add(UiKit.label("Owner:"), gc);
-        gc.gridx = 1; gc.weightx = 1; form.add(cmbViolator, gc);
-        gc.gridx = 2; gc.weightx = 0; form.add(UiKit.label("Plate Number:"), gc);
-        gc.gridx = 3; gc.weightx = 1; form.add(txtPlate, gc);
-        gc.gridx = 4; gc.weightx = 0; form.add(UiKit.label("Vehicle Type:"), gc);
-        gc.gridx = 5; gc.weightx = 1; form.add(txtType, gc);
+        JPanel row1 = new JPanel(new FlowLayout(FlowLayout.LEFT, 12, 0));
+        row1.setOpaque(false);
+        row1.add(UiKit.labeled("Owner:", cmbViolator));
+        row1.add(UiKit.labeled("Plate Number:", txtPlate));
+        row1.add(UiKit.labeled("Vehicle Type:", txtType));
+        body.add(row1);
 
         // Row 2 — brand / model / color
-        gc.gridx = 0; gc.gridy = 1; gc.weightx = 0; form.add(UiKit.label("Brand:"), gc);
-        gc.gridx = 1; gc.weightx = 1; form.add(txtBrand, gc);
-        gc.gridx = 2; gc.weightx = 0; form.add(UiKit.label("Model:"), gc);
-        gc.gridx = 3; gc.weightx = 1; form.add(txtModel, gc);
-        gc.gridx = 4; gc.weightx = 0; form.add(UiKit.label("Color:"), gc);
-        gc.gridx = 5; gc.weightx = 1; form.add(txtColor, gc);
+        JPanel row2 = new JPanel(new FlowLayout(FlowLayout.LEFT, 12, 0));
+        row2.setOpaque(false);
+        row2.add(UiKit.labeled("Brand:", txtBrand));
+        row2.add(UiKit.labeled("Model:", txtModel));
+        row2.add(UiKit.labeled("Color:", txtColor));
+        body.add(row2);
 
         // Row 3 — body type / year model / engine no
-        gc.gridx = 0; gc.gridy = 2; gc.weightx = 0; form.add(UiKit.label("Body Type:"), gc);
-        gc.gridx = 1; gc.weightx = 1; form.add(txtBodyType, gc);
-        gc.gridx = 2; gc.weightx = 0; form.add(UiKit.label("Year Model:"), gc);
-        gc.gridx = 3; gc.weightx = 1; form.add(txtYearModel, gc);
-        gc.gridx = 4; gc.weightx = 0; form.add(UiKit.label("Engine No:"), gc);
-        gc.gridx = 5; gc.weightx = 1; form.add(txtEngineNo, gc);
+        JPanel row3 = new JPanel(new FlowLayout(FlowLayout.LEFT, 12, 0));
+        row3.setOpaque(false);
+        row3.add(UiKit.labeled("Body Type:", txtBodyType));
+        row3.add(UiKit.labeled("Year Model:", txtYearModel));
+        row3.add(UiKit.labeled("Engine No:", txtEngineNo));
+        body.add(row3);
 
         // Row 4 — chassis no / mv file no / fuel type / classification
-        gc.gridx = 0; gc.gridy = 3; gc.weightx = 0; form.add(UiKit.label("Chassis No:"), gc);
-        gc.gridx = 1; gc.weightx = 1; form.add(txtChassisNo, gc);
-        gc.gridx = 2; gc.weightx = 0; form.add(UiKit.label("MV File No:"), gc);
-        gc.gridx = 3; gc.weightx = 1; form.add(txtMvFileNo, gc);
-        gc.gridx = 4; gc.weightx = 0; form.add(UiKit.label("Fuel Type:"), gc);
-        gc.gridx = 5; gc.weightx = 1; form.add(txtFuelType, gc);
-        gc.gridx = 6; gc.weightx = 0; form.add(UiKit.label("Classification:"), gc);
-        gc.gridx = 7; gc.weightx = 1; form.add(txtClassification, gc);
+        JPanel row4 = new JPanel(new FlowLayout(FlowLayout.LEFT, 12, 0));
+        row4.setOpaque(false);
+        row4.add(UiKit.labeled("Chassis No:", txtChassisNo));
+        row4.add(UiKit.labeled("MV File No:", txtMvFileNo));
+        row4.add(UiKit.labeled("Fuel Type:", txtFuelType));
+        row4.add(UiKit.labeled("Classification:", txtClassification));
+        body.add(row4);
 
-        // Row 5 — actions right-aligned
-        JPanel actions = new JPanel(new java.awt.FlowLayout(java.awt.FlowLayout.RIGHT, 8, 0));
+        // Row 5 — actions
+        JPanel actions = new JPanel(new FlowLayout(FlowLayout.LEFT, 8, 0));
         actions.setOpaque(false);
+        actions.setBorder(new EmptyBorder(8, 0, 0, 0));
         actions.add(btnSave);
         actions.add(btnClear);
         actions.add(btnDel);
-        gc.gridx = 0; gc.gridy = 4; gc.gridwidth = 8; gc.weightx = 1;
-        gc.fill = GridBagConstraints.NONE; gc.anchor = GridBagConstraints.EAST;
-        form.add(actions, gc);
+        body.add(actions);
 
-        JPanel search = new JPanel(new java.awt.FlowLayout(java.awt.FlowLayout.LEFT, 8, 0));
-        search.setBackground(UiKit.GRAY_BG);
+        btnSave.addActionListener(e -> save());
+        btnClear.addActionListener(e -> clear());
+        btnDel.addActionListener(e -> deactivate());
+
+        // Search row
+        JPanel search = new JPanel(new FlowLayout(FlowLayout.LEFT, 8, 0));
+        search.setBackground(UiKit.SLATE_100);
         txtSearch = UiKit.field("Search by plate number...");
         txtSearch.setColumns(28);
         JButton btnSearch = UiKit.primaryButton("Search");
@@ -129,13 +134,15 @@ public class VehiclePanel extends JPanel {
         search.add(btnSearch);
         search.add(btnShowAll);
 
-        // Title + form + search stack at NORTH; the table absorbs the remaining
-        // height (a CENTER-placed search row was stretching the field).
-        JPanel top = new JPanel(new BorderLayout(0, 10));
-        top.setBackground(UiKit.GRAY_BG);
-        top.add(title, BorderLayout.NORTH);
-        top.add(form, BorderLayout.CENTER);
-        top.add(search, BorderLayout.SOUTH);
+        // Stack title + form + search vertically at NORTH; table absorbs remaining height in CENTER
+        JPanel top = new JPanel();
+        top.setLayout(new BoxLayout(top, BoxLayout.Y_AXIS));
+        top.setBackground(UiKit.SLATE_100);
+        top.add(title);
+        top.add(Box.createVerticalStrut(10));
+        top.add(section);
+        top.add(Box.createVerticalStrut(10));
+        top.add(search);
         add(top, BorderLayout.NORTH);
 
         String[] cols = {"ID", "Plate No.", "Type", "Brand", "Model", "Color", "Owner", "Status"};
@@ -148,13 +155,9 @@ public class VehiclePanel extends JPanel {
 
         loadTable();
 
-        btnSave.addActionListener(e -> save());
-        btnClear.addActionListener(e -> clear());
-        btnDel.addActionListener(e -> deactivate());
         btnSearch.addActionListener(e -> search());
         btnShowAll.addActionListener(e -> { txtSearch.setText(""); loadTable(); });
     }
-
 
     private void loadViolators() {
         cmbViolator.removeAllItems();

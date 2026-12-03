@@ -18,8 +18,10 @@ import java.util.Map;
 import javax.swing.BorderFactory;
 import javax.swing.Box;
 import javax.swing.BoxLayout;
+import javax.swing.Icon;
 import javax.swing.JButton;
 import javax.swing.JComboBox;
+import javax.swing.JComponent;
 import javax.swing.JLabel;
 import javax.swing.JOptionPane;
 import javax.swing.JPanel;
@@ -68,9 +70,10 @@ public class UnifiedViolatorVehiclePanel extends JPanel {
     private int editingViolatorId = -1;
 
     // ---- Tab 1: Vehicle form ----
-    private PlaceholderTextField txtVehiclePlate, txtVehicleType, txtVehicleBrand, txtVehicleModel,
+    private PlaceholderTextField txtVehiclePlate, txtVehicleBrand, txtVehicleModel,
             txtVehicleColor, txtVehicleBodyType, txtVehicleYearModel, txtVehicleEngineNo,
-            txtVehicleChassisNo, txtVehicleMvFileNo, txtVehicleFuelType, txtVehicleClassification;
+            txtVehicleChassisNo, txtVehicleMvFileNo, txtVehicleClassification;
+    private JComboBox<String> cmbVehicleType, cmbVehicleFuelType;
     private JButton btnVehicleAdd, btnVehicleUpdate, btnVehicleDelete, btnVehicleClear;
     private int editingVehicleId = -1;
 
@@ -162,51 +165,49 @@ public class UnifiedViolatorVehiclePanel extends JPanel {
 
     private JPanel buildTab1() {
         JPanel panel = new JPanel();
-        panel.setLayout(new BorderLayout(12, 0));
+        panel.setLayout(new BoxLayout(panel, BoxLayout.Y_AXIS));
         panel.setBackground(UiKit.SLATE_100);
+        panel.setBorder(new EmptyBorder(0, 0, 16, 0));
 
-        // ---- Left column: Violator ----
-        JPanel leftCol = new JPanel(new BorderLayout(0, 8));
-        leftCol.setBackground(UiKit.SLATE_100);
+        // ---- Step navigation header (HTML: "01 — VIOLATOR AND VEHICLE INFORMATION") ----
+        JPanel stepBar = new JPanel(new BorderLayout(0, 0));
+        stepBar.setOpaque(false);
+        JLabel stepNum = new JLabel("01");
+        stepNum.setFont(UiKit.lato(Font.BOLD, 13f));
+        stepNum.setForeground(UiKit.SLATE_500);
+        JLabel stepTitle = new JLabel("VIOLATOR AND VEHICLE INFORMATION");
+        stepTitle.setFont(UiKit.lato(Font.BOLD, 15f));
+        stepTitle.setForeground(UiKit.SLATE_900);
+        JPanel stepLeft = new JPanel(new FlowLayout(FlowLayout.LEFT, 8, 0));
+        stepLeft.setOpaque(false);
+        stepLeft.add(stepNum);
+        stepLeft.add(stepTitle);
+        JLabel badge = new JLabel("ONE UNIFIED PANEL");
+        badge.setFont(UiKit.lato(Font.BOLD, 10f));
+        badge.setForeground(UiKit.SLATE_500);
+        badge.setBorder(new EmptyBorder(4, 10, 4, 10));
+        badge.setOpaque(true);
+        badge.setBackground(UiKit.SLATE_100);
+        badge.setBorder(new LineBorder(UiKit.SLATE_200, 1));
+        stepBar.add(stepLeft, BorderLayout.WEST);
+        stepBar.add(badge, BorderLayout.EAST);
+        stepBar.setBorder(new EmptyBorder(0, 0, 16, 0));
+        panel.add(stepBar);
 
-        // Violator section card — navy-900 header bar, white body
-        JPanel violatorCard = new JPanel(new BorderLayout(0, 0));
-        violatorCard.setBackground(UiKit.WHITE);
-        violatorCard.setBorder(BorderFactory.createCompoundBorder(
-            new LineBorder(UiKit.SLATE_200, 1),
-            new EmptyBorder(0, 0, 0, 0)));
+        // ---- Section A: Violator Information (HTML: blue left border accent) ----
+        JPanel sectionA = sectionCardA(
+            "A. Violator Information",
+            Icons.get(Icons.Kind.ID_CARD, 16, UiKit.LTO_BLUE),
+            new Object[][]{
+                {"Violator ID", txtViolatorId = new PlaceholderTextField("Auto-generated"), true},
+                {"Full Name *", txtViolatorName = new PlaceholderTextField("Enter full name"), false},
+                {"Driver's License Number *", txtLicenseNo = new PlaceholderTextField("Enter license number"), false},
+                {"Complete Address *", txtViolatorAddress = new PlaceholderTextField("House no., street, barangay, city"), false},
+            });
 
-        JPanel violatorHeader = UiKit.sectionHeaderBar("VIOLATOR INFORMATION",
-            Icons.get(Icons.Kind.ID_CARD, 16, UiKit.WHITE));
-        violatorHeader.setBorder(new EmptyBorder(8, 16, 8, 16));
-        JLabel violatorSub = new JLabel("Driver and personal details");
-        violatorSub.setFont(UiKit.F_FIELD.deriveFont(Font.PLAIN, 11f));
-        violatorSub.setForeground(new Color(156, 163, 175));
-        violatorSub.setBorder(new EmptyBorder(0, 0, 4, 0));
-        violatorHeader.add(violatorSub, BorderLayout.SOUTH);
-        violatorCard.add(violatorHeader, BorderLayout.NORTH);
-
-        JPanel vBody = new JPanel(new BorderLayout(0, 10));
-        vBody.setBackground(UiKit.WHITE);
-        vBody.setBorder(new EmptyBorder(16, 20, 16, 20));
-
-        JPanel vFields = new JPanel(new GridLayout(2, 4, 10, 10));
-        vFields.setBackground(UiKit.WHITE);
-
-        txtViolatorId = new PlaceholderTextField("Violator ID (auto)");
-        txtViolatorId.setEditable(false);
-        txtViolatorName = new PlaceholderTextField("Full Name");
-        txtLicenseNo = new PlaceholderTextField("Driver's License Number");
-        txtViolatorAddress = new PlaceholderTextField("Complete Address");
-
-        vFields.add(UiKit.labeled("Violator ID", txtViolatorId));
-        vFields.add(UiKit.labeled("Full Name", txtViolatorName));
-        vFields.add(UiKit.labeled("License No.", txtLicenseNo));
-        vFields.add(UiKit.labeled("Complete Address", txtViolatorAddress));
-
-        JPanel vBtns = new JPanel(new FlowLayout(FlowLayout.LEFT, 8, 0));
-        vBtns.setBackground(UiKit.WHITE);
-        btnViolatorAdd = UiKit.primaryButton("Add Violator",
+        JPanel violatorBtns = new JPanel(new FlowLayout(FlowLayout.LEFT, 8, 0));
+        violatorBtns.setOpaque(false);
+        btnViolatorAdd = UiKit.primaryButton("Save Violator & Vehicle",
             Icons.get(Icons.Kind.ADD, 16, UiKit.WHITE));
         btnViolatorUpdate = UiKit.primaryButton("Update Violator",
             Icons.get(Icons.Kind.EDIT, 16, UiKit.WHITE));
@@ -214,77 +215,40 @@ public class UnifiedViolatorVehiclePanel extends JPanel {
         btnViolatorDelete = UiKit.dangerButton("Delete Violator",
             Icons.get(Icons.Kind.DELETE, 16, UiKit.WHITE));
         btnViolatorDelete.setEnabled(isAdmin);
-        btnViolatorClear = UiKit.ghostButton("Clear",
+        btnViolatorClear = UiKit.ghostButton("Clear Form",
             Icons.get(Icons.Kind.REFRESH, 16, UiKit.TEXT_DARK));
-        vBtns.add(btnViolatorAdd);
-        vBtns.add(btnViolatorUpdate);
-        vBtns.add(btnViolatorDelete);
-        vBtns.add(btnViolatorClear);
+        violatorBtns.add(btnViolatorAdd);
+        violatorBtns.add(btnViolatorUpdate);
+        violatorBtns.add(btnViolatorDelete);
+        violatorBtns.add(btnViolatorClear);
+        sectionA.add(violatorBtns, BorderLayout.SOUTH);
+        panel.add(sectionA);
+        panel.add(Box.createRigidArea(new Dimension(0, 16)));
 
-        vBody.add(vFields, BorderLayout.NORTH);
-        vBody.add(vBtns, BorderLayout.SOUTH);
-        violatorCard.add(vBody, BorderLayout.CENTER);
-
-        leftCol.add(violatorCard, BorderLayout.NORTH);
-
-        panel.add(leftCol, BorderLayout.WEST);
-
-        // ---- Right column: Vehicle (Admin only) ----
+        // ---- Section B: Vehicle Information (Admin only) ----
         if (isAdmin) {
-            JPanel rightCol = new JPanel(new BorderLayout(0, 8));
-            rightCol.setBackground(UiKit.SLATE_100);
+            JPanel sectionB = sectionCardA(
+                "B. Vehicle Information",
+                Icons.get(Icons.Kind.VEHICLE, 16, UiKit.LTO_BLUE),
+                new Object[][]{
+                    {"Vehicle Type *", cmbVehicleType = new JComboBox<>(new String[]{"Select vehicle type", "MOTORCYCLE", "CAR", "TRUCK", "BUS", "VAN"}), true},
+                    {"Plate Number *", txtVehiclePlate = new PlaceholderTextField("e.g. ABC 1234"), false},
+                    {"Make / Brand", txtVehicleBrand = new PlaceholderTextField("e.g. Honda"), false},
+                    {"Model / Series", txtVehicleModel = new PlaceholderTextField("e.g. Click 125"), false},
+                    {"Body Type", txtVehicleBodyType = new PlaceholderTextField("e.g. Motorcycle"), false},
+                    {"Color", txtVehicleColor = new PlaceholderTextField("Vehicle color"), false},
+                    {"Year Model", txtVehicleYearModel = new PlaceholderTextField("e.g. 2024"), false},
+                    {"Engine Number", txtVehicleEngineNo = new PlaceholderTextField("Engine number"), false},
+                    {"Chassis Number", txtVehicleChassisNo = new PlaceholderTextField("Chassis number"), false},
+                    {"MV File Number", txtVehicleMvFileNo = new PlaceholderTextField("MV file number"), false},
+                    {"Fuel Type", cmbVehicleFuelType = new JComboBox<>(new String[]{"Select fuel", "GASOLINE", "DIESEL", "ELECTRIC", "HYBRID"}), true},
+                    {"Classification", txtVehicleClassification = new PlaceholderTextField("Vehicle classification"), false},
+                });
+            UiKit.setFieldHeight(cmbVehicleType);
+            UiKit.setFieldHeight(cmbVehicleFuelType);
 
-            JPanel vehicleCard = new JPanel(new BorderLayout(0, 0));
-            vehicleCard.setBackground(UiKit.WHITE);
-            vehicleCard.setBorder(BorderFactory.createCompoundBorder(
-                new LineBorder(UiKit.SLATE_200, 1),
-                new EmptyBorder(0, 0, 0, 0)));
-
-            JPanel vehicleHeader = UiKit.sectionHeaderBar("VEHICLE INFORMATION (LTO CR)",
-                Icons.get(Icons.Kind.VEHICLE, 16, UiKit.WHITE));
-            vehicleHeader.setBorder(new EmptyBorder(8, 16, 8, 16));
-            JLabel vehicleSub = new JLabel("CR-style vehicle details");
-            vehicleSub.setFont(UiKit.F_FIELD.deriveFont(Font.PLAIN, 11f));
-            vehicleSub.setForeground(new Color(156, 163, 175));
-            vehicleSub.setBorder(new EmptyBorder(0, 0, 4, 0));
-            vehicleHeader.add(vehicleSub, BorderLayout.SOUTH);
-            vehicleCard.add(vehicleHeader, BorderLayout.NORTH);
-
-            JPanel veBody = new JPanel(new BorderLayout(0, 10));
-            veBody.setBackground(UiKit.WHITE);
-            veBody.setBorder(new EmptyBorder(16, 20, 16, 20));
-
-            JPanel veFields = new JPanel(new GridLayout(3, 5, 8, 8));
-            veFields.setBackground(UiKit.WHITE);
-
-            txtVehiclePlate = new PlaceholderTextField("Plate Number");
-            txtVehicleType = new PlaceholderTextField("Vehicle Type");
-            txtVehicleBrand = new PlaceholderTextField("Make / Brand");
-            txtVehicleModel = new PlaceholderTextField("Model / Series");
-            txtVehicleColor = new PlaceholderTextField("Color");
-            txtVehicleBodyType = new PlaceholderTextField("Body Type");
-            txtVehicleYearModel = new PlaceholderTextField("Year Model");
-            txtVehicleEngineNo = new PlaceholderTextField("Engine No.");
-            txtVehicleChassisNo = new PlaceholderTextField("Chassis No.");
-            txtVehicleMvFileNo = new PlaceholderTextField("MV File No.");
-            txtVehicleFuelType = new PlaceholderTextField("Fuel Type");
-            txtVehicleClassification = new PlaceholderTextField("Classification");
-
-            veFields.add(UiKit.labeled("Plate No.", txtVehiclePlate));
-            veFields.add(UiKit.labeled("Vehicle Type", txtVehicleType));
-            veFields.add(UiKit.labeled("Make / Brand", txtVehicleBrand));
-            veFields.add(UiKit.labeled("Model / Series", txtVehicleModel));
-            veFields.add(UiKit.labeled("Color", txtVehicleColor));
-            veFields.add(UiKit.labeled("Body Type", txtVehicleBodyType));
-            veFields.add(UiKit.labeled("Year Model", txtVehicleYearModel));
-            veFields.add(UiKit.labeled("Engine No.", txtVehicleEngineNo));
-            veFields.add(UiKit.labeled("Chassis No.", txtVehicleChassisNo));
-            veFields.add(UiKit.labeled("MV File No.", txtVehicleMvFileNo));
-            veFields.add(UiKit.labeled("Fuel Type", txtVehicleFuelType));
-            veFields.add(UiKit.labeled("Classification", txtVehicleClassification));
-
-            JPanel veBtns = new JPanel(new FlowLayout(FlowLayout.LEFT, 8, 0));
-            veBtns.setBackground(UiKit.WHITE);
+            JPanel vehicleBtns = new JPanel(new FlowLayout(FlowLayout.LEFT, 8, 0));
+            vehicleBtns.setOpaque(false);
             btnVehicleAdd = UiKit.primaryButton("Add Vehicle",
                 Icons.get(Icons.Kind.ADD, 16, UiKit.WHITE));
             btnVehicleUpdate = UiKit.primaryButton("Update Vehicle",
@@ -295,20 +259,77 @@ public class UnifiedViolatorVehiclePanel extends JPanel {
             btnVehicleDelete.setEnabled(false);
             btnVehicleClear = UiKit.ghostButton("Clear",
                 Icons.get(Icons.Kind.REFRESH, 16, UiKit.TEXT_DARK));
-            veBtns.add(btnVehicleAdd);
-            veBtns.add(btnVehicleUpdate);
-            veBtns.add(btnVehicleDelete);
-            veBtns.add(btnVehicleClear);
-
-            veBody.add(veFields, BorderLayout.NORTH);
-            veBody.add(veBtns, BorderLayout.SOUTH);
-            vehicleCard.add(veBody, BorderLayout.CENTER);
-
-            rightCol.add(vehicleCard, BorderLayout.NORTH);
-
-            panel.add(rightCol, BorderLayout.CENTER);
+            vehicleBtns.add(btnVehicleAdd);
+            vehicleBtns.add(btnVehicleUpdate);
+            vehicleBtns.add(btnVehicleDelete);
+            vehicleBtns.add(btnVehicleClear);
+            sectionB.add(vehicleBtns, BorderLayout.SOUTH);
+            panel.add(sectionB);
         }
+
+        // ---- Footer note ----
+        JLabel footer = new JLabel("<html><div style='font-size:11px;color:#94A3B8;margin-top:8px'>"
+            + "* Required fields. This standalone prototype stores demonstration records in this browser only.</div></html>");
+        footer.setBorder(new EmptyBorder(8, 0, 0, 0));
+        panel.add(footer);
+
         return panel;
+    }
+
+    /** Section card with a title + blue left border accent (HTML Section A/B pattern). */
+    private JPanel sectionCardA(String title, Icon icon, Object[][] rows) {
+        JPanel card = new JPanel(new BorderLayout(0, 0));
+        card.setBackground(UiKit.WHITE);
+        card.setBorder(BorderFactory.createCompoundBorder(
+            new LineBorder(UiKit.SLATE_200, 1),
+            new EmptyBorder(0, 0, 0, 0)));
+
+        // Header with blue left accent
+        JPanel header = new JPanel(new BorderLayout(0, 0));
+        header.setOpaque(false);
+        header.setBorder(new EmptyBorder(12, 16, 12, 16));
+        JPanel leftAccent = new JPanel(new BorderLayout(0, 0));
+        leftAccent.setOpaque(false);
+        leftAccent.setBorder(new EmptyBorder(0, 0, 0, 8));
+        JLabel accent = new JLabel();
+        accent.setOpaque(true);
+        accent.setBackground(UiKit.LTO_BLUE);
+        accent.setPreferredSize(new Dimension(4, 24));
+        leftAccent.add(accent, BorderLayout.WEST);
+        JPanel titleWrap = new JPanel(new BorderLayout(0, 2));
+        titleWrap.setOpaque(false);
+        JLabel t = new JLabel(title);
+        t.setFont(UiKit.lato(Font.BOLD, 13f));
+        t.setForeground(UiKit.SLATE_900);
+        titleWrap.add(t, BorderLayout.NORTH);
+        if (icon != null) {
+            JLabel ic = new JLabel(icon);
+            ic.setForeground(UiKit.LTO_BLUE);
+            titleWrap.add(ic, BorderLayout.EAST);
+        }
+        header.add(leftAccent, BorderLayout.WEST);
+        header.add(titleWrap, BorderLayout.CENTER);
+        card.add(header, BorderLayout.NORTH);
+
+        // Body: fields grid
+        JPanel body = new JPanel(new GridLayout(0, 4, 12, 10));
+        body.setBackground(UiKit.WHITE);
+        body.setBorder(new EmptyBorder(0, 16, 16, 16));
+        for (Object[] row : rows) {
+            String label = String.valueOf(row[0]);
+            JComponent field = (JComponent) row[1];
+            boolean required = row.length > 2 && (Boolean) row[2];
+            JLabel l = new JLabel(label + (required ? " *" : ""));
+            l.setFont(UiKit.F_LABEL);
+            l.setForeground(UiKit.SLATE_700);
+            JPanel cell = new JPanel(new BorderLayout(0, 4));
+            cell.setOpaque(false);
+            cell.add(l, BorderLayout.NORTH);
+            cell.add(field, BorderLayout.CENTER);
+            body.add(cell);
+        }
+        card.add(body, BorderLayout.CENTER);
+        return card;
     }
 
     /* ================= Tab 2: Violation Information ================= */
@@ -569,7 +590,7 @@ public class UnifiedViolatorVehiclePanel extends JPanel {
         }
 
         if (vehDao.save(-1, plate,
-                txtVehicleType.getText().trim(),
+                String.valueOf(cmbVehicleType.getSelectedItem()),
                 txtVehicleBrand.getText().trim(),
                 txtVehicleModel.getText().trim(),
                 txtVehicleColor.getText().trim(),
@@ -578,7 +599,7 @@ public class UnifiedViolatorVehiclePanel extends JPanel {
                 txtVehicleEngineNo.getText().trim(),
                 txtVehicleChassisNo.getText().trim(),
                 txtVehicleMvFileNo.getText().trim(),
-                txtVehicleFuelType.getText().trim(),
+                String.valueOf(cmbVehicleFuelType.getSelectedItem()),
                 txtVehicleClassification.getText().trim())) {
             showMsg("Vehicle added.", true);
             Vehicle saved = vehDao.findByPlate(plate);
@@ -611,7 +632,7 @@ public class UnifiedViolatorVehiclePanel extends JPanel {
             return;
         }
         if (vehDao.update(editingVehicleId, -1, plate,
-                txtVehicleType.getText().trim(),
+                String.valueOf(cmbVehicleType.getSelectedItem()),
                 txtVehicleBrand.getText().trim(),
                 txtVehicleModel.getText().trim(),
                 txtVehicleColor.getText().trim(),
@@ -620,7 +641,7 @@ public class UnifiedViolatorVehiclePanel extends JPanel {
                 txtVehicleEngineNo.getText().trim(),
                 txtVehicleChassisNo.getText().trim(),
                 txtVehicleMvFileNo.getText().trim(),
-                txtVehicleFuelType.getText().trim(),
+                String.valueOf(cmbVehicleFuelType.getSelectedItem()),
                 txtVehicleClassification.getText().trim(),
                 true)) {
             showMsg("Vehicle updated.", true);
@@ -649,7 +670,7 @@ public class UnifiedViolatorVehiclePanel extends JPanel {
 
     private void clearVehicle() {
         txtVehiclePlate.setText("");
-        txtVehicleType.setText("");
+        cmbVehicleType.setSelectedIndex(0);
         txtVehicleBrand.setText("");
         txtVehicleModel.setText("");
         txtVehicleColor.setText("");
@@ -658,7 +679,7 @@ public class UnifiedViolatorVehiclePanel extends JPanel {
         txtVehicleEngineNo.setText("");
         txtVehicleChassisNo.setText("");
         txtVehicleMvFileNo.setText("");
-        txtVehicleFuelType.setText("");
+        cmbVehicleFuelType.setSelectedIndex(0);
         txtVehicleClassification.setText("");
         editingVehicleId = -1;
         if (!isAgent) {

@@ -478,11 +478,11 @@ public class DigitalTopPanel extends JPanel {
         refBox.add(refLabel, BorderLayout.NORTH);
         refBox.add(lblDocRefNo, BorderLayout.SOUTH);
 
-        JLabel dateLabel = new JLabel("Date Issued: —");
-        dateLabel.setFont(F_SMALL);
-        dateLabel.setForeground(SLATE_700);
-        dateLabel.setAlignmentX(0.0f);
-        dateLabel.setBorder(new EmptyBorder(6, 0, 0, 0));
+        lblDocDateIssued = new JLabel("Date Issued: —");
+        lblDocDateIssued.setFont(F_SMALL);
+        lblDocDateIssued.setForeground(SLATE_700);
+        lblDocDateIssued.setAlignmentX(0.0f);
+        lblDocDateIssued.setBorder(new EmptyBorder(6, 0, 0, 0));
 
         lblDocSettlementStatus = new JLabel("STATUS: UNPAID");
         lblDocSettlementStatus.setFont(F_MONO);
@@ -495,7 +495,7 @@ public class DigitalTopPanel extends JPanel {
 
         headerRight.add(refBox);
         headerRight.add(Box.createRigidArea(new Dimension(0, 6)));
-        headerRight.add(dateLabel);
+        headerRight.add(lblDocDateIssued);
         headerRight.add(Box.createRigidArea(new Dimension(0, 4)));
         headerRight.add(lblDocSettlementStatus);
 

@@ -42,6 +42,7 @@ import tvmis_villegas.service.TopPermitService;
 import tvmis_villegas.service.VehicleService;
 import tvmis_villegas.service.ViolationService;
 import tvmis_villegas.service.ViolatorService;
+import tvmis_villegas.ui.Icons;
 
 /**
  * Digital T.O.P. panel — citation entry form modeled on the official LTO
@@ -117,9 +118,12 @@ public class DigitalTopPanel extends JPanel {
 
         // ============ CONTROL BAR ============
         JPanel controlBar = UiKit.buttonRow(
-            UiKit.primaryButton("Generate T.O.P."),
-            UiKit.successButton("Print / Save Record"),
-            UiKit.ghostButton("Clear Preview")
+            UiKit.primaryButton("Generate T.O.P.",
+                Icons.get(Icons.Kind.DOCUMENT, 16, UiKit.WHITE)),
+            UiKit.successButton("Print / Save Record",
+                Icons.get(Icons.Kind.PRINT, 16, UiKit.WHITE)),
+            UiKit.ghostButton("Clear Preview",
+                Icons.get(Icons.Kind.REFRESH, 16, UiKit.TEXT_DARK))
         );
         controlBar.setOpaque(false);
         controlBar.setBorder(new EmptyBorder(0, 0, 10, 0));

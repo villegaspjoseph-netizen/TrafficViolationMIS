@@ -19,6 +19,7 @@ import tvmis_villegas.region.RegionXiService;
 import tvmis_villegas.region.RegistrationResult;
 import tvmis_villegas.service.ServiceFactory;
 import tvmis_villegas.service.UserService;
+import tvmis_villegas.ui.Icons;
 
 /**
  * Settings screen.
@@ -76,7 +77,8 @@ public class SettingsPanel extends JPanel {
         txtCurrent = UiKit.field("Current Password");
         txtNew = UiKit.field("New Password");
         txtConfirm = UiKit.field("Confirm New Password");
-        JButton btnChange = UiKit.primaryButton("Change Password");
+        JButton btnChange = UiKit.primaryButton("Change Password",
+            Icons.get(Icons.Kind.SAVE, 16, UiKit.WHITE));
         btnChange.addActionListener(e -> changePassword());
 
         form.add(UiKit.label("Current Password"));
@@ -94,16 +96,20 @@ public class SettingsPanel extends JPanel {
         JPanel card = UiKit.card();
         card.setLayout(new BorderLayout(0, 8));
 
-        JPanel header = new JPanel(new FlowLayout(FlowLayout.LEFT, 8, 0));
+        JPanel header = new JPanel(new BorderLayout(0, 0));
         header.setOpaque(false);
+        JPanel headingRow = new JPanel(new BorderLayout(8, 0));
+        headingRow.setOpaque(false);
         JLabel heading = new JLabel("Pending Registrations \u2014 LTO Region XI");
         heading.setFont(UiKit.F_SECTION);
         heading.setForeground(UiKit.TEXT_DARK);
         pendingCount = new JLabel("(0)");
         pendingCount.setFont(UiKit.F_FIELD);
         pendingCount.setForeground(UiKit.TEXT_MUTED);
-        header.add(heading);
-        header.add(pendingCount);
+        headingRow.add(new JLabel(Icons.get(Icons.Kind.PERSONNEL, 16, UiKit.NAVY)), BorderLayout.WEST);
+        headingRow.add(heading, BorderLayout.CENTER);
+        header.add(headingRow, BorderLayout.WEST);
+        header.add(pendingCount, BorderLayout.EAST);
         card.add(header, BorderLayout.NORTH);
 
         String[] cols = {"ID", "Full Name", "Employee ID", "Office",
@@ -120,9 +126,12 @@ public class SettingsPanel extends JPanel {
 
         JPanel actions = new JPanel(new FlowLayout(FlowLayout.RIGHT, 8, 0));
         actions.setOpaque(false);
-        JButton btnApprove = UiKit.primaryButton("Approve");
-        JButton btnReject = UiKit.dangerButton("Reject");
-        JButton btnRefresh = UiKit.ghostButton("Refresh");
+        JButton btnApprove = UiKit.primaryButton("Approve",
+            Icons.get(Icons.Kind.SUCCESS, 16, UiKit.WHITE));
+        JButton btnReject = UiKit.dangerButton("Reject",
+            Icons.get(Icons.Kind.DELETE, 16, UiKit.WHITE));
+        JButton btnRefresh = UiKit.ghostButton("Refresh",
+            Icons.get(Icons.Kind.REFRESH, 16, UiKit.TEXT_DARK));
         btnApprove.addActionListener(e -> decide(true));
         btnReject.addActionListener(e -> decide(false));
         btnRefresh.addActionListener(e -> loadPending());

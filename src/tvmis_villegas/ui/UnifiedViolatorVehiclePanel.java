@@ -35,6 +35,7 @@ import tvmis_villegas.model.Vehicle;
 import tvmis_villegas.model.Violation;
 import tvmis_villegas.model.Violator;
 import tvmis_villegas.service.ServiceFactory;
+import tvmis_villegas.ui.Icons;
 import tvmis_villegas.service.VehicleService;
 import tvmis_villegas.service.ViolationService;
 import tvmis_villegas.service.ViolationTypeService;
@@ -165,7 +166,8 @@ public class UnifiedViolatorVehiclePanel extends JPanel {
         JPanel leftCol = new JPanel(new BorderLayout(0, 8));
         leftCol.setBackground(UiKit.GRAY_BG);
 
-        JPanel violatorForm = UiKit.sectionPanel("Violator Information");
+        JPanel violatorForm = UiKit.sectionHeader("Violator Information",
+            Icons.get(Icons.Kind.ID_CARD, 16, UiKit.NAVY), "Driver and personal details");
         JPanel vForm = new JPanel(new GridLayout(2, 4, 10, 10));
         vForm.setBackground(UiKit.OFF_PAPER);
 
@@ -175,12 +177,16 @@ public class UnifiedViolatorVehiclePanel extends JPanel {
         txtLicenseNo = new PlaceholderTextField("Driver's License Number");
         txtViolatorAddress = new PlaceholderTextField("Complete Address");
 
-        btnViolatorAdd = UiKit.primaryButton("Add Violator");
-        btnViolatorUpdate = UiKit.primaryButton("Update Violator");
+        btnViolatorAdd = UiKit.primaryButton("Add Violator",
+            Icons.get(Icons.Kind.ADD, 16, UiKit.WHITE));
+        btnViolatorUpdate = UiKit.primaryButton("Update Violator",
+            Icons.get(Icons.Kind.EDIT, 16, UiKit.WHITE));
         btnViolatorUpdate.setEnabled(false);
-        btnViolatorDelete = UiKit.dangerButton("Delete Violator");
+        btnViolatorDelete = UiKit.dangerButton("Delete Violator",
+            Icons.get(Icons.Kind.DELETE, 16, UiKit.WHITE));
         btnViolatorDelete.setEnabled(isAdmin);
-        btnViolatorClear = UiKit.ghostButton("Clear");
+        btnViolatorClear = UiKit.ghostButton("Clear",
+            Icons.get(Icons.Kind.REFRESH, 16, UiKit.TEXT_DARK));
 
         vForm.add(txtViolatorId);
         vForm.add(txtViolatorName);
@@ -201,7 +207,8 @@ public class UnifiedViolatorVehiclePanel extends JPanel {
             JPanel rightCol = new JPanel(new BorderLayout(0, 8));
             rightCol.setBackground(UiKit.GRAY_BG);
 
-            JPanel vehicleForm = UiKit.sectionPanel("Vehicle Information (LTO CR)");
+            JPanel vehicleForm = UiKit.sectionHeader("Vehicle Information (LTO CR)",
+            Icons.get(Icons.Kind.VEHICLE, 16, UiKit.NAVY), "CR-style vehicle details");
             JPanel veForm = new JPanel(new GridLayout(2, 7, 8, 8));
             veForm.setBackground(UiKit.OFF_PAPER);
 
@@ -218,12 +225,16 @@ public class UnifiedViolatorVehiclePanel extends JPanel {
             txtVehicleFuelType = new PlaceholderTextField("Fuel Type");
             txtVehicleClassification = new PlaceholderTextField("Classification");
 
-            btnVehicleAdd = UiKit.primaryButton("Add Vehicle");
-            btnVehicleUpdate = UiKit.primaryButton("Update Vehicle");
+            btnVehicleAdd = UiKit.primaryButton("Add Vehicle",
+                Icons.get(Icons.Kind.ADD, 16, UiKit.WHITE));
+            btnVehicleUpdate = UiKit.primaryButton("Update Vehicle",
+                Icons.get(Icons.Kind.EDIT, 16, UiKit.WHITE));
             btnVehicleUpdate.setEnabled(false);
-            btnVehicleDelete = UiKit.dangerButton("Delete Vehicle");
+            btnVehicleDelete = UiKit.dangerButton("Delete Vehicle",
+                Icons.get(Icons.Kind.DELETE, 16, UiKit.WHITE));
             btnVehicleDelete.setEnabled(false);
-            btnVehicleClear = UiKit.ghostButton("Clear");
+            btnVehicleClear = UiKit.ghostButton("Clear",
+                Icons.get(Icons.Kind.REFRESH, 16, UiKit.TEXT_DARK));
 
             veForm.add(txtVehiclePlate);
             veForm.add(txtVehicleType);
@@ -334,12 +345,16 @@ public class UnifiedViolatorVehiclePanel extends JPanel {
         // Action buttons
         JPanel btnRow = new JPanel(new FlowLayout(FlowLayout.LEFT, 8, 8));
         btnRow.setBackground(UiKit.GRAY_BG);
-        btnViolationSave = UiKit.primaryButton("Save Violation");
-        btnViolationUpdate = UiKit.primaryButton("Update Violation");
+        btnViolationSave = UiKit.primaryButton("Save Violation",
+            Icons.get(Icons.Kind.SAVE, 16, UiKit.WHITE));
+        btnViolationUpdate = UiKit.primaryButton("Update Violation",
+            Icons.get(Icons.Kind.EDIT, 16, UiKit.WHITE));
         btnViolationUpdate.setEnabled(false);
-        btnViolationDelete = UiKit.dangerButton("Delete Violation");
+        btnViolationDelete = UiKit.dangerButton("Delete Violation",
+            Icons.get(Icons.Kind.DELETE, 16, UiKit.WHITE));
         btnViolationDelete.setEnabled(false);
-        btnViolationClear = UiKit.ghostButton("Clear");
+        btnViolationClear = UiKit.ghostButton("Clear",
+            Icons.get(Icons.Kind.REFRESH, 16, UiKit.TEXT_DARK));
         btnRow.add(btnViolationSave);
         btnRow.add(btnViolationUpdate);
         btnViolationDelete.setEnabled(isAdmin);

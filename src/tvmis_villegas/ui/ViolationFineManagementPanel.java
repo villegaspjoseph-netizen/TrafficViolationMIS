@@ -27,6 +27,7 @@ import tvmis_villegas.model.ViolationType;
 import tvmis_villegas.region.SettlementMigration;
 import tvmis_villegas.service.ServiceFactory;
 import tvmis_villegas.service.ViolationTypeService;
+import tvmis_villegas.ui.Icons;
 
 /**
  * Violation &amp; Fine Management — Administrator-only panel for maintaining
@@ -74,7 +75,13 @@ public class ViolationFineManagementPanel extends JPanel {
         JLabel title = new JLabel("VIOLATION &amp; FINE MANAGEMENT");
         title.setFont(UiKit.F_TITLE);
         title.setForeground(UiKit.NAVY);
-        titleBar.add(title, BorderLayout.WEST);
+
+        JPanel titleWithIcon = new JPanel(new BorderLayout(8, 0));
+        titleWithIcon.setOpaque(false);
+        titleWithIcon.add(new JLabel(Icons.get(Icons.Kind.FINE, 20, UiKit.NAVY)), BorderLayout.WEST);
+        titleWithIcon.add(title, BorderLayout.CENTER);
+        titleBar.add(titleWithIcon, BorderLayout.WEST);
+
         JLabel adminBadge = UiKit.infoChip("ADMINISTRATOR ONLY", UiKit.NAVY);
         titleBar.add(adminBadge, BorderLayout.EAST);
         add(titleBar, BorderLayout.NORTH);
@@ -95,11 +102,16 @@ public class ViolationFineManagementPanel extends JPanel {
         txtSearch.setPreferredSize(new Dimension(300, 36));
         UiKit.setFieldHeight(txtSearch);
 
-        JButton btnAdd = UiKit.primaryButton("Add Violation");
-        JButton btnUpdate = UiKit.primaryButton("Update Violation");
-        JButton btnActivate = UiKit.successButton("Activate");
-        JButton btnDeactivate = UiKit.dangerButton("Deactivate");
-        btnRefresh = UiKit.ghostButton("Refresh");
+        JButton btnAdd = UiKit.primaryButton("Add Violation",
+            Icons.get(Icons.Kind.ADD, 16, UiKit.WHITE));
+        JButton btnUpdate = UiKit.primaryButton("Update Violation",
+            Icons.get(Icons.Kind.EDIT, 16, UiKit.WHITE));
+        JButton btnActivate = UiKit.successButton("Activate",
+            Icons.get(Icons.Kind.SUCCESS, 16, UiKit.WHITE));
+        JButton btnDeactivate = UiKit.dangerButton("Deactivate",
+            Icons.get(Icons.Kind.DELETE, 16, UiKit.WHITE));
+        btnRefresh = UiKit.ghostButton("Refresh",
+            Icons.get(Icons.Kind.REFRESH, 16, UiKit.TEXT_DARK));
 
         toolbar.add(txtSearch);
         toolbar.add(btnAdd);
@@ -134,7 +146,8 @@ public class ViolationFineManagementPanel extends JPanel {
         JPanel actions = new JPanel(new FlowLayout(FlowLayout.RIGHT, 8, 0));
         actions.setOpaque(false);
         actions.setBorder(new EmptyBorder(6, 0, 4, 0));
-        JButton btnClose = UiKit.ghostButton("Close");
+        JButton btnClose = UiKit.ghostButton("Close",
+            Icons.get(Icons.Kind.CHEVRON_DOWN, 16, UiKit.TEXT_DARK));
         actions.add(btnClose);
         add(actions, BorderLayout.SOUTH);
 

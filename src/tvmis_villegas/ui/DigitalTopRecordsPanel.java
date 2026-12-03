@@ -26,6 +26,7 @@ import tvmis_villegas.service.ServiceFactory;
 import tvmis_villegas.service.TopPermitService;
 import tvmis_villegas.service.ViolationService;
 import tvmis_villegas.ui.UiKit;
+import tvmis_villegas.ui.Icons;
 
 /**
  * Digital T.O.P Records panel.
@@ -114,13 +115,16 @@ public class DigitalTopRecordsPanel extends JPanel {
         actions.setBackground(UiKit.GRAY_BG);
         actions.setBorder(new EmptyBorder(8, 0, 0, 0));
 
-        JButton btnView = UiKit.ghostButton("View Details");
+        JButton btnView = UiKit.ghostButton("View Details",
+            Icons.get(Icons.Kind.DOCUMENT, 16, UiKit.TEXT_DARK));
         btnView.addActionListener(e -> viewSelected());
 
-        JButton btnGenerateTop = UiKit.primaryButton("Generate T.O.P.");
+        JButton btnGenerateTop = UiKit.primaryButton("Generate T.O.P.",
+            Icons.get(Icons.Kind.TOP_PERMIT, 16, UiKit.WHITE));
         btnGenerateTop.addActionListener(e -> generateTopFromSelected());
 
-        JButton btnDelete = UiKit.dangerButton("Delete Selected");
+        JButton btnDelete = UiKit.dangerButton("Delete Selected",
+            Icons.get(Icons.Kind.DELETE, 16, UiKit.WHITE));
         btnDelete.addActionListener(e -> deleteSelected());
 
         actions.add(btnView);

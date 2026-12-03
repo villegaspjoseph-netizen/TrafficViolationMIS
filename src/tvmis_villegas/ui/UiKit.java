@@ -14,6 +14,8 @@ import java.awt.RenderingHints;
 import java.awt.event.FocusAdapter;
 import java.awt.event.FocusEvent;
 import javax.swing.BorderFactory;
+import javax.swing.BoxLayout;
+import javax.swing.Icon;
 import javax.swing.JButton;
 import javax.swing.JLabel;
 import javax.swing.JPanel;
@@ -431,5 +433,185 @@ public final class UiKit {
         lbl.setForeground(textColor);
         banner.add(lbl, BorderLayout.CENTER);
         return banner;
+    }
+
+    // ============================================================
+    // Icon-bearing buttons (new overloads — existing text-only methods unchanged)
+    // ============================================================
+
+    public static JButton primaryButton(String text, Icon icon) {
+        JButton b = primaryButton(text);
+        if (icon != null) {
+            b.setIcon(icon);
+            b.setHorizontalTextPosition(javax.swing.SwingConstants.RIGHT);
+            b.setIconTextGap(8);
+        }
+        return b;
+    }
+
+    public static JButton dangerButton(String text, Icon icon) {
+        JButton b = dangerButton(text);
+        if (icon != null) {
+            b.setIcon(icon);
+            b.setHorizontalTextPosition(javax.swing.SwingConstants.RIGHT);
+            b.setIconTextGap(8);
+        }
+        return b;
+    }
+
+    public static JButton ghostButton(String text, Icon icon) {
+        JButton b = ghostButton(text);
+        if (icon != null) {
+            b.setIcon(icon);
+            b.setHorizontalTextPosition(javax.swing.SwingConstants.RIGHT);
+            b.setIconTextGap(8);
+        }
+        return b;
+    }
+
+    public static JButton successButton(String text, Icon icon) {
+        JButton b = successButton(text);
+        if (icon != null) {
+            b.setIcon(icon);
+            b.setHorizontalTextPosition(javax.swing.SwingConstants.RIGHT);
+            b.setIconTextGap(8);
+        }
+        return b;
+    }
+
+    /** Toolbar-style icon-only button (no text). */
+    public static JButton iconButton(Icon icon, String toolTip) {
+        JButton b = new JButton(icon);
+        b.setBackground(WHITE);
+        b.setForeground(TEXT_DARK);
+        b.setFont(F_BTN);
+        b.setCursor(Cursor.getPredefinedCursor(Cursor.HAND_CURSOR));
+        b.setBorder(new LineBorder(GRAY_LINE, 1));
+        b.setMargin(new Insets(7, 10, 7, 10));
+        b.setPreferredSize(new Dimension(BTN_HEIGHT, BTN_HEIGHT));
+        b.setMinimumSize(new Dimension(BTN_HEIGHT, BTN_HEIGHT));
+        b.setMaximumSize(new Dimension(BTN_HEIGHT, BTN_HEIGHT));
+        b.setFocusPainted(false);
+        b.setBorderPainted(false);
+        b.setOpaque(false);
+        b.setContentAreaFilled(false);
+        if (toolTip != null) b.setToolTipText(toolTip);
+        hover(b, WHITE, GHOST_HOVER);
+        return b;
+    }
+
+    /** Sidebar navigation button with leading icon and active/hover states. */
+    public static JButton sidebarButton(String text, Icon icon) {
+        JButton b = new JButton(text, icon);
+        b.setBackground(new Color(0, 0, 0, 0));
+        b.setForeground(TEXT_DARK);
+        b.setFont(F_LABEL);
+        b.setCursor(Cursor.getPredefinedCursor(Cursor.HAND_CURSOR));
+        b.setBorderPainted(false);
+        b.setContentAreaFilled(false);
+        b.setFocusPainted(false);
+        b.setHorizontalAlignment(javax.swing.SwingConstants.LEFT);
+        b.setHorizontalTextPosition(javax.swing.SwingConstants.RIGHT);
+        b.setIconTextGap(12);
+        b.setBorder(new EmptyBorder(8, 14, 8, 14));
+        b.setAlignmentX(0.0f);
+        b.setCursor(Cursor.getPredefinedCursor(Cursor.HAND_CURSOR));
+        return b;
+    }
+
+    /** Section header bar with a leading icon, navy title, and optional subtitle. */
+    public static JPanel sectionHeader(String title, Icon icon, String subtitle) {
+        JPanel p = new JPanel(new BorderLayout(0, 2));
+        p.setBackground(OFF_PAPER);
+        p.setBorder(new EmptyBorder(0, 0, 10, 0));
+
+        JPanel row = new JPanel(new BorderLayout(8, 0));
+        row.setOpaque(false);
+        JLabel ic = icon != null ? new JLabel(icon) : new JLabel();
+        ic.setForeground(NAVY);
+        JLabel t = new JLabel(title);
+        t.setFont(F_SECTION);
+        t.setForeground(NAVY);
+        row.add(ic, BorderLayout.WEST);
+        row.add(t, BorderLayout.CENTER);
+        p.add(row, BorderLayout.NORTH);
+
+        if (subtitle != null && !subtitle.isEmpty()) {
+            JLabel s = new JLabel(subtitle);
+            s.setFont(F_LABEL.deriveFont(Font.PLAIN, 11f));
+            s.setForeground(TEXT_MUTED);
+            s.setBorder(new EmptyBorder(2, 0, 0, 0));
+            p.add(s, BorderLayout.SOUTH);
+        }
+        return p;
+    }
+
+    /** Pill-shaped status chip. */
+    public static JLabel statusBadge(String text, Color color) {
+        JLabel chip = new JLabel(text);
+        chip.setFont(F_LABEL.deriveFont(Font.BOLD, 11f));
+        chip.setForeground(color);
+        chip.setBorder(BorderFactory.createCompoundBorder(
+            new LineBorder(color, 1),
+            new EmptyBorder(4, 10, 4, 10)));
+        chip.setOpaque(false);
+        return chip;
+    }
+
+    /** Empty-state panel shown when a table has no rows. */
+    public static JPanel emptyStatePanel(Icon icon, String title, String subtitle) {
+        JPanel panel = new JPanel(new java.awt.BorderLayout(0, 8));
+        panel.setBackground(OFF_PAPER);
+        panel.setBorder(BorderFactory.createCompoundBorder(
+            new LineBorder(GRAY_LINE, 1), new EmptyBorder(24, 24, 24, 24)));
+        panel.setLayout(new java.awt.BorderLayout(0, 12));
+
+        JPanel center = new JPanel(new java.awt.FlowLayout(java.awt.FlowLayout.CENTER, 0, 0));
+        center.setOpaque(false);
+        if (icon != null) {
+            JLabel ic = new JLabel(icon);
+            ic.setForeground(TEXT_MUTED);
+            center.add(ic);
+        }
+        panel.add(center, BorderLayout.NORTH);
+
+        JPanel text = new JPanel();
+        text.setLayout(new BoxLayout(text, BoxLayout.Y_AXIS));
+        text.setOpaque(false);
+        text.setAlignmentX(Component.CENTER_ALIGNMENT);
+        JLabel t = new JLabel(title);
+        t.setFont(F_SECTION);
+        t.setForeground(TEXT_DARK);
+        t.setAlignmentX(Component.CENTER_ALIGNMENT);
+        text.add(t);
+        if (subtitle != null && !subtitle.isEmpty()) {
+            JLabel s = new JLabel(subtitle);
+            s.setFont(F_LABEL.deriveFont(Font.PLAIN, 11f));
+            s.setForeground(TEXT_MUTED);
+            s.setAlignmentX(Component.CENTER_ALIGNMENT);
+            text.add(s);
+        }
+        panel.add(text, BorderLayout.CENTER);
+        return panel;
+    }
+
+    /** Labeled form field with a leading icon. */
+    public static JPanel formGroupWithIcon(String labelText, Icon icon, Component field) {
+        JPanel p = new JPanel(new java.awt.BorderLayout(4, 4));
+        p.setBackground(OFF_PAPER);
+        JPanel row = new JPanel(new java.awt.BorderLayout(8, 0));
+        row.setOpaque(false);
+        if (icon != null) {
+            JLabel ic = new JLabel(icon);
+            ic.setForeground(TEXT_MUTED);
+            row.add(ic, BorderLayout.WEST);
+        }
+        JLabel l = new JLabel(labelText);
+        l.setFont(F_LABEL);
+        l.setForeground(TEXT_DARK);
+        row.add(l, BorderLayout.CENTER);
+        p.add(row, BorderLayout.NORTH);
+        p.add(field, BorderLayout.CENTER);
+        return p;
     }
 }

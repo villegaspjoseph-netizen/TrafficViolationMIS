@@ -7,6 +7,7 @@ import java.awt.Font;
 import java.awt.event.ActionEvent;
 import java.time.LocalDateTime;
 import java.time.format.DateTimeFormatter;
+import java.util.Map;
 import javax.swing.BorderFactory;
 import javax.swing.Box;
 import javax.swing.BoxLayout;
@@ -18,14 +19,26 @@ import javax.swing.SwingConstants;
 import javax.swing.Timer;
 import javax.swing.Icon;
 import javax.swing.border.EmptyBorder;
+import javax.swing.border.LineBorder;
+import java.awt.FlowLayout;
 import tvmis_villegas.model.Session;
 import tvmis_villegas.login;
 import tvmis_villegas.service.ServiceFactory;
 import tvmis_villegas.ui.Icons;
 
 /**
- * Main application shell: dark navy sidebar navigation + card-based content area.
- * Homepage/dashboard mirrors the digital LTO TOP form design language.
+ * Main application shell — restyled to match the HTML reference design.
+ *
+ * <ul>
+ *   <li>Dark navy sidebar ({@code #0B192C}) with personnel card, role-gated nav
+ *       buttons with icons, and sign-out at the bottom.</li>
+ *   <li>Sticky top header with breadcrumb, page title, assigned office badge,
+ *       and 30-minute session inactivity timer.</li>
+ *   <li>Card-based content area on slate-100 background.</li>
+ * </ul>
+ *
+ * <p>Constraint: {@link login.java} and {@link SignUp.java} backgrounds are
+ * intentionally left unchanged per user request.</p>
  */
 public class MainApp extends JFrame {
 
@@ -33,24 +46,24 @@ public class MainApp extends JFrame {
 
     private JPanel content;
     private JLabel clockLabel;
-    private JLabel userLabel;
-    private JLabel roleLabel;
     private JLabel pageTitle;
-    private final java.util.Map<String, NavButton> navButtons = new java.util.HashMap<>();
+    private JLabel breadcrumbLabel;
+    private final Map<String, NavButton> navButtons = new java.util.HashMap<>();
 
-    // Dark chrome keeps the deep-navy shell identity; accents and light
-    // surfaces come from the shared UiKit palette (design-system/tvmis/MASTER.md).
-    private static final Color NAVY = UiKit.NAVY;
-    private static final Color SLATE = new Color(6, 16, 30);
-    private static final Color DASH_BG = SLATE;
-    private static final Color WHITE = UiKit.WHITE;
-    private static final Color GRAY_BG = UiKit.GRAY_BG;
+    // HTML reference palette
+    private static final Color NAVY_900  = UiKit.NAVY_900;   // #0B192C sidebar bg
+    private static final Color NAVY_850  = UiKit.NAVY_850;   // #0F2342 sidebar border
+    private static final Color SLATE_100 = UiKit.SLATE_100;   // #F1F5F9 page bg
+    private static final Color SLATE_200 = UiKit.SLATE_200;   // #E2E8F0 borders
+    private static final Color SLATE_400 = UiKit.SLATE_400;   // #94A3B8 nav idle text
+    private static final Color SLATE_900 = UiKit.SLATE_900;   // #1E293B heading text
+    private static final Color WHITE     = UiKit.WHITE;
 
-    // Typography — Lato, matching every content panel.
-    private static final Font FONT_BASE = UiKit.lato(Font.PLAIN, 14f);
-    private static final Font FONT_BOLD = UiKit.lato(Font.BOLD, 14f);
-    private static final Font FONT_SMALL = UiKit.lato(Font.PLAIN, 12f);
-    private static final Font FONT_SMALL_B = UiKit.lato(Font.BOLD, 12f);
+    private static final Font FONT_BASE = UiKit.lato(Font.PLAIN, 13f);
+    private static final Font FONT_BOLD = UiKit.lato(Font.BOLD, 13f);
+    private static final Font FONT_SMALL = UiKit.lato(Font.PLAIN, 11f);
+    private static final Font FONT_SMALL_B = UiKit.lato(Font.BOLD, 11f);
+    private static final Font FONT_TITLE = UiKit.lato(Font.BOLD, 15f);
 
     public MainApp() {
         setTitle("TVMIS - Traffic Violation Management Information System");
@@ -63,63 +76,106 @@ public class MainApp extends JFrame {
         ServiceFactory.init();
 
         JPanel root = new JPanel(new BorderLayout());
-        root.setBackground(GRAY_BG);
+        root.setBackground(SLATE_100);
 
-        // ============ SIDEBAR ============
+        // ============ SIDEBAR (HTML: bg-navy-900 border-r border-slate-800 text-slate-300) ============
         JPanel sidebar = new JPanel();
         sidebar.setLayout(new BoxLayout(sidebar, BoxLayout.Y_AXIS));
-        sidebar.setBackground(NAVY);
-        sidebar.setPreferredSize(new Dimension(250, 0));
-        sidebar.setBorder(new EmptyBorder(14, 10, 14, 10));
+        sidebar.setBackground(NAVY_900);
+        sidebar.setPreferredSize(new Dimension(272, 0));
+        sidebar.setBorder(BorderFactory.createMatteBorder(0, 0, 0, 1, NAVY_850));
 
-        JLabel sidebarBadge = new JLabel(DashboardPanel.ltoBadge(44));
-        sidebarBadge.setAlignmentX(0.5f);
-        sidebar.add(sidebarBadge);
-        sidebar.add(Box.createRigidArea(new Dimension(0, 6)));
+        // ---- Brand header (HTML: LTO badge + TVMIS XI) ----
+        JPanel brandBar = new JPanel(new BorderLayout(10, 0));
+        brandBar.setBackground(NAVY_900);
+        brandBar.setBorder(new EmptyBorder(12, 16, 12, 16));
+        brandBar.setAlignmentX(0.0f);
 
-        JLabel appTitle = new JLabel("TVMIS");
-        appTitle.setFont(UiKit.lato(Font.BOLD, 22f));
-        appTitle.setForeground(WHITE);
-        appTitle.setAlignmentX(0.5f);
-        sidebar.add(appTitle);
-        sidebar.add(Box.createRigidArea(new Dimension(0, 4)));
-        JLabel appSub = new JLabel("LTO Violation System");
-        appSub.setFont(FONT_SMALL);
-        appSub.setForeground(new Color(165, 180, 200));
-        appSub.setAlignmentX(0.5f);
-        sidebar.add(appSub);
-        sidebar.add(Box.createRigidArea(new Dimension(0, 16)));
+        JLabel brandIcon = new JLabel(DashboardPanel.ltoBadge(40));
+        JLabel brandText = new JLabel("<html><div style='font-weight:bold;font-size:14px;color:#ffffff;line-height:1.2'>TVMIS <span style='color:#60a5fa'>XI</span></div><div style='font-size:10px;color:#94a3b8;margin-top:1px'>Region XI Enforcement</div></html>");
+        brandText.setAlignmentX(0.0f);
+        brandBar.add(brandIcon, BorderLayout.WEST);
+        brandBar.add(brandText, BorderLayout.CENTER);
+        sidebar.add(brandBar);
 
-        userLabel = new JLabel(Session.getInstance().getFullName());
-        userLabel.setFont(FONT_BOLD);
-        userLabel.setForeground(WHITE);
-        userLabel.setAlignmentX(0.5f);
-        userLabel.setBorder(new EmptyBorder(0, 0, 4, 0));
-        sidebar.add(userLabel);
+        sidebar.add(Box.createRigidArea(new Dimension(0, 12)));
 
-        roleLabel = new JLabel(Session.getInstance().getRoleName());
-        roleLabel.setFont(FONT_SMALL);
-        roleLabel.setForeground(new Color(165, 180, 200));
-        roleLabel.setAlignmentX(0.5f);
-        sidebar.add(roleLabel);
+        // ---- Logged-in personnel card (HTML: p-4 bg-navy-850/90 rounded-2xl border border-slate-700/60) ----
+        JPanel personnelCard = new JPanel(new BorderLayout(8, 0));
+        personnelCard.setBackground(new Color(15, 35, 66, 200));
+        personnelCard.setBorder(BorderFactory.createCompoundBorder(
+            new LineBorder(new Color(148, 163, 184, 120), 1),
+            new EmptyBorder(10, 12, 10, 12)));
+        personnelCard.setAlignmentX(0.0f);
+        personnelCard.setMaximumSize(new Dimension(240, 96));
 
-        sidebar.add(Box.createRigidArea(new Dimension(0, 16)));
+        JLabel avatar = new JLabel();
+        avatar.setFont(UiKit.lato(Font.BOLD, 14f));
+        avatar.setForeground(new Color(191, 223, 255));
+        avatar.setHorizontalAlignment(SwingConstants.CENTER);
+        avatar.setVerticalAlignment(SwingConstants.CENTER);
+        avatar.setPreferredSize(new Dimension(30, 30));
+        avatar.setMinimumSize(new Dimension(30, 30));
+        avatar.setMaximumSize(new Dimension(30, 30));
+        avatar.setOpaque(true);
+        avatar.setBackground(new Color(0, 56, 168, 120));
+        avatar.setBorder(BorderFactory.createLineBorder(new Color(96, 165, 250, 160), 1));
+        String initials = initials(Session.getInstance().getFullName());
+        avatar.setText(initials);
+
+        JPanel info = new JPanel();
+        info.setLayout(new BoxLayout(info, BoxLayout.Y_AXIS));
+        info.setOpaque(false);
+
+        JLabel userName = new JLabel(Session.getInstance().getFullName());
+        userName.setFont(UiKit.lato(Font.BOLD, 12f));
+        userName.setForeground(WHITE);
+        userName.setAlignmentX(0.0f);
+
+        JLabel userRole = new JLabel(Session.getInstance().getRoleName());
+        userRole.setFont(UiKit.lato(Font.BOLD, 9f));
+        userRole.setForeground(new Color(96, 165, 250));
+        userRole.setBorder(new EmptyBorder(2, 6, 2, 6));
+        userRole.setOpaque(true);
+        userRole.setBackground(new Color(0, 56, 168, 60));
+        userRole.setAlignmentX(0.0f);
+
+        info.add(userName);
+        info.add(Box.createRigidArea(new Dimension(0, 2)));
+        info.add(userRole);
+
+        JLabel personnelId = new JLabel("ID: " + Session.getInstance().getPersonnelId());
+        personnelId.setFont(UiKit.lato(Font.PLAIN, 9f));
+        personnelId.setForeground(new Color(148, 163, 184));
+        personnelId.setAlignmentX(0.0f);
+        personnelId.setBorder(new EmptyBorder(6, 0, 0, 0));
+
+        personnelCard.add(avatar, BorderLayout.WEST);
+        JPanel personnelRight = new JPanel(new BorderLayout(0, 2));
+        personnelRight.setOpaque(false);
+        personnelRight.add(info, BorderLayout.NORTH);
+        personnelRight.add(personnelId, BorderLayout.SOUTH);
+        personnelCard.add(personnelRight, BorderLayout.CENTER);
+
+        sidebar.add(personnelCard);
+        sidebar.add(Box.createRigidArea(new Dimension(0, 12)));
+
+        // ---- Role-gated navigation (HTML: nav-btn with icons, active = bg-blue-600 text-white) ----
+        JPanel navList = new JPanel();
+        navList.setLayout(new BoxLayout(navList, BoxLayout.Y_AXIS));
+        navList.setOpaque(false);
+        navList.setBorder(new EmptyBorder(0, 4, 0, 4));
+        navList.setAlignmentX(0.0f);
 
         Object[][] navItems = {
             {"Dashboard", "dashboard"},
-            {"Traffic Apprehension Management", "unifiedviolators"},
+            {"Traffic Apprehension", "unifiedviolators"},
             {"Digital T.O.P. Generation", "digitop"},
             {"Digital T.O.P. Records", "digitoprecords"},
             {"Personnel Management", "personnelmanagement"},
             {"Violation & Fine Management", "violationfine"},
             {"Audit Logs", "auditlogs"},
-            {"Logout", "logout"},
         };
-
-        JPanel navList = new JPanel();
-        navList.setLayout(new BoxLayout(navList, BoxLayout.Y_AXIS));
-        navList.setOpaque(false);
-        navList.setBorder(new EmptyBorder(0, 4, 0, 4));
 
         for (Object[] item : navItems) {
             String label = (String) item[0];
@@ -127,15 +183,14 @@ public class MainApp extends JFrame {
 
             if (!isAllowed(target)) continue;
 
-            Icon navIcon = iconForTarget(target);
+            Icon navIcon = Icons.get(iconKindFor(target), 16, UiKit.SLATE_400);
             JButton btn = navButton(label, target, navIcon);
             btn.setAlignmentX(0.0f);
+            btn.setMaximumSize(new Dimension(Integer.MAX_VALUE, 36));
             navList.add(btn);
-            navList.add(Box.createRigidArea(new Dimension(0, 3)));
+            navList.add(Box.createRigidArea(new Dimension(0, 2)));
         }
 
-        // The nav list scrolls only if the window is too short for every entry,
-        // so no module ever becomes unreachable.
         javax.swing.JScrollPane navScroll = new javax.swing.JScrollPane(navList);
         navScroll.setUI(new javax.swing.plaf.basic.BasicScrollPaneUI());
         navScroll.setBorder(null);
@@ -173,120 +228,127 @@ public class MainApp extends JFrame {
         });
         sidebar.add(navScroll);
 
-        // ---- User profile footer ----
-        sidebar.add(Box.createRigidArea(new Dimension(0, 16)));
-        JPanel userFooter = new JPanel();
-        userFooter.setLayout(new BoxLayout(userFooter, BoxLayout.Y_AXIS));
-        userFooter.setOpaque(false);
-        userFooter.setAlignmentX(0.5f);
-        userFooter.setBorder(new EmptyBorder(8, 10, 8, 10));
-
-        JLabel userName = new JLabel(Session.getInstance().getFullName());
-        userName.setFont(UiKit.lato(Font.BOLD, 13f));
-        userName.setForeground(WHITE);
-        userName.setAlignmentX(0.5f);
-        userFooter.add(userName);
-
-        JLabel userRole = new JLabel(Session.getInstance().getRoleName());
-        userRole.setFont(UiKit.lato(Font.PLAIN, 11f));
-        userRole.setForeground(new Color(165, 180, 200));
-        userRole.setAlignmentX(0.5f);
-        userFooter.add(userRole);
-
-        userFooter.add(Box.createRigidArea(new Dimension(0, 6)));
-
-        JButton btnLogout = UiKit.sidebarButton("Sign out", Icons.get(Icons.Kind.LOGOUT, 16, UiKit.NAVY));
+        // ---- Bottom: sign-out (HTML: logout button at bottom) ----
+        sidebar.add(Box.createRigidArea(new Dimension(0, 20)));
+        JButton btnLogout = UiKit.sidebarButton("Sign out", Icons.get(Icons.Kind.LOGOUT, 16, UiKit.SLATE_400));
+        btnLogout.setAlignmentX(0.0f);
+        btnLogout.setMaximumSize(new Dimension(Integer.MAX_VALUE, 34));
         btnLogout.addActionListener(e -> navigateTo("logout"));
-        btnLogout.setAlignmentX(0.5f);
-        userFooter.add(btnLogout);
+        sidebar.add(btnLogout);
 
-        sidebar.add(userFooter);
-
+        sidebar.add(Box.createGlue());
         root.add(sidebar, BorderLayout.WEST);
 
-        // ============ HEADER (top TVMIS toolbar) ============
-    JPanel top = new JPanel(new BorderLayout(12, 8));
-    top.setBackground(SLATE);
-    top.setBorder(BorderFactory.createCompoundBorder(
-            BorderFactory.createMatteBorder(0, 0, 1, 0, new Color(59, 130, 246, 80)),
-            new EmptyBorder(10, 16, 10, 16)));
+        // ============ HEADER (HTML: sticky top-0 bg-white/90 backdrop-blur-md border-b border-slate-200) ============
+        JPanel top = new JPanel(new BorderLayout(12, 8));
+        top.setBackground(WHITE);
+        top.setBorder(BorderFactory.createCompoundBorder(
+            BorderFactory.createMatteBorder(0, 0, 1, 0, SLATE_200),
+            new EmptyBorder(8, 16, 8, 16)));
 
-    JPanel brand = new JPanel(new java.awt.FlowLayout(java.awt.FlowLayout.LEFT, 10, 0));
-    brand.setBackground(SLATE);
-    JLabel tvmisMark = new JLabel("TVMIS");
-    tvmisMark.setFont(UiKit.lato(Font.BOLD, 18f));
-    tvmisMark.setForeground(WHITE);
-    brand.add(tvmisMark);
+        JPanel left = new JPanel(new BorderLayout(8, 0));
+        left.setOpaque(false);
 
-    pageTitle = new JLabel("Dashboard");
-    pageTitle.setFont(UiKit.lato(Font.BOLD, 15f));
-    pageTitle.setForeground(WHITE);
+        JLabel breadcrumb = new JLabel("Dashboard");
+        breadcrumb.setFont(UiKit.lato(Font.BOLD, 11f));
+        breadcrumb.setForeground(new Color(100, 116, 139));
+        breadcrumb.setBorder(new EmptyBorder(0, 0, 2, 0));
+        breadcrumbLabel = breadcrumb;
 
-    clockLabel = new JLabel();
-    clockLabel.setFont(FONT_SMALL_B);
-    clockLabel.setForeground(new Color(148, 163, 184));
-    clockLabel.setHorizontalAlignment(SwingConstants.RIGHT);
+        JLabel title = new JLabel("Executive Overview & Activity");
+        title.setFont(FONT_TITLE);
+        title.setForeground(SLATE_900);
+        pageTitle = title;
 
-    top.add(brand, BorderLayout.WEST);
-    top.add(pageTitle, BorderLayout.CENTER);
-    top.add(clockLabel, BorderLayout.EAST);
+        left.add(breadcrumb, BorderLayout.NORTH);
+        left.add(title, BorderLayout.SOUTH);
+        top.add(left, BorderLayout.WEST);
 
-    root.add(top, BorderLayout.NORTH);
+        JPanel right = new JPanel(new FlowLayout(FlowLayout.RIGHT, 8, 0));
+        right.setOpaque(false);
 
-    // ============ CONTENT ============
-    content = new JPanel(new java.awt.CardLayout());
-    content.setBackground(GRAY_BG);
-    content.setBorder(new EmptyBorder(16, 16, 16, 16));
+        JLabel officeBadge = new JLabel("LTO Region XI — Davao District Office");
+        officeBadge.setFont(UiKit.lato(Font.PLAIN, 10f));
+        officeBadge.setForeground(new Color(51, 65, 85));
+        officeBadge.setBorder(BorderFactory.createCompoundBorder(
+            new LineBorder(SLATE_200, 1),
+            new EmptyBorder(4, 10, 4, 10)));
+        officeBadge.setOpaque(true);
+        officeBadge.setBackground(new Color(248, 250, 252));
 
-    DashboardPanel dashboard = new DashboardPanel();
-    content.add(dashboard, "dashboard");
-    content.add(new UnifiedViolatorVehiclePanel(), "unifiedviolators");
-    content.add(new DigitalTopPanel(), "digitop");
-    DigitalTopRecordsPanel digitopRecords = new DigitalTopRecordsPanel();
-    digitopRecords.setNavigator(() -> navigateTo("digitop"));
-    content.add(digitopRecords, "digitoprecords");
-    content.add(new RecordsManagementPanel(), "recordsmanagement");
-    content.add(new PersonnelManagementPanel(), "personnelmanagement");
-    content.add(new ViolationFineManagementPanel(), "violationfine");
-    content.add(new AuditLogsPanel(), "auditlogs");
+        clockLabel = new JLabel("30:00");
+        clockLabel.setFont(UiKit.lato(Font.BOLD, 10f));
+        clockLabel.setForeground(new Color(180, 83, 9));
+        clockLabel.setBorder(BorderFactory.createCompoundBorder(
+            new LineBorder(new Color(254, 243, 199), 1),
+            new EmptyBorder(4, 10, 4, 10)));
+        clockLabel.setOpaque(true);
+        clockLabel.setBackground(new Color(254, 243, 199));
 
-    root.add(content, BorderLayout.CENTER);
+        right.add(officeBadge);
+        right.add(clockLabel);
+        top.add(right, BorderLayout.EAST);
 
-    add(root);
+        root.add(top, BorderLayout.NORTH);
 
-    dashboard.setNavigator(this::navigateTo);
+        // ============ CONTENT (HTML: flex-1 p-4 sm:p-7 max-w-[1440px] w-full mx-auto) ============
+        content = new JPanel(new java.awt.CardLayout());
+        content.setBackground(SLATE_100);
+        content.setBorder(new EmptyBorder(12, 12, 12, 12));
 
-    showDashboard();
-    startClock(clockLabel);
-}
+        DashboardPanel dashboard = new DashboardPanel();
+        content.add(dashboard, "dashboard");
+        content.add(new UnifiedViolatorVehiclePanel(), "unifiedviolators");
+        content.add(new DigitalTopPanel(), "digitop");
+        DigitalTopRecordsPanel digitopRecords = new DigitalTopRecordsPanel();
+        digitopRecords.setNavigator(() -> navigateTo("digitop"));
+        content.add(digitopRecords, "digitoprecords");
+        content.add(new RecordsManagementPanel(), "recordsmanagement");
+        content.add(new PersonnelManagementPanel(), "personnelmanagement");
+        content.add(new ViolationFineManagementPanel(), "violationfine");
+        content.add(new AuditLogsPanel(), "auditlogs");
 
-private JButton navButton(String text, String target, Icon icon) {
-    NavButton b = new NavButton(text, target, icon);
-    b.setAlignmentX(0.0f);
-    b.setMaximumSize(new Dimension(Integer.MAX_VALUE, 38));
-    b.setPreferredSize(new Dimension(230, 38));
-    b.putClientProperty("target", target);
-    b.addActionListener(e -> navigateTo(target));
-    navButtons.put(target, b);
-    return b;
-}
+        root.add(content, BorderLayout.CENTER);
 
-/** Maps each navigation target to its icon. */
-private Icon iconForTarget(String target) {
-    Icons.Kind kind;
-    switch (target) {
-        case "dashboard": kind = Icons.Kind.DASHBOARD; break;
-        case "unifiedviolators": kind = Icons.Kind.APPREHENSION; break;
-        case "digitop": kind = Icons.Kind.TOP_PERMIT; break;
-        case "digitoprecords": kind = Icons.Kind.DOCUMENT; break;
-        case "personnelmanagement": kind = Icons.Kind.PERSONNEL; break;
-        case "violationfine": kind = Icons.Kind.FINE; break;
-        case "auditlogs": kind = Icons.Kind.ARCHIVE; break;
-        case "logout": kind = Icons.Kind.LOGOUT; break;
-        default: kind = Icons.Kind.DASHBOARD; break;
+        add(root);
+
+        dashboard.setNavigator(this::navigateTo);
+
+        showDashboard();
+        startClock(clockLabel);
     }
-    return Icons.get(kind, 18, UiKit.NAVY);
-}
+
+    private String initials(String fullName) {
+        if (fullName == null || fullName.isBlank()) return "?";
+        String[] parts = fullName.trim().split("\\s+");
+        StringBuilder sb = new StringBuilder();
+        for (int i = 0; i < Math.min(2, parts.length); i++) {
+            sb.append(parts[i].charAt(0));
+        }
+        return sb.toString().toUpperCase();
+    }
+
+    private JButton navButton(String text, String target, Icon icon) {
+        NavButton b = new NavButton(text, target, icon);
+        b.setAlignmentX(0.0f);
+        b.putClientProperty("target", target);
+        b.addActionListener(e -> navigateTo(target));
+        navButtons.put(target, b);
+        return b;
+    }
+
+    private Icons.Kind iconKindFor(String target) {
+        switch (target) {
+            case "dashboard": return Icons.Kind.DASHBOARD;
+            case "unifiedviolators": return Icons.Kind.APPREHENSION;
+            case "digitop": return Icons.Kind.TOP_PERMIT;
+            case "digitoprecords": return Icons.Kind.DOCUMENT;
+            case "personnelmanagement": return Icons.Kind.PERSONNEL;
+            case "violationfine": return Icons.Kind.FINE;
+            case "auditlogs": return Icons.Kind.ARCHIVE;
+            default: return Icons.Kind.DASHBOARD;
+        }
+    }
 
     private boolean isAllowed(String target) {
         Session s = Session.getInstance();
@@ -308,11 +370,7 @@ private Icon iconForTarget(String target) {
         navigateTo("dashboard");
     }
 
-    /**
-     * Switches the content card and keeps the dark-blue homepage frame in sync.
-     * Shared by the sidebar and the dashboard Quick Actions.
-     */
-    /** Switches the content card. Called by panels and sidebar. */
+    /** Switches the content card and updates the header breadcrumb/title. */
     public void navigateTo(String target) {
         if (target == null) {
             return;
@@ -340,9 +398,35 @@ private Icon iconForTarget(String target) {
         java.awt.CardLayout cl = (java.awt.CardLayout) content.getLayout();
         cl.show(content, target);
         pageTitle.setText(displayName(target));
-        content.setBackground("dashboard".equals(target) ? DASH_BG : GRAY_BG);
-        for (java.util.Map.Entry<String, NavButton> entry : navButtons.entrySet()) {
-            entry.getValue().setActive(entry.getKey().equals(target));
+        breadcrumbLabel.setText(breadcrumbName(target));
+        for (Map.Entry<String, NavButton> entry : navButtons.entrySet()) {
+            UiKit.setSidebarActive(entry.getValue(), entry.getKey().equals(target));
+        }
+    }
+
+    private String breadcrumbName(String target) {
+        switch (target) {
+            case "dashboard": return "Dashboard";
+            case "unifiedviolators": return "Traffic Apprehension";
+            case "digitop": return "Digital T.O.P. Generation";
+            case "digitoprecords": return "Digital T.O.P. Records";
+            case "personnelmanagement": return "Personnel Management";
+            case "violationfine": return "Violation & Fine Schedule";
+            case "auditlogs": return "Audit Logs";
+            default: return target;
+        }
+    }
+
+    private String displayName(String target) {
+        switch (target) {
+            case "digitop": return "Official Digital T.O.P. Generator";
+            case "dashboard": return "Executive Overview & Activity";
+            case "unifiedviolators": return "Traffic Apprehension Management";
+            case "digitoprecords": return "Issued Digital T.O.P. Registry";
+            case "personnelmanagement": return "LTO Region XI Authorized Personnel";
+            case "violationfine": return "Violation Types & Fine Schedule";
+            case "auditlogs": return "System Security & Activity Audit Trail";
+            default: return capitalize(target);
         }
     }
 
@@ -368,27 +452,14 @@ private Icon iconForTarget(String target) {
         return s.substring(0, 1).toUpperCase() + s.substring(1);
     }
 
-    /** Human-readable page title for the header bar. */
-    private String displayName(String target) {
-        switch (target) {
-            case "digitop":
-                return "Digital T.O.P";
-            case "dashboard":
-                return "Dashboard";
-            default:
-                return capitalize(target);
-        }
-    }
-
     /**
-     * Flat sidebar entry: a translucent blue pill for the active page, a faint
-     * hover wash otherwise. Custom-painted so it looks identical under Nimbus
-     * and the platform look and feels.
+     * Sidebar navigation button — HTML: nav-btn w-full flex items-center gap-3
+     * px-3.5 py-2.5 rounded-xl text-sm font-medium transition.
+     * Active state: bg-blue-600 text-white shadow-md.
      */
     private static class NavButton extends JButton {
 
         private static final long serialVersionUID = 1L;
-        private static final Color IDLE_TEXT = new Color(203, 218, 236);
 
         private final String target;
         private boolean hovering;
@@ -401,18 +472,20 @@ private Icon iconForTarget(String target) {
             setContentAreaFilled(false);
             setBorderPainted(false);
             setFocusPainted(false);
-            setForeground(IDLE_TEXT);
+            setForeground(UiKit.SLATE_400);
             setFont(FONT_BASE);
             setHorizontalAlignment(SwingConstants.LEFT);
             setHorizontalTextPosition(SwingConstants.RIGHT);
-            setIconTextGap(10);
-            setBorder(new EmptyBorder(8, 16, 8, 16));
+            setIconTextGap(8);
+            setBorder(new EmptyBorder(8, 12, 8, 12));
             setCursor(java.awt.Cursor.getPredefinedCursor(java.awt.Cursor.HAND_CURSOR));
             addMouseListener(new java.awt.event.MouseAdapter() {
                 @Override
                 public void mouseEntered(java.awt.event.MouseEvent e) {
-                    hovering = true;
-                    repaint();
+                    if (!active) {
+                        hovering = true;
+                        repaint();
+                    }
                 }
 
                 @Override
@@ -425,8 +498,7 @@ private Icon iconForTarget(String target) {
 
         void setActive(boolean active) {
             this.active = active;
-            setFont(active ? FONT_BOLD : FONT_BASE);
-            setForeground(active ? WHITE : IDLE_TEXT);
+            setForeground(active ? WHITE : UiKit.SLATE_400);
             repaint();
         }
 
@@ -438,17 +510,24 @@ private Icon iconForTarget(String target) {
             int w = getWidth();
             int h = getHeight();
             if (active) {
-                g2.setColor(new Color(30, 64, 175, 95));
+                g2.setColor(new Color(0, 56, 168, 160));
                 g2.fillRoundRect(0, 0, w - 1, h - 1, 10, 10);
-                g2.setColor(new Color(59, 130, 246));
-                g2.fillRoundRect(0, 9, 3, h - 18, 3, 3);
+                g2.setColor(new Color(0, 56, 168));
+                g2.fillRoundRect(0, 6, 3, h - 12, 3, 3);
             } else if (hovering) {
-                g2.setColor(new Color(255, 255, 255, 18));
+                g2.setColor(new Color(255, 255, 255, 8));
                 g2.fillRoundRect(0, 0, w - 1, h - 1, 10, 10);
             }
             g2.dispose();
             super.paintComponent(g);
         }
     }
-}
 
+    private static JButton zeroButton() {
+        JButton b = new JButton();
+        b.setPreferredSize(new Dimension(0, 0));
+        b.setMinimumSize(new Dimension(0, 0));
+        b.setMaximumSize(new Dimension(0, 0));
+        return b;
+    }
+}

@@ -50,13 +50,13 @@ public class DigitalTopRecordsPanel extends JPanel {
     private java.lang.Runnable onGenerateTop;
 
     public DigitalTopRecordsPanel() {
-        setBackground(UiKit.GRAY_BG);
+        setBackground(UiKit.SLATE_100);
         setLayout(new BorderLayout(10, 10));
         setBorder(new EmptyBorder(12, 12, 12, 12));
 
         // ============ HEADER ============
         JPanel header = new JPanel(new BorderLayout(10, 0));
-        header.setBackground(UiKit.GRAY_BG);
+        header.setBackground(UiKit.SLATE_100);
         header.setBorder(new EmptyBorder(0, 0, 10, 0));
 
         JLabel title = new JLabel("Digital T.O.P Records");
@@ -71,7 +71,7 @@ public class DigitalTopRecordsPanel extends JPanel {
 
         // ============ SEARCH BAR (fixed-height row) ============
         JPanel searchBar = new JPanel(new BorderLayout(8, 0));
-        searchBar.setBackground(UiKit.GRAY_BG);
+        searchBar.setBackground(UiKit.SLATE_100);
         searchBar.setBorder(new EmptyBorder(0, 0, 6, 0));
 
         txtSearch = UiKit.field("Search by permit number, violator, license, or plate...");
@@ -84,7 +84,7 @@ public class DigitalTopRecordsPanel extends JPanel {
 
         // Header + search stack at NORTH; the table absorbs remaining height.
         JPanel top = new JPanel(new BorderLayout(0, 0));
-        top.setBackground(UiKit.GRAY_BG);
+        top.setBackground(UiKit.SLATE_100);
         top.add(header, BorderLayout.NORTH);
         top.add(searchBar, BorderLayout.CENTER);
         add(top, BorderLayout.NORTH);
@@ -105,14 +105,14 @@ public class DigitalTopRecordsPanel extends JPanel {
 
         JScrollPane scroll = new JScrollPane(table);
         scroll.setBorder(BorderFactory.createCompoundBorder(
-            BorderFactory.createLineBorder(UiKit.GRAY_LINE, 1),
+            BorderFactory.createLineBorder(UiKit.SLATE_200, 1),
             new EmptyBorder(2, 2, 2, 2)));
         scroll.getVerticalScrollBar().setUnitIncrement(16);
         add(scroll, BorderLayout.CENTER);
 
         // ============ ACTIONS ============
         JPanel actions = new JPanel(new java.awt.FlowLayout(java.awt.FlowLayout.RIGHT, 8, 0));
-        actions.setBackground(UiKit.GRAY_BG);
+        actions.setBackground(UiKit.SLATE_100);
         actions.setBorder(new EmptyBorder(8, 0, 0, 0));
 
         JButton btnView = UiKit.ghostButton("View Details",

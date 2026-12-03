@@ -94,7 +94,7 @@ public class UnifiedViolatorVehiclePanel extends JPanel {
     private final boolean isAgent;
 
     public UnifiedViolatorVehiclePanel() {
-        setBackground(UiKit.GRAY_BG);
+        setBackground(UiKit.SLATE_100);
         setLayout(new BorderLayout(10, 10));
         setBorder(new EmptyBorder(10, 10, 10, 10));
 
@@ -160,16 +160,16 @@ public class UnifiedViolatorVehiclePanel extends JPanel {
     private JPanel buildTab1() {
         JPanel panel = new JPanel();
         panel.setLayout(new BorderLayout(12, 0));
-        panel.setBackground(UiKit.GRAY_BG);
+        panel.setBackground(UiKit.SLATE_100);
 
         // ---- Left column: Violator ----
         JPanel leftCol = new JPanel(new BorderLayout(0, 8));
-        leftCol.setBackground(UiKit.GRAY_BG);
+        leftCol.setBackground(UiKit.SLATE_100);
 
         JPanel violatorForm = UiKit.sectionHeader("Violator Information",
             Icons.get(Icons.Kind.ID_CARD, 16, UiKit.NAVY), "Driver and personal details");
         JPanel vForm = new JPanel(new GridLayout(2, 4, 10, 10));
-        vForm.setBackground(UiKit.OFF_PAPER);
+        vForm.setBackground(UiKit.WHITE);
 
         txtViolatorId = new PlaceholderTextField("Violator ID (auto)");
         txtViolatorId.setEditable(false);
@@ -205,12 +205,12 @@ public class UnifiedViolatorVehiclePanel extends JPanel {
         // ---- Right column: Vehicle (Admin only) ----
         if (isAdmin) {
             JPanel rightCol = new JPanel(new BorderLayout(0, 8));
-            rightCol.setBackground(UiKit.GRAY_BG);
+            rightCol.setBackground(UiKit.SLATE_100);
 
             JPanel vehicleForm = UiKit.sectionHeader("Vehicle Information (LTO CR)",
             Icons.get(Icons.Kind.VEHICLE, 16, UiKit.NAVY), "CR-style vehicle details");
             JPanel veForm = new JPanel(new GridLayout(2, 7, 8, 8));
-            veForm.setBackground(UiKit.OFF_PAPER);
+            veForm.setBackground(UiKit.WHITE);
 
             txtVehiclePlate = new PlaceholderTextField("Plate Number");
             txtVehicleType = new PlaceholderTextField("Vehicle Type");
@@ -267,16 +267,16 @@ public class UnifiedViolatorVehiclePanel extends JPanel {
     private JPanel buildTab2() {
         JPanel panel = new JPanel();
         panel.setLayout(new BorderLayout(10, 10));
-        panel.setBackground(UiKit.GRAY_BG);
+        panel.setBackground(UiKit.SLATE_100);
 
         JPanel top = new JPanel(new BorderLayout(0, 8));
-        top.setBackground(UiKit.GRAY_BG);
+        top.setBackground(UiKit.SLATE_100);
 
         // Row 1: Violator / Vehicle selection
         JPanel row1 = new JPanel(new FlowLayout(FlowLayout.LEFT, 8, 6));
-        row1.setBackground(UiKit.OFF_PAPER);
+        row1.setBackground(UiKit.WHITE);
         row1.setBorder(BorderFactory.createCompoundBorder(
-            BorderFactory.createLineBorder(UiKit.GRAY_LINE, 1), new EmptyBorder(8, 10, 8, 10)));
+            BorderFactory.createLineBorder(UiKit.SLATE_200, 1), new EmptyBorder(8, 10, 8, 10)));
 
         row1.add(new JLabel("Violator:"));
         cmbViolationViolator = new JComboBox<>();
@@ -297,9 +297,9 @@ public class UnifiedViolatorVehiclePanel extends JPanel {
 
         // Row 2: Fine, Date, Time, Location
         JPanel row2 = new JPanel(new FlowLayout(FlowLayout.LEFT, 8, 6));
-        row2.setBackground(UiKit.OFF_PAPER);
+        row2.setBackground(UiKit.WHITE);
         row2.setBorder(BorderFactory.createCompoundBorder(
-            BorderFactory.createLineBorder(UiKit.GRAY_LINE, 1), new EmptyBorder(8, 10, 8, 10)));
+            BorderFactory.createLineBorder(UiKit.SLATE_200, 1), new EmptyBorder(8, 10, 8, 10)));
 
         row2.add(new JLabel("Fine Amount:"));
         txtFineAmount = new JTextField();
@@ -328,23 +328,23 @@ public class UnifiedViolatorVehiclePanel extends JPanel {
 
         // Row 3: Remarks
         JPanel row3 = new JPanel(new BorderLayout(0, 6));
-        row3.setBackground(UiKit.OFF_PAPER);
+        row3.setBackground(UiKit.WHITE);
         row3.setBorder(BorderFactory.createCompoundBorder(
-            BorderFactory.createLineBorder(UiKit.GRAY_LINE, 1), new EmptyBorder(8, 10, 8, 10)));
+            BorderFactory.createLineBorder(UiKit.SLATE_200, 1), new EmptyBorder(8, 10, 8, 10)));
 
         row3.add(new JLabel("Remarks:"), BorderLayout.WEST);
         txtRemarks = new JTextArea(3, 40);
         txtRemarks.setLineWrap(true);
         txtRemarks.setWrapStyleWord(true);
         txtRemarks.setBorder(BorderFactory.createCompoundBorder(
-            BorderFactory.createLineBorder(UiKit.GRAY_LINE, 1), new EmptyBorder(4, 6, 4, 6)));
+            BorderFactory.createLineBorder(UiKit.SLATE_200, 1), new EmptyBorder(4, 6, 4, 6)));
         row3.add(txtRemarks, BorderLayout.CENTER);
 
         top.add(row3, BorderLayout.SOUTH);
 
         // Action buttons
         JPanel btnRow = new JPanel(new FlowLayout(FlowLayout.LEFT, 8, 8));
-        btnRow.setBackground(UiKit.GRAY_BG);
+        btnRow.setBackground(UiKit.SLATE_100);
         btnViolationSave = UiKit.primaryButton("Save Violation",
             Icons.get(Icons.Kind.SAVE, 16, UiKit.WHITE));
         btnViolationUpdate = UiKit.primaryButton("Update Violation",
@@ -370,10 +370,10 @@ public class UnifiedViolatorVehiclePanel extends JPanel {
 
     private JPanel buildTab3() {
         JPanel panel = new JPanel(new BorderLayout(10, 10));
-        panel.setBackground(UiKit.GRAY_BG);
+        panel.setBackground(UiKit.SLATE_100);
 
         JPanel bar = new JPanel(new FlowLayout(FlowLayout.LEFT, 10, 6));
-        bar.setBackground(UiKit.GRAY_BG);
+        bar.setBackground(UiKit.SLATE_100);
         PlaceholderTextField txtSearch = new PlaceholderTextField("Search violator, plate, type…");
         txtSearch.setPreferredSize(new Dimension(260, 30));
         JButton btnRefresh = UiKit.primaryButton("Refresh");
@@ -386,13 +386,9 @@ public class UnifiedViolatorVehiclePanel extends JPanel {
         bar.add(btnArchive);
 
         tblViolations = new JTable();
-        tblViolations.setFont(UiKit.F_TABLE);
-        tblViolations.setRowHeight(28);
-        tblViolations.getTableHeader().setFont(UiKit.F_TABLE_H);
-        tblViolations.getTableHeader().setBackground(UiKit.NAVY);
-        tblViolations.getTableHeader().setForeground(UiKit.WHITE);
         JScrollPane scroll = new JScrollPane(tblViolations);
-        scroll.setBorder(BorderFactory.createLineBorder(UiKit.GRAY_LINE, 1));
+        UiKit.styleTable(tblViolations);
+        UiKit.styleScroll(scroll);
 
         panel.add(bar, BorderLayout.NORTH);
         panel.add(scroll, BorderLayout.CENTER);

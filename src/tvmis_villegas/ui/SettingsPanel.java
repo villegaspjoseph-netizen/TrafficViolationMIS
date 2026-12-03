@@ -38,7 +38,7 @@ public class SettingsPanel extends JPanel {
     private JLabel pendingCount;
 
     public SettingsPanel() {
-        setBackground(UiKit.GRAY_BG);
+        setBackground(UiKit.SLATE_100);
         setLayout(new BorderLayout(10, 10));
         setBorder(new EmptyBorder(10, 10, 10, 10));
 

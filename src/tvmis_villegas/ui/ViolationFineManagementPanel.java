@@ -64,7 +64,7 @@ public class ViolationFineManagementPanel extends JPanel {
     };
 
     public ViolationFineManagementPanel() {
-        setBackground(UiKit.GRAY_BG);
+        setBackground(UiKit.SLATE_100);
         setLayout(new BorderLayout(12, 12));
         setBorder(new EmptyBorder(12, 12, 12, 12));
 

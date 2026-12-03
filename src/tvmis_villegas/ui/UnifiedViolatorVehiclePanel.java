@@ -126,11 +126,12 @@ public class UnifiedViolatorVehiclePanel extends JPanel {
         JTabbedPane tabs = new JTabbedPane(JTabbedPane.TOP);
         tabs.setFont(UiKit.F_SECTION);
 
-        tabs.addTab("Violator & Vehicle", buildTab1());
+        tabs.addTab("Violator Information", Icons.get(Icons.Kind.ID_CARD, 16, UiKit.SLATE_500), buildTabViolator());
+        tabs.addTab("Vehicle Information", Icons.get(Icons.Kind.VEHICLE, 16, UiKit.SLATE_500), buildTabVehicle());
         if (!isAgent) {
-            tabs.addTab("Violation Information", buildTab2());
+            tabs.addTab("Violation Information", Icons.get(Icons.Kind.APPREHENSION, 16, UiKit.SLATE_500), buildTab2());
         }
-        tabs.addTab("Violation Records", buildTab3());
+        tabs.addTab("Violation Records", Icons.get(Icons.Kind.ARCHIVE, 16, UiKit.SLATE_500), buildTab3());
 
         add(tabs, BorderLayout.CENTER);
 
@@ -161,53 +162,45 @@ public class UnifiedViolatorVehiclePanel extends JPanel {
         }
     }
 
-    /* ================= Tab 1: Violator & Vehicle ================= */
+    /* ================= Tab 1a: Violator Information ================= */
 
-    private JPanel buildTab1() {
+    private JPanel buildTabViolator() {
         JPanel panel = new JPanel();
         panel.setLayout(new BoxLayout(panel, BoxLayout.Y_AXIS));
         panel.setBackground(UiKit.SLATE_100);
-        panel.setBorder(new EmptyBorder(0, 0, 16, 0));
 
-        // ---- Step navigation header (HTML: "01 — VIOLATOR AND VEHICLE INFORMATION") ----
+        // ---- Step navigation header ----
         JPanel stepBar = new JPanel(new BorderLayout(0, 0));
         stepBar.setOpaque(false);
         JLabel stepNum = new JLabel("01");
         stepNum.setFont(UiKit.lato(Font.BOLD, 13f));
         stepNum.setForeground(UiKit.SLATE_500);
-        JLabel stepTitle = new JLabel("VIOLATOR AND VEHICLE INFORMATION");
+        JLabel stepTitle = new JLabel("VIOLATOR INFORMATION");
         stepTitle.setFont(UiKit.lato(Font.BOLD, 15f));
         stepTitle.setForeground(UiKit.SLATE_900);
         JPanel stepLeft = new JPanel(new FlowLayout(FlowLayout.LEFT, 8, 0));
         stepLeft.setOpaque(false);
         stepLeft.add(stepNum);
         stepLeft.add(stepTitle);
-        JLabel badge = new JLabel("ONE UNIFIED PANEL");
-        badge.setFont(UiKit.lato(Font.BOLD, 10f));
-        badge.setForeground(UiKit.SLATE_500);
-        badge.setBorder(new EmptyBorder(4, 10, 4, 10));
-        badge.setOpaque(true);
-        badge.setBackground(UiKit.SLATE_100);
-        badge.setBorder(new LineBorder(UiKit.SLATE_200, 1));
         stepBar.add(stepLeft, BorderLayout.WEST);
-        stepBar.add(badge, BorderLayout.EAST);
         stepBar.setBorder(new EmptyBorder(0, 0, 16, 0));
         panel.add(stepBar);
 
-        // ---- Section A: Violator Information (HTML: blue left border accent) ----
-        JPanel sectionA = sectionCardA(
-            "A. Violator Information",
+        // ---- Violator section card ----
+        JPanel section = sectionCard(
+            "Violator Information",
             Icons.get(Icons.Kind.ID_CARD, 16, UiKit.LTO_BLUE),
             new Object[][]{
                 {"Violator ID", txtViolatorId = new PlaceholderTextField("Auto-generated"), true},
-                {"Full Name *", txtViolatorName = new PlaceholderTextField("Enter full name"), false},
-                {"Driver's License Number *", txtLicenseNo = new PlaceholderTextField("Enter license number"), false},
-                {"Complete Address *", txtViolatorAddress = new PlaceholderTextField("House no., street, barangay, city"), false},
+                {"Full Name *", txtViolatorName = new PlaceholderTextField("Enter full name"), true},
+                {"Driver's License Number *", txtLicenseNo = new PlaceholderTextField("Enter license number"), true},
+                {"Complete Address *", txtViolatorAddress = new PlaceholderTextField("House no., street, barangay, city"), true},
             });
 
-        JPanel violatorBtns = new JPanel(new FlowLayout(FlowLayout.LEFT, 8, 0));
-        violatorBtns.setOpaque(false);
-        btnViolatorAdd = UiKit.primaryButton("Save Violator & Vehicle",
+        JPanel btnRow = new JPanel(new FlowLayout(FlowLayout.LEFT, 8, 0));
+        btnRow.setOpaque(false);
+        btnRow.setBorder(new EmptyBorder(12, 16, 16, 16));
+        btnViolatorAdd = UiKit.primaryButton("Save Violator",
             Icons.get(Icons.Kind.ADD, 16, UiKit.WHITE));
         btnViolatorUpdate = UiKit.primaryButton("Update Violator",
             Icons.get(Icons.Kind.EDIT, 16, UiKit.WHITE));
@@ -217,67 +210,91 @@ public class UnifiedViolatorVehiclePanel extends JPanel {
         btnViolatorDelete.setEnabled(isAdmin);
         btnViolatorClear = UiKit.ghostButton("Clear Form",
             Icons.get(Icons.Kind.REFRESH, 16, UiKit.TEXT_DARK));
-        violatorBtns.add(btnViolatorAdd);
-        violatorBtns.add(btnViolatorUpdate);
-        violatorBtns.add(btnViolatorDelete);
-        violatorBtns.add(btnViolatorClear);
-        sectionA.add(violatorBtns, BorderLayout.SOUTH);
-        panel.add(sectionA);
-        panel.add(Box.createRigidArea(new Dimension(0, 16)));
+        btnRow.add(btnViolatorAdd);
+        btnRow.add(btnViolatorUpdate);
+        btnRow.add(btnViolatorDelete);
+        btnRow.add(btnViolatorClear);
+        section.add(btnRow, BorderLayout.SOUTH);
 
-        // ---- Section B: Vehicle Information (Admin only) ----
-        if (isAdmin) {
-            JPanel sectionB = sectionCardA(
-                "B. Vehicle Information",
-                Icons.get(Icons.Kind.VEHICLE, 16, UiKit.LTO_BLUE),
-                new Object[][]{
-                    {"Vehicle Type *", cmbVehicleType = new JComboBox<>(new String[]{"Select vehicle type", "MOTORCYCLE", "CAR", "TRUCK", "BUS", "VAN"}), true},
-                    {"Plate Number *", txtVehiclePlate = new PlaceholderTextField("e.g. ABC 1234"), false},
-                    {"Make / Brand", txtVehicleBrand = new PlaceholderTextField("e.g. Honda"), false},
-                    {"Model / Series", txtVehicleModel = new PlaceholderTextField("e.g. Click 125"), false},
-                    {"Body Type", txtVehicleBodyType = new PlaceholderTextField("e.g. Motorcycle"), false},
-                    {"Color", txtVehicleColor = new PlaceholderTextField("Vehicle color"), false},
-                    {"Year Model", txtVehicleYearModel = new PlaceholderTextField("e.g. 2024"), false},
-                    {"Engine Number", txtVehicleEngineNo = new PlaceholderTextField("Engine number"), false},
-                    {"Chassis Number", txtVehicleChassisNo = new PlaceholderTextField("Chassis number"), false},
-                    {"MV File Number", txtVehicleMvFileNo = new PlaceholderTextField("MV file number"), false},
-                    {"Fuel Type", cmbVehicleFuelType = new JComboBox<>(new String[]{"Select fuel", "GASOLINE", "DIESEL", "ELECTRIC", "HYBRID"}), true},
-                    {"Classification", txtVehicleClassification = new PlaceholderTextField("Vehicle classification"), false},
-                });
-            UiKit.setFieldHeight(cmbVehicleType);
-            UiKit.setFieldHeight(cmbVehicleFuelType);
-
-            JPanel vehicleBtns = new JPanel(new FlowLayout(FlowLayout.LEFT, 8, 0));
-            vehicleBtns.setOpaque(false);
-            btnVehicleAdd = UiKit.primaryButton("Add Vehicle",
-                Icons.get(Icons.Kind.ADD, 16, UiKit.WHITE));
-            btnVehicleUpdate = UiKit.primaryButton("Update Vehicle",
-                Icons.get(Icons.Kind.EDIT, 16, UiKit.WHITE));
-            btnVehicleUpdate.setEnabled(false);
-            btnVehicleDelete = UiKit.dangerButton("Delete Vehicle",
-                Icons.get(Icons.Kind.DELETE, 16, UiKit.WHITE));
-            btnVehicleDelete.setEnabled(false);
-            btnVehicleClear = UiKit.ghostButton("Clear",
-                Icons.get(Icons.Kind.REFRESH, 16, UiKit.TEXT_DARK));
-            vehicleBtns.add(btnVehicleAdd);
-            vehicleBtns.add(btnVehicleUpdate);
-            vehicleBtns.add(btnVehicleDelete);
-            vehicleBtns.add(btnVehicleClear);
-            sectionB.add(vehicleBtns, BorderLayout.SOUTH);
-            panel.add(sectionB);
-        }
-
-        // ---- Footer note ----
-        JLabel footer = new JLabel("<html><div style='font-size:11px;color:#94A3B8;margin-top:8px'>"
-            + "* Required fields. This standalone prototype stores demonstration records in this browser only.</div></html>");
-        footer.setBorder(new EmptyBorder(8, 0, 0, 0));
-        panel.add(footer);
+        panel.add(section);
+        panel.add(Box.createVerticalGlue());
 
         return panel;
     }
 
-    /** Section card with a title + blue left border accent (HTML Section A/B pattern). */
-    private JPanel sectionCardA(String title, Icon icon, Object[][] rows) {
+    /* ================= Tab 1b: Vehicle Information ================= */
+
+    private JPanel buildTabVehicle() {
+        JPanel panel = new JPanel();
+        panel.setLayout(new BoxLayout(panel, BoxLayout.Y_AXIS));
+        panel.setBackground(UiKit.SLATE_100);
+
+        // ---- Step navigation header ----
+        JPanel stepBar = new JPanel(new BorderLayout(0, 0));
+        stepBar.setOpaque(false);
+        JLabel stepNum = new JLabel("02");
+        stepNum.setFont(UiKit.lato(Font.BOLD, 13f));
+        stepNum.setForeground(UiKit.SLATE_500);
+        JLabel stepTitle = new JLabel("VEHICLE INFORMATION");
+        stepTitle.setFont(UiKit.lato(Font.BOLD, 15f));
+        stepTitle.setForeground(UiKit.SLATE_900);
+        JPanel stepLeft = new JPanel(new FlowLayout(FlowLayout.LEFT, 8, 0));
+        stepLeft.setOpaque(false);
+        stepLeft.add(stepNum);
+        stepLeft.add(stepTitle);
+        stepBar.add(stepLeft, BorderLayout.WEST);
+        stepBar.setBorder(new EmptyBorder(0, 0, 16, 0));
+        panel.add(stepBar);
+
+        // ---- Vehicle section card ----
+        JPanel section = sectionCard(
+            "Vehicle Information",
+            Icons.get(Icons.Kind.VEHICLE, 16, UiKit.LTO_BLUE),
+            new Object[][]{
+                {"Vehicle Type *", cmbVehicleType = new JComboBox<>(new String[]{"Select vehicle type", "MOTORCYCLE", "CAR", "TRUCK", "BUS", "VAN"}), true},
+                {"Plate Number *", txtVehiclePlate = new PlaceholderTextField("e.g. ABC 1234"), true},
+                {"Make / Brand", txtVehicleBrand = new PlaceholderTextField("e.g. Honda"), false},
+                {"Model / Series", txtVehicleModel = new PlaceholderTextField("e.g. Click 125"), false},
+                {"Body Type", txtVehicleBodyType = new PlaceholderTextField("e.g. Motorcycle"), false},
+                {"Color", txtVehicleColor = new PlaceholderTextField("Vehicle color"), false},
+                {"Year Model", txtVehicleYearModel = new PlaceholderTextField("e.g. 2024"), false},
+                {"Engine Number", txtVehicleEngineNo = new PlaceholderTextField("Engine number"), false},
+                {"Chassis Number", txtVehicleChassisNo = new PlaceholderTextField("Chassis number"), false},
+                {"MV File Number", txtVehicleMvFileNo = new PlaceholderTextField("MV file number"), false},
+                {"Fuel Type", cmbVehicleFuelType = new JComboBox<>(new String[]{"Select fuel", "GASOLINE", "DIESEL", "ELECTRIC", "HYBRID"}), true},
+                {"Classification", txtVehicleClassification = new PlaceholderTextField("Vehicle classification"), false},
+            });
+        UiKit.setFieldHeight(cmbVehicleType);
+        UiKit.setFieldHeight(cmbVehicleFuelType);
+
+        JPanel btnRow = new JPanel(new FlowLayout(FlowLayout.LEFT, 8, 0));
+        btnRow.setOpaque(false);
+        btnRow.setBorder(new EmptyBorder(12, 16, 16, 16));
+        btnVehicleAdd = UiKit.primaryButton("Add Vehicle",
+            Icons.get(Icons.Kind.ADD, 16, UiKit.WHITE));
+        btnVehicleUpdate = UiKit.primaryButton("Update Vehicle",
+            Icons.get(Icons.Kind.EDIT, 16, UiKit.WHITE));
+        btnVehicleUpdate.setEnabled(false);
+        btnVehicleDelete = UiKit.dangerButton("Delete Vehicle",
+            Icons.get(Icons.Kind.DELETE, 16, UiKit.WHITE));
+        btnVehicleDelete.setEnabled(false);
+        btnVehicleClear = UiKit.ghostButton("Clear",
+            Icons.get(Icons.Kind.REFRESH, 16, UiKit.TEXT_DARK));
+        btnRow.add(btnVehicleAdd);
+        btnRow.add(btnVehicleUpdate);
+        btnRow.add(btnVehicleDelete);
+        btnRow.add(btnVehicleClear);
+        section.add(btnRow, BorderLayout.SOUTH);
+
+        panel.add(section);
+        panel.add(Box.createVerticalGlue());
+
+        return panel;
+    }
+
+    /** Section card with a title + blue left border accent (HTML Section A/B pattern).
+     *  Uses flexible row layout so fields size naturally instead of equal grid cells. */
+    private JPanel sectionCard(String title, Icon icon, Object[][] rows) {
         JPanel card = new JPanel(new BorderLayout(0, 0));
         card.setBackground(UiKit.WHITE);
         card.setBorder(BorderFactory.createCompoundBorder(
@@ -311,23 +328,45 @@ public class UnifiedViolatorVehiclePanel extends JPanel {
         header.add(titleWrap, BorderLayout.CENTER);
         card.add(header, BorderLayout.NORTH);
 
-        // Body: fields grid
-        JPanel body = new JPanel(new GridLayout(0, 4, 12, 10));
+        // Body: flexible row layout with labeled fields
+        JPanel body = new JPanel();
+        body.setLayout(new BoxLayout(body, BoxLayout.Y_AXIS));
         body.setBackground(UiKit.WHITE);
         body.setBorder(new EmptyBorder(0, 16, 16, 16));
-        for (Object[] row : rows) {
-            String label = String.valueOf(row[0]);
-            JComponent field = (JComponent) row[1];
-            boolean required = row.length > 2 && (Boolean) row[2];
+
+        // Build rows of fields — each row is a FlowLayout panel holding up to 4 labeled fields
+        JPanel row = new JPanel(new FlowLayout(FlowLayout.LEFT, 16, 8));
+        row.setOpaque(false);
+        int count = 0;
+        for (Object[] rowData : rows) {
+            String label = String.valueOf(rowData[0]);
+            JComponent field = (JComponent) rowData[1];
+            boolean required = rowData.length > 2 && (Boolean) rowData[2];
+
             JLabel l = new JLabel(label + (required ? " *" : ""));
             l.setFont(UiKit.F_LABEL);
             l.setForeground(UiKit.SLATE_700);
-            JPanel cell = new JPanel(new BorderLayout(0, 4));
+            l.setBorder(new EmptyBorder(0, 0, 4, 0));
+
+            JPanel cell = new JPanel(new BorderLayout(0, 0));
             cell.setOpaque(false);
             cell.add(l, BorderLayout.NORTH);
             cell.add(field, BorderLayout.CENTER);
-            body.add(cell);
+
+            row.add(cell);
+            count++;
+
+            // Wrap after 4 fields per row
+            if (count % 4 == 0) {
+                body.add(row);
+                row = new JPanel(new FlowLayout(FlowLayout.LEFT, 16, 8));
+                row.setOpaque(false);
+            }
         }
+        if (count % 4 != 0) {
+            body.add(row);
+        }
+
         card.add(body, BorderLayout.CENTER);
         return card;
     }

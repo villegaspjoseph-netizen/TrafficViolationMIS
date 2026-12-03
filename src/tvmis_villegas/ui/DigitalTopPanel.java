@@ -9,7 +9,9 @@ import java.awt.GridLayout;
 import java.awt.event.ActionEvent;
 import java.awt.event.FocusAdapter;
 import java.awt.event.FocusEvent;
+import java.sql.Connection;
 import java.sql.Date;
+import java.sql.PreparedStatement;
 import java.sql.Timestamp;
 import java.text.SimpleDateFormat;
 import java.time.LocalDateTime;
@@ -38,6 +40,8 @@ import tvmis_villegas.model.TopPermit;
 import tvmis_villegas.model.Vehicle;
 import tvmis_villegas.model.Violation;
 import tvmis_villegas.model.Violator;
+import tvmis_villegas.service.ServiceFactory;
+import tvmis_villegas.service.ActivityLogService;
 import tvmis_villegas.service.ServiceFactory;
 import tvmis_villegas.service.TopPermitService;
 import tvmis_villegas.service.VehicleService;
@@ -969,6 +973,16 @@ public class DigitalTopPanel extends JPanel {
             return;
         }
 
+        // Audit log for T.O.P. issuance
+        try {
+            int personnelId = Session.getInstance().getPersonnelId();
+            ActivityLogService audit = ServiceFactory.getActivityLogService();
+            audit.log(personnelId, "TOP_ISSUE", "top_permits", 0, null,
+                    "Issued T.O.P. " + referenceNo + " for apprehension " + violationId);
+        } catch (Exception ex) {
+            ex.printStackTrace();
+        }
+
         cmbSelectViolator.removeAllItems();
         cmbSelectViolator.addItem("-- Choose a saved apprehension record --");
         for (Violation v : apprehensionRecords) {
@@ -1017,10 +1031,45 @@ public class DigitalTopPanel extends JPanel {
         top[2] = "SETTLED";
         top[3] = orNumber.toUpperCase();
 
+        int violationId;
+        try {
+            violationId = Integer.parseInt(selectedApprehensionId);
+        } catch (NumberFormatException ex) {
+            return;
+        }
+
+        int personnelId = Session.getInstance().getPersonnelId();
+
+        // Persist settlement verification to database
+        try (Connection c = tvmis_villegas.db.DatabaseConnection.getConnection();
+             PreparedStatement ps = c.prepareStatement(
+                     "INSERT INTO settlement_verifications (top_permit_id, verified_by, verified_at, verification_remarks) " +
+                     "SELECT tp.top_permit_id, ?, NOW(), ? FROM top_permits tp WHERE tp.permit_number = ?")) {
+            ps.setInt(1, personnelId);
+            ps.setString(2, "External O.R. verified: " + orNumber.toUpperCase());
+            ps.setString(3, String.valueOf(top[0]));
+            ps.executeUpdate();
+        } catch (Exception ex) {
+            ex.printStackTrace();
+            JOptionPane.showMessageDialog(this,
+                    "Failed to record settlement verification: " + ex.getMessage(),
+                    "Database Error", JOptionPane.ERROR_MESSAGE);
+            return;
+        }
+
         // Mark apprehension archived in DB
         try {
-            int violationId = Integer.parseInt(selectedApprehensionId);
             vdao.setPaymentStatus(violationId, "ARCHIVED");
+        } catch (Exception ex) {
+            ex.printStackTrace();
+        }
+
+        // Audit log for settlement verification
+        try {
+            ActivityLogService audit = ServiceFactory.getActivityLogService();
+            audit.log(personnelId, "SETTLEMENT_VERIFY", "top_permits",
+                    Integer.parseInt(String.valueOf(top[0]).replace("TVMIS-", "").replaceAll("-.*", "")),
+                    null, "SETTLED via external O.R. " + orNumber.toUpperCase());
         } catch (Exception ex) {
             ex.printStackTrace();
         }

@@ -22,9 +22,11 @@ import javax.swing.table.TableRowSorter;
 import tvmis_villegas.model.Session;
 import tvmis_villegas.model.TopPermit;
 import tvmis_villegas.model.Violation;
+import tvmis_villegas.model.Violator;
 import tvmis_villegas.service.ServiceFactory;
 import tvmis_villegas.service.TopPermitService;
 import tvmis_villegas.service.ViolationService;
+import tvmis_villegas.service.ViolatorService;
 import tvmis_villegas.ui.UiKit;
 import tvmis_villegas.ui.Icons;
 
@@ -39,6 +41,7 @@ public class DigitalTopRecordsPanel extends JPanel {
 
     private TopPermitService dao = ServiceFactory.getTopPermitService();
     private final ViolationService vioDao = ServiceFactory.getViolationService();
+    private final ViolatorService violDao = ServiceFactory.getViolatorService();
     private SimpleDateFormat sdf = new SimpleDateFormat("yyyy-MM-dd HH:mm");
 
     private JTextField txtSearch;
@@ -90,8 +93,9 @@ public class DigitalTopRecordsPanel extends JPanel {
         add(top, BorderLayout.NORTH);
 
         // ============ TABLE ============
-        String[] cols = {"Permit No.", "Payment Ref.", "Violator", "Plate No.",
-                         "Violations", "Total Fine", "Date", "Payment Status", "Created"};
+        String[] cols = {"T.O.P. Reference", "Apprehension ID", "Violator Name", "License Number",
+                         "Plate Number", "Violation", "Fine Amount", "Date Issued", "T.O.P. Status",
+                         "Issuing Officer", "LTO Office"};
         model = new DefaultTableModel(cols, 0) {
             @Override
             public boolean isCellEditable(int r, int c) {
@@ -155,35 +159,55 @@ public class DigitalTopRecordsPanel extends JPanel {
         for (TopPermit p : list) {
             String dateStr = p.getApprehensionDate() != null
                 ? sdf.format(p.getApprehensionDate()) : "-";
-            String createdStr = p.getCreatedAt() != null
-                ? sdf.format(p.getCreatedAt()) : "-";
+
+            // Resolve the first linked violation to pull in offense, violator and fine details
+            String violationIdStr = "\u2014";
+            String violationDesc = "\u2014";
+            double fineAmount = 0;
+            String licenseNumber = "\u2014";
+            String violatorName = "\u2014";
 
             List<Object[]> vios = dao.listViolations(p.getTopPermitId());
-            double totalFine = 0;
-            StringBuilder viosSb = new StringBuilder();
-            for (Object[] v : vios) {
-                if (viosSb.length() > 0) viosSb.append("; ");
-                viosSb.append(v[0]).append(" (");
-                viosSb.append(v[1] == null ? "?" : v[1]).append(")");
-                if (v[2] != null) totalFine += ((java.math.BigDecimal) v[2]).doubleValue();
+            if (!vios.isEmpty()) {
+                Object[] v = vios.get(0);
+                violationIdStr = String.valueOf(v[0]);
+                violationDesc = v[1] == null ? "\u2014" : String.valueOf(v[1]);
+                if (v[2] != null) fineAmount = ((java.math.BigDecimal) v[2]).doubleValue();
+
+                try {
+                    int vid = Integer.parseInt(violationIdStr);
+                    Violation violation = vioDao.findById(vid);
+                    if (violation != null) {
+                        Violator viol = violDao.findById(violation.getViolatorId());
+                        if (viol != null) {
+                            licenseNumber = viol.getLicenseNumber();
+                            if (licenseNumber.isEmpty()) licenseNumber = "\u2014";
+                            violatorName = viol.getFullName();
+                            if (violatorName.isEmpty()) violatorName = "\u2014";
+                        }
+                    }
+                } catch (Exception ex) {
+                    ex.printStackTrace();
+                }
             }
 
-            String payRef = p.getPaymentReference();
             String payStatus = p.getPaymentStatus();
             if (payStatus == null || payStatus.isEmpty()) payStatus = "UNPAID";
 
             model.addRow(new Object[] {
                 p.getPermitNumber(),
-                payRef.isEmpty() ? "\u2014" : payRef,
-                p.getLastName() + ", " + p.getFirstName()
-                    + (p.getMiddleName() != null && !p.getMiddleName().isEmpty()
-                        ? " " + p.getMiddleName() : ""),
+                violationIdStr,
+                violatorName,
+                licenseNumber,
                 p.getPlateNo(),
-                viosSb.length() > 0 ? viosSb.toString() : "\u2014",
-                totalFine > 0 ? String.format("₱%.2f", totalFine) : "₱0.00",
+                violationDesc,
+                fineAmount > 0 ? String.format("₱%.2f", fineAmount) : "₱0.00",
                 dateStr,
                 payStatus,
-                createdStr
+                p.getOfficerName() != null && !p.getOfficerName().isEmpty()
+                    ? p.getOfficerName() : "\u2014",
+                p.getRedemptionOffice() != null && !p.getRedemptionOffice().isEmpty()
+                    ? p.getRedemptionOffice() : "\u2014"
             });
         }
     }

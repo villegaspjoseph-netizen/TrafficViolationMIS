@@ -12,6 +12,8 @@ import java.awt.event.FocusEvent;
 import java.sql.Date;
 import java.sql.Timestamp;
 import java.text.SimpleDateFormat;
+import java.time.LocalDateTime;
+import java.time.format.DateTimeFormatter;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -19,9 +21,7 @@ import java.util.Map;
 import javax.swing.BorderFactory;
 import javax.swing.Box;
 import javax.swing.BoxLayout;
-import javax.swing.ButtonGroup;
 import javax.swing.JButton;
-import javax.swing.JCheckBox;
 import javax.swing.JComboBox;
 import javax.swing.JDialog;
 import javax.swing.JLabel;
@@ -29,9 +29,10 @@ import javax.swing.JOptionPane;
 import javax.swing.JPanel;
 import javax.swing.JScrollPane;
 import javax.swing.JTextArea;
-import javax.swing.JComponent;
 import javax.swing.JTextField;
+import javax.swing.SwingConstants;
 import javax.swing.border.EmptyBorder;
+import javax.swing.border.LineBorder;
 import tvmis_villegas.model.Session;
 import tvmis_villegas.model.TopPermit;
 import tvmis_villegas.model.Vehicle;
@@ -45,18 +46,19 @@ import tvmis_villegas.service.ViolatorService;
 import tvmis_villegas.ui.Icons;
 
 /**
- * Digital T.O.P. panel — citation entry form modeled on the official LTO
+ * Digital T.O.P. panel — redesigned to match the official LTO Region XI
  * Digital Temporary Operator's Permit reference design.
  *
  * <ul>
- *   <li>Control bar: Generate T.O.P., Print / Save Record, Clear Preview.</li>
- *   <li>Header: SAMPLE academic badge + T.O.P. title + T.O.P. Reference /
- *       Date Issued read-only fields.</li>
- *   <li>SELECT APPREHENSION RECORD: searchable combo box of saved violations;
- *       selecting one auto-populates Sections 1-3 from the database.</li>
- *   <li>Three sectioned grids: Registered Violator Information; Vehicle
- *       Identification &amp; Technical Details; Traffic Violation Details.</li>
- *   <li>Footer disclaimer + Apprehending Officer / Receiving Driver signature lines.</li>
+ *   <li>Top app bar: navy header with LTO badge, system title, and rule gate.</li>
+ *   <li>Control panel: apprehension record selector, status pill, Issue &amp; Save
+ *       Digital T.O.P., Verify External O.R. Settlement, Print / Save as PDF.</li>
+ *   <li>Printable T.O.P. document sheet: DOTr header, T.O.P. reference / date /
+ *       status, Sections 1-3 (Violator, Vehicle, Violation Details), signature
+ *       lines, and system disclaimer footer.</li>
+ *   <li>External settlement verification drawer (hidden by default).</li>
+ *   <li>Duplicate prevention: 1 Apprehension = Max 1 T.O.P. Original reference
+ *       number is preserved once issued.</li>
  *   <li>All writes go through {@link TopPermitService}: one row in
  *       {@code top_permits} plus one row per violation in {@code top_violations}.
  *       No raw SQL in the UI layer.</li>
@@ -66,486 +68,1022 @@ public class DigitalTopPanel extends JPanel {
 
     private static final long serialVersionUID = 1L;
 
-    // ---- Light UiKit theme palette ----
-    private static final Color BG = UiKit.GRAY_BG;           // #EFF6FF
-    private static final Color CARD = UiKit.OFF_PAPER;       // #FFFFFF
-    private static final Color SECTION_BG = new Color(233, 239, 245); // #E9EFF5
-    private static final Color BORDER = UiKit.GRAY_LINE;     // #BFDBFE
-    private static final Color TEXT_DARK = UiKit.TEXT_DARK;  // #1F2937
-    private static final Color TEXT_MUTED = UiKit.TEXT_MUTED;// #475569
-    private static final Color PRIMARY = UiKit.NAVY;         // #1E40AF
-    private static final Color PRIMARY_HOVER = UiKit.ROYAL_HOVER; // #1E3A8A
-    private static final Color SUCCESS = UiKit.GREEN;        // #16A34A
-    private static final Color DEMO = new Color(245, 158, 11); // #F59E0B (sample amber)
+    // ---- Professional LTO-inspired palette ----
+    private static final Color NAVY_950   = new Color(7, 16, 30);    // #07101E deep bg
+    private static final Color NAVY_900   = new Color(11, 25, 44);   // #0B192C header bg
+    private static final Color NAVY_850   = new Color(15, 35, 66);   // #0F2342 borders
+    private static final Color SLATE_700  = new Color(51, 65, 85);   // #334155 body text
+    private static final Color SLATE_950  = new Color(2, 6, 23);     // #020617 violation type text
+    private static final Color LTO_BLUE   = new Color(0, 56, 168);   // #0038A8 primary
+    private static final Color LTO_RED    = new Color(206, 17, 38);  // #CE1126 danger / fine
+    private static final Color LTO_GOLD   = new Color(252, 209, 22); // #FCD116 accent
+    private static final Color SLATE_100  = new Color(241, 245, 249);// #F1F5F9 page bg
+    private static final Color SLATE_50   = new Color(248, 250, 252);// #F8FAFC card surface
+    private static final Color SLATE_200  = new Color(226, 232, 240);// #E2E8F0 borders
+    private static final Color SLATE_900  = new Color(30, 41, 59);   // #1E293B heading text
+    private static final Color SLATE_500  = new Color(100, 116, 139);// #64748B muted text
+    private static final Color SLATE_400  = new Color(148, 163, 184);// #94A3B8 placeholder
+    private static final Color EMERALD_100= new Color(209, 250, 229);// #D1FAE5 settled bg
+    private static final Color EMERALD_700= new Color(4, 120, 87);   // #047857 settled text
+    private static final Color AMBER_100  = new Color(254, 243, 199);// #FEF3C7 unpaid bg
+    private static final Color AMBER_800  = new Color(180, 83, 9);   // #B45309 unpaid text
 
-    // ---- Lato typography ----
-    private static final Font FONT_TITLE = UiKit.lato(Font.BOLD, 17f);
-    private static final Font FONT_SUB = UiKit.lato(Font.PLAIN, 12f);
-    private static final Font FONT_LABEL = UiKit.lato(Font.BOLD, 11f);
-    private static final Font FONT_FIELD = UiKit.lato(Font.PLAIN, 13f);
-    private static final Font FONT_SMALL = UiKit.lato(Font.PLAIN, 10f);
-    private static final Font FONT_SECTION = UiKit.lato(Font.BOLD, 11f);
-    private static final Font FONT_MONO = new Font("Consolas", Font.PLAIN, 11);
+    // ---- Typography ----
+    private static final Font F_TITLE   = UiKit.lato(Font.BOLD, 16f);
+    private static final Font F_SUB     = UiKit.lato(Font.PLAIN, 11f);
+    private static final Font F_LABEL   = UiKit.lato(Font.BOLD, 10f);
+    private static final Font F_FIELD   = UiKit.lato(Font.PLAIN, 13f);
+    private static final Font F_SMALL   = UiKit.lato(Font.PLAIN, 10f);
+    private static final Font F_SECTION = UiKit.lato(Font.BOLD, 10f);
+    private static final Font F_MONO    = new Font("Consolas", Font.PLAIN, 11);
+    private static final Font F_MONO_B  = new Font("Consolas", Font.BOLD, 11);
 
     private TopPermitService dao = ServiceFactory.getTopPermitService();
     private final ViolationService vdao = ServiceFactory.getViolationService();
     private final ViolatorService violDao = ServiceFactory.getViolatorService();
     private final VehicleService veDao = ServiceFactory.getVehicleService();
 
-    // ---- Violation catalog (code -> [description, fine]) loaded from DB ----
-    private final Map<String, Object[]> violationCatalog = new LinkedHashMap<>();
+    // ---- Apprehension records (loaded from DB) ----
+    private final List<Violation> apprehensionRecords = new ArrayList<>();
+    private final Map<String, Object[]> issuedTops = new LinkedHashMap<>(); // violationId -> [refNo, dateIssued, status, externalOrNo]
+    private String selectedApprehensionId = null;
 
     // ---- Form fields ----
-    private JTextField txtSerial, txtPermitNo, txtTopRef, txtDateIssued;
-    private JTextField txtViolatorName, txtLicenseNo, txtLicenseType, txtAddress, txtViolatorId;
-    private JTextField txtPlateNo, txtVehicleType, txtOrcrStatus;
-    private JTextField txtMakeModel, txtBodyType, txtYearModel, txtChassisNo, txtEngineNo;
-    private JTextField txtFuelType, txtClassification, txtFileNo, txtMvFileNo, txtColor, txtRegisteredOwner, txtOwnerAddress;
-    private JTextField txtDateTime, txtLocation, txtOfficerName, txtOfficerBadge;
-    private JTextField txtConfiscated, txtPaymentReference, txtFineAmount, txtPaymentStatus, txtIssuingOffice;
     private JComboBox<String> cmbSelectViolator;
-    private JComboBox<String> cmbPaymentStatus;
-    private JComboBox<String> cmbSettlementStatus;
-    private JTextArea txtDescription;
+    private JLabel lblStatusPill;
+    private JButton btnIssueTop;
+    private JButton btnVerifySettlement;
+    private JButton btnPrintTop;
 
-    private boolean editMode = false;
-    private int editingId = -1;
+    // Document sheet fields
+    private JLabel lblDocRefNo;
+    private JLabel lblDocDateIssued;
+    private JLabel lblDocSettlementStatus;
+    private JLabel lblS1Name, lblS1License, lblS1Id, lblS1Address;
+    private JLabel lblS2Plate, lblS2Type, lblS2MakeModel, lblS2Bcy;
+    private JLabel lblS2Engine, lblS2Chassis, lblS2MvFile, lblS2FuelClass;
+    private JLabel lblS3Violation, lblS3Fine, lblS3DateTime, lblS3Officer, lblS3Office, lblS3Location, lblS3Remarks;
+    private JLabel lblSigOfficer, lblSigDriver;
+    private JLabel lblS3OrNo;
+    private JPanel panelS3OrRow;
+
+    // Settlement drawer
+    private JPanel settlementDrawer;
+    private JTextField txtExternalOr;
 
     public DigitalTopPanel() {
-        setBackground(BG);
+        setBackground(SLATE_100);
         setLayout(new BorderLayout(0, 0));
-        setBorder(new EmptyBorder(8, 8, 8, 8));
+        setBorder(new EmptyBorder(0, 0, 0, 0));
 
-        // ============ CONTROL BAR ============
-        JPanel controlBar = UiKit.buttonRow(
-            UiKit.primaryButton("Generate T.O.P.",
-                Icons.get(Icons.Kind.DOCUMENT, 16, UiKit.WHITE)),
-            UiKit.successButton("Print / Save Record",
-                Icons.get(Icons.Kind.PRINT, 16, UiKit.WHITE)),
-            UiKit.ghostButton("Clear Preview",
-                Icons.get(Icons.Kind.REFRESH, 16, UiKit.TEXT_DARK))
-        );
-        controlBar.setOpaque(false);
-        controlBar.setBorder(new EmptyBorder(0, 0, 10, 0));
+        // ============ TOP APP BAR (navy header) ============
+        JPanel topBar = new JPanel(new BorderLayout(0, 0));
+        topBar.setBackground(NAVY_900);
+        topBar.setBorder(BorderFactory.createMatteBorder(0, 0, 1, 0, NAVY_850));
 
-        // Rewire buttons with our actions
-        for (int i = 0; i < controlBar.getComponentCount(); i++) {
-            if (controlBar.getComponent(i) instanceof JButton b) {
-                String text = b.getText();
-                if ("Generate T.O.P.".equals(text)) {
-                    b.addActionListener(e -> generateTop());
-                } else if ("Print / Save Record".equals(text)) {
-                    b.addActionListener(e -> saveRecord());
-                } else if ("Clear Preview".equals(text)) {
-                    b.addActionListener(e -> clearPreview());
-                }
-            }
-        }
-        add(controlBar, BorderLayout.NORTH);
+        JPanel barInner = new JPanel(new BorderLayout(12, 8));
+        barInner.setBackground(NAVY_900);
+        barInner.setBorder(new EmptyBorder(10, 16, 10, 16));
 
-        // ============ HEADER (SAMPLE badge + T.O.P. title + reference / date) ============
-        JPanel header = new JPanel(new BorderLayout(0, 8));
-        header.setOpaque(false);
-        header.setBorder(new EmptyBorder(0, 0, 10, 0));
+        // Left: LTO badge + title
+        JPanel leftWrap = new JPanel(new BorderLayout(10, 0));
+        leftWrap.setBackground(NAVY_900);
 
-        JLabel demoBadge = UiKit.infoChip("SAMPLE  *  ACADEMIC DEMONSTRATION", DEMO);
+        JPanel brandWrap = new JPanel(new FlowLayout(FlowLayout.LEFT, 8, 0));
+        brandWrap.setBackground(NAVY_900);
+        JLabel ltoBadge = new JLabel();
+        ltoBadge.setText("LTO");
+        ltoBadge.setFont(UiKit.lato(Font.BOLD, 12f));
+        ltoBadge.setForeground(Color.WHITE);
+        ltoBadge.setBackground(LTO_BLUE);
+        ltoBadge.setOpaque(true);
+        ltoBadge.setHorizontalAlignment(SwingConstants.CENTER);
+        ltoBadge.setPreferredSize(new Dimension(40, 40));
+        ltoBadge.setMinimumSize(new Dimension(40, 40));
+        ltoBadge.setMaximumSize(new Dimension(40, 40));
+        ltoBadge.setBorder(BorderFactory.createCompoundBorder(
+            new LineBorder(Color.WHITE, 2),
+            new EmptyBorder(0, 0, 0, 0)));
+        brandWrap.add(ltoBadge);
 
-        JLabel titleBar = new JLabel(
-                "<html><span style='color:#1F2937;font-weight:700'>TOR'S PERMIT</span>"
-                + " <span style='color:#64748b;font-weight:400;font-size:11px'>TRAFFIC VIOLATION MANAGEMENT INFORMATION SYSTEM</span></html>");
-        titleBar.setFont(UiKit.lato(Font.BOLD, 16f));
+        JPanel brandTextCol = new JPanel();
+        brandTextCol.setLayout(new BoxLayout(brandTextCol, BoxLayout.Y_AXIS));
+        brandTextCol.setBackground(NAVY_900);
+        JLabel sysLabel = new JLabel("TVMIS • Region XI");
+        sysLabel.setFont(UiKit.lato(Font.BOLD, 10f));
+        sysLabel.setForeground(new Color(154, 170, 189));
+        sysLabel.setAlignmentX(0.0f);
+        JLabel titleLabel = new JLabel("Digital Temporary Operator's Permit (T.O.P.) Generator");
+        titleLabel.setFont(UiKit.lato(Font.BOLD, 13f));
+        titleLabel.setForeground(Color.WHITE);
+        titleLabel.setAlignmentX(0.0f);
+        brandTextCol.add(sysLabel);
+        brandTextCol.add(Box.createRigidArea(new Dimension(0, 2)));
+        brandTextCol.add(titleLabel);
+        brandWrap.add(brandTextCol);
 
-        JPanel titleWrap = new JPanel(new BorderLayout(8, 0));
-        titleWrap.setOpaque(false);
-        titleWrap.add(demoBadge, BorderLayout.WEST);
-        titleWrap.add(titleBar, BorderLayout.CENTER);
+        leftWrap.add(brandWrap, BorderLayout.WEST);
 
-        JPanel refDateRow = new JPanel(new FlowLayout(FlowLayout.LEFT, 20, 4));
-        refDateRow.setOpaque(false);
+        // Right: Rule Gate badge
+        JLabel ruleGate = new JLabel("Rule Gate: 1 Apprehension = Max 1 T.O.P.");
+        ruleGate.setFont(UiKit.lato(Font.PLAIN, 10f));
+        ruleGate.setForeground(new Color(154, 170, 189));
+        ruleGate.setBorder(BorderFactory.createCompoundBorder(
+            new LineBorder(new Color(71, 85, 105), 1),
+            new EmptyBorder(4, 10, 4, 10)));
+        ruleGate.setOpaque(true);
+        ruleGate.setBackground(new Color(23, 43, 66));
 
-        txtTopRef = field("Not generated");
-        txtTopRef.setEditable(false);
-        txtTopRef.setFont(FONT_MONO);
-        txtTopRef.setForeground(TEXT_DARK);
+        barInner.add(leftWrap, BorderLayout.WEST);
+        barInner.add(ruleGate, BorderLayout.EAST);
+        topBar.add(barInner, BorderLayout.CENTER);
 
-        txtDateIssued = field("\u2014");
-        txtDateIssued.setEditable(false);
-        txtDateIssued.setFont(FONT_MONO);
-        txtDateIssued.setForeground(TEXT_DARK);
+        add(topBar, BorderLayout.NORTH);
 
-        refDateRow.add(labeledCompact("T.O.P. Reference:", txtTopRef));
-        refDateRow.add(labeledCompact("Date Issued:", txtDateIssued));
+        // ============ MAIN CONTENT ============
+        JPanel mainContent = new JPanel(new BorderLayout(0, 0));
+        mainContent.setBackground(SLATE_100);
+        mainContent.setBorder(new EmptyBorder(16, 16, 16, 16));
 
-        header.add(titleWrap, BorderLayout.NORTH);
-        header.add(refDateRow, BorderLayout.SOUTH);
+        // ---- Control & Selector Panel ----
+        JPanel controlPanel = new JPanel(new BorderLayout(0, 0));
+        controlPanel.setBackground(Color.WHITE);
+        controlPanel.setBorder(BorderFactory.createCompoundBorder(
+            new LineBorder(SLATE_200, 1),
+            new EmptyBorder(0, 0, 0, 0)));
 
-        // ============ SCROLLABLE CONTENT STACK ============
-        JPanel content = new JPanel();
-        content.setLayout(new BoxLayout(content, BoxLayout.Y_AXIS));
-        content.setOpaque(false);
+        JPanel controlInner = new JPanel(new BorderLayout(12, 10));
+        controlInner.setBackground(Color.WHITE);
+        controlInner.setBorder(new EmptyBorder(12, 16, 12, 16));
 
-        content.add(header);
-        content.add(Box.createVerticalStrut(10));
+        // Row 1: Apprehension selector + status pill
+        JPanel row1 = new JPanel(new BorderLayout(0, 8));
+        row1.setBackground(Color.WHITE);
 
-        // ============ SELECT APPREHENSION RECORD ============
-        JPanel selectWrap = new JPanel(new BorderLayout(0, 6));
-        selectWrap.setOpaque(false);
-        selectWrap.setBorder(new EmptyBorder(0, 0, 0, 0));
-        JLabel selectLabel = new JLabel("SELECT APPREHENSION RECORD");
-        selectLabel.setFont(FONT_SECTION);
-        selectLabel.setForeground(PRIMARY);
-        selectLabel.setBorder(new EmptyBorder(0, 0, 4, 0));
-        selectWrap.add(selectLabel, BorderLayout.NORTH);
+        JPanel selectorWrap = new JPanel(new BorderLayout(0, 4));
+        selectorWrap.setBackground(Color.WHITE);
+        JLabel selectorLabel = new JLabel("1. Select Saved Apprehension Record");
+        selectorLabel.setFont(F_LABEL);
+        selectorLabel.setForeground(SLATE_500);
+        selectorLabel.setBorder(new EmptyBorder(0, 0, 4, 0));
+        selectorWrap.add(selectorLabel, BorderLayout.NORTH);
 
-        JPanel selectRow = new JPanel(new FlowLayout(FlowLayout.LEFT, 10, 6));
-        selectRow.setOpaque(false);
         cmbSelectViolator = new JComboBox<>();
-        cmbSelectViolator.setPreferredSize(new Dimension(400, 30));
-        cmbSelectViolator.setFont(FONT_FIELD);
-        JButton btnLoad = UiKit.primaryButton("Load Selected");
-        selectRow.add(new JLabel("Saved Record:"));
-        selectRow.add(cmbSelectViolator);
-        selectRow.add(btnLoad);
-        selectWrap.add(selectRow, BorderLayout.CENTER);
-        content.add(selectWrap);
-        content.add(Box.createVerticalStrut(10));
+        cmbSelectViolator.setPreferredSize(new Dimension(420, 34));
+        cmbSelectViolator.setFont(F_FIELD);
+        cmbSelectViolator.setMaximumSize(new Dimension(420, 34));
+        UiKit.setFieldHeight(cmbSelectViolator);
+        selectorWrap.add(cmbSelectViolator, BorderLayout.CENTER);
 
-        loadViolationCombo();
-        cmbSelectViolator.addActionListener(e -> loadSelectedApprehension());
-        btnLoad.addActionListener(e -> loadSelectedApprehension());
+        // Status pill
+        lblStatusPill = new JLabel("NO VALID APPREHENSION");
+        lblStatusPill.setFont(F_SECTION);
+        lblStatusPill.setForeground(new Color(180, 83, 9));
+        lblStatusPill.setBackground(new Color(254, 243, 199));
+        lblStatusPill.setOpaque(true);
+        lblStatusPill.setHorizontalAlignment(SwingConstants.CENTER);
+        lblStatusPill.setBorder(new EmptyBorder(6, 12, 6, 12));
 
-        // Section 1: REGISTERED VIOLATOR INFORMATION
-        content.add(UiKit.sectionHeader("REGISTERED VIOLATOR INFORMATION", "Driver and personal details"));
-        content.add(Box.createVerticalStrut(4));
-        content.add(grid2col(new Object[][] {
-            {"Full Name", txtViolatorName = field("e.g., DELA CRUZ, JUAN SANTOS")},
-            {"Driver's License Number", txtLicenseNo = field("e.g., N01-23-456789")},
-            {"Complete Address", txtAddress = field("e.g., Brgy. Zone 3, Digos City")},
-            {"Violator ID", txtViolatorId = field("AUTO")},
-        }));
-        content.add(Box.createVerticalStrut(10));
+        row1.add(selectorWrap, BorderLayout.CENTER);
+        row1.add(lblStatusPill, BorderLayout.EAST);
 
-        // Section 2: VEHICLE IDENTIFICATION AND TECHNICAL DETAILS
-        content.add(UiKit.sectionHeader("VEHICLE IDENTIFICATION AND TECHNICAL DETAILS", "CR-style vehicle information"));
-        content.add(Box.createVerticalStrut(4));
-        content.add(grid2col(new Object[][] {
-            {"Vehicle Type", txtVehicleType = field("MOTORCYCLE")},
-            {"Plate Number", txtPlateNo = field("e.g., ABC 1234")},
-            {"Make / Brand", txtMakeModel = field("HONDA")},
-            {"Model / Series", txtBodyType = field("e.g., BEAT")},
-            {"Body Type", txtColor = field("WHITE")},
-            {"Color", txtClassification = field("PRIVATE")},
-            {"Year Model", txtYearModel = field("2020")},
-            {"Engine Number", txtEngineNo = field("e.g., JF12E1234567")},
-            {"Chassis Number", txtChassisNo = field("e.g., MD2A11BZ5GW123456")},
-            {"MV File Number", txtFileNo = field("LD 77108")},
-            {"Fuel Type", txtFuelType = field("GASOLINE")},
-            {"Classification", txtClassification = field("PRIVATE")},
-        }));
-        content.add(Box.createVerticalStrut(10));
+        // Row 2: Action buttons
+        JPanel row2 = new JPanel(new FlowLayout(FlowLayout.LEFT, 8, 0));
+        row2.setBackground(Color.WHITE);
+        row2.setBorder(new EmptyBorder(8, 0, 0, 0));
 
-        // Section 3: TRAFFIC VIOLATION DETAILS
-        content.add(UiKit.sectionHeader("TRAFFIC VIOLATION DETAILS", "Fine, status, and apprehension details"));
-        content.add(Box.createVerticalStrut(4));
-        content.add(grid2col(new Object[][] {
-            {"Violation Type", txtFineAmount = field("Driving Without Valid DL")},
-            {"Fine Amount", txtPaymentStatus = field("\u20B9 3,000.00")},
-            {"Violation Date", txtIssuingOffice = field("05/27/2022")},
-            {"Payment Status", cmbPaymentStatus = new JComboBox<>(new String[]{"UNPAID", "PARTIAL", "PAID"})},
-            {"Settlement Status", cmbSettlementStatus = new JComboBox<>(new String[]{"ISSUED", "SETTLED", "ARCHIVED", "CANCELLED", "VOIDED"})},
-            {"Apprehending Officer", txtLocation = field("ISULAN")},
-            {"Issuing LTO Office", txtOfficerBadge = field("LTO Region XI \u2013 Bansalan DO")},
-        }));
-        content.add(Box.createVerticalStrut(10));
+        btnIssueTop = new JButton("Issue & Save Digital T.O.P.");
+        btnIssueTop.setFont(F_SECTION);
+        btnIssueTop.setForeground(Color.WHITE);
+        btnIssueTop.setBackground(LTO_BLUE);
+        btnIssueTop.setCursor(new java.awt.Cursor(java.awt.Cursor.HAND_CURSOR));
+        btnIssueTop.setFocusPainted(false);
+        btnIssueTop.setBorderPainted(false);
+        btnIssueTop.setBorder(new EmptyBorder(6, 14, 6, 14));
+        btnIssueTop.setEnabled(false);
+        btnIssueTop.addActionListener(e -> issueDigitalTop());
 
-        // Footer disclaimer
-        JPanel disclaimer = new JPanel(new BorderLayout(0, 6));
-        disclaimer.setOpaque(false);
-        disclaimer.setBorder(new EmptyBorder(8, 0, 0, 0));
-        JLabel discText = new JLabel(
-                "<html><span style='color:#94A3B8;font-size:10px'>SAMPLE DOCUMENT FOR SYSTEM DEMONSTRATION ONLY. "
-                + "This preview does not grant driving privileges, authorize vehicle operation, or replace any "
-                + "official permit, receipt, or LTO-issued record.</span></html>");
-        discText.setFont(FONT_SMALL);
-        disclaimer.add(discText, BorderLayout.WEST);
-        content.add(disclaimer);
-        content.add(Box.createVerticalStrut(12));
+        btnVerifySettlement = new JButton("Verify External O.R. Settlement");
+        btnVerifySettlement.setFont(F_SECTION);
+        btnVerifySettlement.setForeground(Color.WHITE);
+        btnVerifySettlement.setBackground(new Color(16, 132, 255)); // emerald-600-ish
+        btnVerifySettlement.setCursor(new java.awt.Cursor(java.awt.Cursor.HAND_CURSOR));
+        btnVerifySettlement.setFocusPainted(false);
+        btnVerifySettlement.setBorderPainted(false);
+        btnVerifySettlement.setBorder(new EmptyBorder(6, 14, 6, 14));
+        btnVerifySettlement.setVisible(false);
 
-        // Signature lines
-        JPanel sigRow = new JPanel(new FlowLayout(FlowLayout.LEFT, 40, 0));
-        sigRow.setOpaque(false);
-        sigRow.setBorder(new EmptyBorder(0, 0, 4, 0));
-        JLabel sigLeft = new JLabel("<html><div style='text-align:center'>"
-                + "<div style='border-top:1px solid #94A3B8;width:220px;margin:0 auto;padding-top:2px;'></div>"
-                + "<div style='font-size:10px;color:#1F2937;font-weight:600;margin-top:4px'>Apprehending Officer</div>"
-                + "</div></html>");
-        JLabel sigRight = new JLabel("<html><div style='text-align:center'>"
-                + "<div style='border-top:1px solid #94A3B8;width:220px;margin:0 auto;padding-top:2px;'></div>"
-                + "<div style='font-size:10px;color:#1F2937;font-weight:600;margin-top:4px'>Receiving / Registered Driver</div>"
-                + "</div></html>");
-        sigRow.add(sigLeft);
-        sigRow.add(sigRight);
-        content.add(sigRow);
-        content.add(Box.createVerticalStrut(16));
+        btnPrintTop = new JButton("Print / Save as PDF");
+        btnPrintTop.setFont(F_SECTION);
+        btnPrintTop.setForeground(Color.WHITE);
+        btnPrintTop.setBackground(NAVY_900);
+        btnPrintTop.setCursor(new java.awt.Cursor(java.awt.Cursor.HAND_CURSOR));
+        btnPrintTop.setFocusPainted(false);
+        btnPrintTop.setBorderPainted(false);
+        btnPrintTop.setBorder(new EmptyBorder(6, 14, 6, 14));
+        btnPrintTop.addActionListener(e -> printDocument());
 
-        // Scrollable stack
-        JScrollPane scroll = new JScrollPane(content);
-        scroll.setOpaque(false);
-        scroll.getViewport().setOpaque(false);
-        scroll.setBorder(BorderFactory.createEmptyBorder());
-        scroll.setVerticalScrollBarPolicy(JScrollPane.VERTICAL_SCROLLBAR_ALWAYS);
-        scroll.setHorizontalScrollBarPolicy(JScrollPane.HORIZONTAL_SCROLLBAR_NEVER);
-        scroll.getVerticalScrollBar().setUnitIncrement(16);
-        content.setPreferredSize(new Dimension(0, 900));
-        add(scroll, BorderLayout.CENTER);
-    }
+        row2.add(btnIssueTop);
+        row2.add(btnVerifySettlement);
+        row2.add(btnPrintTop);
 
-    // ============================================================
-    // Helpers
-    // ============================================================
+        controlInner.add(row1, BorderLayout.NORTH);
+        controlInner.add(row2, BorderLayout.SOUTH);
+        controlPanel.add(controlInner, BorderLayout.CENTER);
 
-    private static JTextField field(String hint) {
-        JTextField f = new JTextField(hint);
-        f.setFont(FONT_FIELD);
-        f.setForeground(TEXT_DARK);
-        f.setBackground(UiKit.OFF_PAPER);
-        f.setBorder(BorderFactory.createCompoundBorder(
-                BorderFactory.createLineBorder(BORDER, 1),
-                new EmptyBorder(6, 10, 6, 10)));
-        f.setCaretColor(PRIMARY);
-        final String placeholder = hint;
-        f.addFocusListener(new FocusAdapter() {
-            @Override public void focusGained(FocusEvent e) {
-                if (placeholder != null && f.getText().equals(placeholder)) {
-                    f.setText("");
-                    f.setForeground(TEXT_DARK);
+        mainContent.add(controlPanel, BorderLayout.NORTH);
+
+        // ---- External Settlement Verification Drawer (hidden) ----
+        settlementDrawer = new JPanel(new BorderLayout(0, 0));
+        settlementDrawer.setBackground(new Color(231, 253, 247)); // emerald-50/80
+        settlementDrawer.setBorder(BorderFactory.createCompoundBorder(
+            new LineBorder(new Color(167, 243, 208), 1),
+            new EmptyBorder(0, 0, 0, 0)));
+        settlementDrawer.setVisible(false);
+
+        JPanel drawerInner = new JPanel(new BorderLayout(10, 8));
+        drawerInner.setBackground(new Color(231, 253, 247));
+        drawerInner.setBorder(new EmptyBorder(12, 16, 12, 16));
+
+        JLabel drawerTitle = new JLabel("External Settlement Verification (No In-App Payment Processing)");
+        drawerTitle.setFont(F_SECTION);
+        drawerTitle.setForeground(new Color(15, 77, 50));
+        drawerInner.add(drawerTitle, BorderLayout.NORTH);
+
+        JLabel drawerDesc = new JLabel(
+            "<html><div style='font-size:10px;line-height:1.4;color:#115e59'>"
+            + "Enter the Official Receipt (O.R.) or accredited payment reference issued externally by LTO Region XI "
+            + "Cashiering / LandBank. Verifying marks this T.O.P. as <strong>SETTLED</strong> and archives the "
+            + "apprehension record.</div></html>");
+        drawerDesc.setFont(F_SMALL);
+        drawerInner.add(drawerDesc, BorderLayout.CENTER);
+
+        JPanel drawerRow = new JPanel(new FlowLayout(FlowLayout.LEFT, 8, 0));
+        drawerRow.setBackground(new Color(231, 253, 247));
+        txtExternalOr = new JTextField("e.g., LBP-OR-2026-884120");
+        txtExternalOr.setFont(F_MONO);
+        txtExternalOr.setPreferredSize(new Dimension(260, 30));
+        txtExternalOr.setMinimumSize(new Dimension(260, 30));
+        txtExternalOr.setBorder(BorderFactory.createCompoundBorder(
+            new LineBorder(new Color(134, 239, 172), 1),
+            new EmptyBorder(6, 10, 6, 10)));
+        txtExternalOr.addFocusListener(new FocusAdapter() {
+            @Override
+            public void focusGained(FocusEvent e) {
+                if (txtExternalOr.getText().equals("e.g., LBP-OR-2026-884120")) {
+                    txtExternalOr.setText("");
+                    txtExternalOr.setForeground(SLATE_900);
                 }
-                f.setBorder(BorderFactory.createCompoundBorder(
-                        BorderFactory.createLineBorder(PRIMARY, 2),
-                        new EmptyBorder(5, 9, 5, 9)));
             }
-            @Override public void focusLost(FocusEvent e) {
-                if (f.getText().trim().isEmpty()) {
-                    f.setText(placeholder);
-                    f.setForeground(TEXT_MUTED);
+            @Override
+            public void focusLost(FocusEvent e) {
+                if (txtExternalOr.getText().trim().isEmpty()) {
+                    txtExternalOr.setText("e.g., LBP-OR-2026-884120");
+                    txtExternalOr.setForeground(SLATE_500);
                 }
-                f.setBorder(BorderFactory.createCompoundBorder(
-                        BorderFactory.createLineBorder(BORDER, 1),
-                        new EmptyBorder(6, 10, 6, 10)));
             }
         });
-        return f;
+        drawerRow.add(txtExternalOr);
+
+        JButton btnConfirmSettle = new JButton("Mark SETTLED & Archive");
+        btnConfirmSettle.setFont(F_SECTION);
+        btnConfirmSettle.setForeground(Color.WHITE);
+        btnConfirmSettle.setBackground(new Color(16, 132, 255));
+        btnConfirmSettle.setCursor(new java.awt.Cursor(java.awt.Cursor.HAND_CURSOR));
+        btnConfirmSettle.setFocusPainted(false);
+        btnConfirmSettle.setBorderPainted(false);
+        btnConfirmSettle.setBorder(new EmptyBorder(6, 14, 6, 14));
+        btnConfirmSettle.addActionListener(e -> confirmExternalSettlement());
+        drawerRow.add(btnConfirmSettle);
+
+        JButton btnCancelSettle = new JButton("Cancel");
+        btnCancelSettle.setFont(F_SECTION);
+        btnCancelSettle.setForeground(new Color(15, 77, 50));
+        btnCancelSettle.setBackground(Color.WHITE);
+        btnCancelSettle.setCursor(new java.awt.Cursor(java.awt.Cursor.HAND_CURSOR));
+        btnCancelSettle.setFocusPainted(false);
+        btnCancelSettle.setBorder(BorderFactory.createCompoundBorder(
+            new LineBorder(new Color(134, 239, 172), 1),
+            new EmptyBorder(6, 14, 6, 14)));
+        btnCancelSettle.addActionListener(e -> settlementDrawer.setVisible(false));
+        drawerRow.add(btnCancelSettle);
+
+        drawerInner.add(drawerRow, BorderLayout.SOUTH);
+        settlementDrawer.add(drawerInner, BorderLayout.CENTER);
+
+        mainContent.add(settlementDrawer, BorderLayout.SOUTH);
+
+        // ---- Printable T.O.P. Document Sheet ----
+        JPanel docSheet = buildPrintableTopSheet();
+        JScrollPane docScroll = new JScrollPane(docSheet);
+        docScroll.setBorder(BorderFactory.createEmptyBorder());
+        docScroll.getViewport().setBackground(SLATE_100);
+        docScroll.setHorizontalScrollBarPolicy(JScrollPane.HORIZONTAL_SCROLLBAR_NEVER);
+        docScroll.getVerticalScrollBar().setUnitIncrement(16);
+        mainContent.add(docScroll, BorderLayout.CENTER);
+
+        add(mainContent, BorderLayout.CENTER);
+
+        // ============ INIT ============
+        loadViolationCombo();
+        cmbSelectViolator.addActionListener(e -> handleApprehensionChange());
+        btnIssueTop.addActionListener(e -> issueDigitalTop());
+        btnVerifySettlement.addActionListener(e -> settlementDrawer.setVisible(true));
     }
 
-    private static JPanel labeledCompact(String labelText, JTextField field) {
-        JPanel p = new JPanel(new BorderLayout(2, 2));
-        p.setOpaque(false);
-        JLabel l = new JLabel(labelText);
-        l.setFont(FONT_SMALL);
-        l.setForeground(TEXT_MUTED);
-        p.add(l, BorderLayout.NORTH);
-        p.add(field, BorderLayout.CENTER);
-        return p;
+    /* ========================================================================
+     * Build Printable T.O.P. Document Sheet
+     * ======================================================================== */
+
+    private JPanel buildPrintableTopSheet() {
+        JPanel sheet = new JPanel();
+        sheet.setLayout(new BoxLayout(sheet, BoxLayout.Y_AXIS));
+        sheet.setBackground(Color.WHITE);
+        sheet.setBorder(BorderFactory.createCompoundBorder(
+            new LineBorder(NAVY_900, 2),
+            new EmptyBorder(18, 24, 18, 24)));
+
+        // ---- Official Header ----
+        JPanel header = new JPanel(new BorderLayout(0, 8));
+        header.setBackground(Color.WHITE);
+        header.setBorder(new EmptyBorder(0, 0, 10, 0));
+
+        JPanel headerLeft = new JPanel(new BorderLayout(10, 0));
+        headerLeft.setBackground(Color.WHITE);
+
+        JPanel brand = new JPanel(new FlowLayout(FlowLayout.LEFT, 8, 0));
+        brand.setBackground(Color.WHITE);
+        JLabel doTrBadge = new JLabel();
+        doTrBadge.setText("<html><div style='text-align:center'>DOTr<br><span style='font-size:8px;color:#fcd116'>LTO-XI</span></div></html>");
+        doTrBadge.setFont(UiKit.lato(Font.BOLD, 10f));
+        doTrBadge.setForeground(Color.WHITE);
+        doTrBadge.setBackground(NAVY_900);
+        doTrBadge.setOpaque(true);
+        doTrBadge.setHorizontalAlignment(SwingConstants.CENTER);
+        doTrBadge.setPreferredSize(new Dimension(56, 56));
+        doTrBadge.setMinimumSize(new Dimension(56, 56));
+        doTrBadge.setMaximumSize(new Dimension(56, 56));
+        doTrBadge.setBorder(new LineBorder(LTO_GOLD, 2));
+        brand.add(doTrBadge);
+
+        JPanel brandTextCol = new JPanel();
+        brandTextCol.setLayout(new BoxLayout(brandTextCol, BoxLayout.Y_AXIS));
+        brandTextCol.setBackground(Color.WHITE);
+        JLabel repLabel = new JLabel("Republic of the Philippines");
+        repLabel.setFont(UiKit.lato(Font.BOLD, 10f));
+        repLabel.setForeground(SLATE_500);
+        repLabel.setAlignmentX(0.0f);
+        JLabel deptLabel = new JLabel("Department of Transportation • Land Transportation Office");
+        deptLabel.setFont(UiKit.lato(Font.BOLD, 11f));
+        deptLabel.setForeground(SLATE_900);
+        deptLabel.setAlignmentX(0.0f);
+        JLabel officeLabel = new JLabel("Regional Office No. XI — Davao Region");
+        officeLabel.setFont(UiKit.lato(Font.BOLD, 10f));
+        officeLabel.setForeground(new Color(37, 99, 235));
+        officeLabel.setAlignmentX(0.0f);
+        JLabel topTitle = new JLabel("TEMPORARY OPERATOR'S PERMIT (DIGITAL T.O.P.)");
+        topTitle.setFont(UiKit.lato(Font.BOLD, 16f));
+        topTitle.setForeground(SLATE_900);
+        topTitle.setAlignmentX(0.0f);
+        brandTextCol.add(repLabel);
+        brandTextCol.add(Box.createRigidArea(new Dimension(0, 1)));
+        brandTextCol.add(deptLabel);
+        brandTextCol.add(Box.createRigidArea(new Dimension(0, 2)));
+        brandTextCol.add(officeLabel);
+        brandTextCol.add(Box.createRigidArea(new Dimension(0, 4)));
+        brandTextCol.add(topTitle);
+        brand.add(brandTextCol);
+
+        headerLeft.add(brand, BorderLayout.WEST);
+
+        // Right: T.O.P. Reference / Date / Status
+        JPanel headerRight = new JPanel();
+        headerRight.setLayout(new BoxLayout(headerRight, BoxLayout.Y_AXIS));
+        headerRight.setBackground(Color.WHITE);
+        headerRight.setAlignmentX(1.0f);
+
+        JPanel refBox = new JPanel(new BorderLayout(0, 2));
+        refBox.setBackground(new Color(248, 250, 252));
+        refBox.setBorder(BorderFactory.createCompoundBorder(
+            new LineBorder(NAVY_900, 1),
+            new EmptyBorder(6, 10, 6, 10)));
+        JLabel refLabel = new JLabel("T.O.P. Reference No.");
+        refLabel.setFont(UiKit.lato(Font.BOLD, 9f));
+        refLabel.setForeground(SLATE_500);
+        refLabel.setAlignmentX(0.0f);
+        lblDocRefNo = new JLabel("PENDING ISSUANCE");
+        lblDocRefNo.setFont(F_MONO_B);
+        lblDocRefNo.setForeground(LTO_RED);
+        lblDocRefNo.setAlignmentX(0.0f);
+        refBox.add(refLabel, BorderLayout.NORTH);
+        refBox.add(lblDocRefNo, BorderLayout.SOUTH);
+
+        JLabel dateLabel = new JLabel("Date Issued: —");
+        dateLabel.setFont(F_SMALL);
+        dateLabel.setForeground(SLATE_700);
+        dateLabel.setAlignmentX(0.0f);
+        dateLabel.setBorder(new EmptyBorder(6, 0, 0, 0));
+
+        lblDocSettlementStatus = new JLabel("STATUS: UNPAID");
+        lblDocSettlementStatus.setFont(F_MONO);
+        lblDocSettlementStatus.setForeground(AMBER_800);
+        lblDocSettlementStatus.setBackground(new Color(254, 243, 199));
+        lblDocSettlementStatus.setOpaque(true);
+        lblDocSettlementStatus.setBorder(new EmptyBorder(2, 8, 2, 8));
+        lblDocSettlementStatus.setAlignmentX(0.0f);
+        lblDocSettlementStatus.setBorder(new EmptyBorder(4, 8, 4, 8));
+
+        headerRight.add(refBox);
+        headerRight.add(Box.createRigidArea(new Dimension(0, 6)));
+        headerRight.add(dateLabel);
+        headerRight.add(Box.createRigidArea(new Dimension(0, 4)));
+        headerRight.add(lblDocSettlementStatus);
+
+        header.add(headerLeft, BorderLayout.WEST);
+        header.add(headerRight, BorderLayout.EAST);
+
+        sheet.add(header);
+        sheet.add(Box.createVerticalStrut(12));
+
+        // ---- Section 1: Violator / Driver Information ----
+        sheet.add(buildDocSection(
+            "Section 1 — Violator / Driver Information",
+            new Object[][]{
+                {"Violator Full Name", lblS1Name = new JLabel("—"), SLATE_900},
+                {"Driver's License No.", lblS1License = new JLabel("—"), new Color(37, 99, 235)},
+                {"Violator ID", lblS1Id = new JLabel("—"), SLATE_700},
+                {"Complete Residential Address", lblS1Address = new JLabel("—"), SLATE_700},
+            },
+            new int[]{1, 1, 1, 3}
+        ));
+
+        // ---- Section 2: Motor Vehicle Information ----
+        sheet.add(buildDocSection(
+            "Section 2 — Motor Vehicle Information",
+            new Object[][]{
+                {"Plate Number", lblS2Plate = new JLabel("—"), new Color(30, 41, 59)},
+                {"Vehicle Type", lblS2Type = new JLabel("—"), SLATE_700},
+                {"Make / Model", lblS2MakeModel = new JLabel("—"), SLATE_700},
+                {"Body / Color / Year", lblS2Bcy = new JLabel("—"), SLATE_700},
+                {"Engine Number", lblS2Engine = new JLabel("—"), SLATE_700},
+                {"Chassis Number", lblS2Chassis = new JLabel("—"), SLATE_700},
+                {"MV File Number", lblS2MvFile = new JLabel("—"), SLATE_700},
+                {"Fuel / Classification", lblS2FuelClass = new JLabel("—"), SLATE_700},
+            },
+            new int[]{1, 1, 1, 1, 1, 1, 1, 1}
+        ));
+
+        // ---- Section 3: Traffic Violation & Apprehension Details ----
+        JPanel section3 = buildDocSection(
+            "Section 3 — Traffic Violation & Apprehension Details",
+            new Object[][]{
+                {"Violation Type", lblS3Violation = new JLabel("—"), SLATE_950},
+                {"Fine Amount", lblS3Fine = new JLabel("—"), LTO_RED},
+                {"Apprehension Date & Time", lblS3DateTime = new JLabel("—"), SLATE_700},
+                {"Apprehending Officer", lblS3Officer = new JLabel("—"), SLATE_700},
+                {"LTO Region XI Office", lblS3Office = new JLabel("—"), SLATE_700},
+                {"Apprehension Location", lblS3Location = new JLabel("—"), SLATE_700},
+                {"Remarks", lblS3Remarks = new JLabel("—"), SLATE_700},
+            },
+            new int[]{8, 4, 3, 3, 3, 3, 3}
+        );
+
+        // O.R. row (hidden by default)
+        panelS3OrRow = new JPanel(new BorderLayout(0, 4));
+        panelS3OrRow.setBackground(new Color(231, 253, 247));
+        panelS3OrRow.setBorder(BorderFactory.createCompoundBorder(
+            new LineBorder(new Color(134, 239, 172), 1),
+            new EmptyBorder(8, 10, 8, 10)));
+        panelS3OrRow.setVisible(false);
+
+        JLabel orLabel = new JLabel("Verified External Settlement O.R. No.");
+        orLabel.setFont(F_LABEL);
+        orLabel.setForeground(new Color(15, 77, 50));
+        lblS3OrNo = new JLabel("—");
+        lblS3OrNo.setFont(F_MONO_B);
+        lblS3OrNo.setForeground(new Color(15, 77, 50));
+        panelS3OrRow.add(orLabel, BorderLayout.NORTH);
+        panelS3OrRow.add(lblS3OrNo, BorderLayout.SOUTH);
+
+        section3.add(Box.createRigidArea(new Dimension(0, 6)));
+        section3.add(panelS3OrRow);
+
+        sheet.add(section3);
+
+        // ---- Signature Lines ----
+        JPanel sigWrap = new JPanel(new BorderLayout(0, 0));
+        sigWrap.setBackground(Color.WHITE);
+        sigWrap.setBorder(new EmptyBorder(12, 0, 0, 0));
+
+        JPanel sigRow = new JPanel(new FlowLayout(FlowLayout.LEFT, 0, 0));
+        sigRow.setBackground(Color.WHITE);
+
+        JPanel sigLeft = new JPanel(new BorderLayout(0, 0));
+        sigLeft.setBackground(Color.WHITE);
+        lblSigOfficer = new JLabel("___________________________");
+        lblSigOfficer.setFont(UiKit.lato(Font.BOLD, 11f));
+        lblSigOfficer.setForeground(SLATE_900);
+        lblSigOfficer.setHorizontalAlignment(SwingConstants.CENTER);
+        JLabel sigLeftSub = new JLabel("Apprehending Officer (Signature Over Printed Name)");
+        sigLeftSub.setFont(F_SECTION);
+        sigLeftSub.setForeground(SLATE_700);
+        sigLeftSub.setHorizontalAlignment(SwingConstants.CENTER);
+        sigLeftSub.setBorder(new EmptyBorder(4, 0, 0, 0));
+        sigLeft.add(lblSigOfficer, BorderLayout.NORTH);
+        sigLeft.add(sigLeftSub, BorderLayout.SOUTH);
+
+        JPanel sigRight = new JPanel(new BorderLayout(0, 0));
+        sigRight.setBackground(Color.WHITE);
+        lblSigDriver = new JLabel("___________________________");
+        lblSigDriver.setFont(UiKit.lato(Font.BOLD, 11f));
+        lblSigDriver.setForeground(SLATE_900);
+        lblSigDriver.setHorizontalAlignment(SwingConstants.CENTER);
+        JLabel sigRightSub = new JLabel("Receiving Driver (Signature Over Printed Name)");
+        sigRightSub.setFont(F_SECTION);
+        sigRightSub.setForeground(SLATE_700);
+        sigRightSub.setHorizontalAlignment(SwingConstants.CENTER);
+        sigRightSub.setBorder(new EmptyBorder(4, 0, 0, 0));
+        sigRight.add(lblSigDriver, BorderLayout.NORTH);
+        sigRight.add(sigRightSub, BorderLayout.SOUTH);
+
+        sigRow.add(sigLeft);
+        sigRow.add(Box.createHorizontalGlue());
+        sigRow.add(sigRight);
+        sigWrap.add(sigRow, BorderLayout.CENTER);
+        sheet.add(sigWrap);
+
+        // ---- Footer Disclaimer ----
+        JPanel footer = new JPanel(new BorderLayout(0, 0));
+        footer.setBackground(Color.WHITE);
+        footer.setBorder(new EmptyBorder(8, 0, 0, 0));
+        JLabel footerText = new JLabel(
+            "<html><div style='font-size:10px;line-height:1.4;color:#94a3b8'>"
+            + "<strong>SYSTEM &amp; SAMPLE DOCUMENT NOTICE:</strong> Generated by the LTO Region XI Traffic Violation "
+            + "Management Information System (TVMIS). No payment collection is processed inside TVMIS; fine settlement "
+            + "occurs externally via authorized LTO / accredited payment channels. This preview serves as a "
+            + "system-generated Digital T.O.P. sheet for citation and recordkeeping reference.</div></html>");
+        footerText.setFont(F_SMALL);
+        footer.add(footerText, BorderLayout.WEST);
+        sheet.add(footer);
+
+        return sheet;
     }
 
-    private static JPanel grid2col(Object[][] rows) {
-        JPanel grid = new JPanel(new GridLayout(rows.length, 2, 8, 6));
-        grid.setOpaque(false);
-        for (Object[] row : rows) {
-            String label = String.valueOf(row[0]);
-            JComponent comp = (JComponent) row[1];
-            JPanel cell = new JPanel(new BorderLayout(0, 3));
-            cell.setOpaque(true);
-            cell.setBackground(new Color(248, 250, 252)); // #F8F5FC light input container
-            cell.setBorder(BorderFactory.createCompoundBorder(
-                    BorderFactory.createLineBorder(new Color(226, 232, 240), 1),
-                    new EmptyBorder(8, 10, 8, 10)));
-            JLabel l = new JLabel(label);
-            l.setFont(FONT_SMALL);
-            l.setForeground(TEXT_MUTED);
-            cell.add(l, BorderLayout.NORTH);
-            cell.add(comp, BorderLayout.CENTER);
-            grid.add(cell);
+    /** Build a document section: navy-900 header bar + white grid body. */
+    private JPanel buildDocSection(String title, Object[][] rows, int[] colSpans) {
+        JPanel section = new JPanel(new BorderLayout(0, 0));
+        section.setBackground(Color.WHITE);
+        section.setBorder(BorderFactory.createCompoundBorder(
+            new LineBorder(SLATE_200, 1),
+            new EmptyBorder(0, 0, 0, 0)));
+
+        JPanel sectionHeader = new JPanel(new BorderLayout(0, 0));
+        sectionHeader.setBackground(NAVY_900);
+        sectionHeader.setBorder(new EmptyBorder(6, 10, 6, 10));
+        JLabel hTitle = new JLabel(title);
+        hTitle.setFont(F_SECTION);
+        hTitle.setForeground(Color.WHITE);
+        sectionHeader.add(hTitle, BorderLayout.WEST);
+        section.add(sectionHeader, BorderLayout.NORTH);
+
+        JPanel body = new JPanel(new GridLayout(rows.length, 1, 0, 4));
+        body.setBackground(Color.WHITE);
+        body.setBorder(new EmptyBorder(8, 10, 8, 10));
+
+        for (int i = 0; i < rows.length; i++) {
+            String label = String.valueOf(rows[i][0]);
+            JLabel value = (JLabel) rows[i][1];
+            Color valueColor = (Color) rows[i][2];
+
+            JPanel row = new JPanel(new BorderLayout(0, 2));
+            row.setBackground(Color.WHITE);
+            row.setBorder(new EmptyBorder(2, 0, 2, 0));
+
+            JLabel lab = new JLabel(label);
+            lab.setFont(F_LABEL);
+            lab.setForeground(SLATE_400);
+            lab.setAlignmentX(0.0f);
+            row.add(lab, BorderLayout.NORTH);
+
+            value.setFont(F_MONO);
+            value.setForeground(valueColor);
+            value.setAlignmentX(0.0f);
+            row.add(value, BorderLayout.SOUTH);
+
+            body.add(row);
         }
-        return grid;
+
+        section.add(body, BorderLayout.CENTER);
+        return section;
     }
 
-    private void generateTop() {
-        String ref = "TOP-" + java.time.LocalDate.now().getYear() + "-"
-                + String.format("%06d", 100000 + (int) (Math.random() * 900000));
-        txtTopRef.setText(ref);
-        txtDateIssued.setText(java.time.LocalDate.now().format(
-                java.time.format.DateTimeFormatter.ofPattern("MM/dd/yyyy")));
-        JOptionPane.showMessageDialog(this,
-                "T.O.P. Reference generated: " + ref,
-                "Generated", JOptionPane.INFORMATION_MESSAGE);
-    }
+    /* ========================================================================
+     * Data Loading
+     * ======================================================================== */
 
-    /** Loads all saved violations into the selection combo box. */
     private void loadViolationCombo() {
         cmbSelectViolator.removeAllItems();
-        cmbSelectViolator.addItem("Select an apprehension record...");
+        cmbSelectViolator.addItem("-- Choose a saved apprehension record --");
+        apprehensionRecords.clear();
+
         try {
             List<Violation> list = vdao.findAll();
-            SimpleDateFormat sdf = new SimpleDateFormat("yyyy-MM-dd");
+            SimpleDateFormat sdf = new SimpleDateFormat("yyyy-MM-dd HH:mm");
             for (Violation v : list) {
+                apprehensionRecords.add(v);
                 Violator vlt = violDao.findById(v.getViolatorId());
                 Vehicle ve = (v.getVehicleId() > 0) ? veDao.findById(v.getVehicleId()) : null;
                 String plate = (ve != null ? ve.getPlateNumber() : "N/A");
                 String name = (vlt != null ? vlt.getFullName() : "Unknown");
                 String lic = (vlt != null ? vlt.getLicenseNumber() : "N/A");
                 String type = v.getDescription();
+
+                Object[] top = issuedTops.get(String.valueOf(v.getViolationId()));
+                String tag = top != null
+                        ? "[Issued: " + top[0] + " • " + top[2] + "]"
+                        : "[No T.O.P. Issued]";
+
                 cmbSelectViolator.addItem(
-                        v.getViolationId() + " | " + name + " | " + lic
-                        + " | Plate: " + plate + " | " + type
-                        + " | " + sdf.format(v.getViolationDate()));
+                        v.getViolationId() + " | " + name + " (" + lic + ") | Plate: " + plate
+                        + " | " + type + tag);
             }
         } catch (Exception ex) {
             ex.printStackTrace();
         }
+
+        if (apprehensionRecords.size() > 0) {
+            cmbSelectViolator.setSelectedIndex(1);
+            handleApprehensionChange();
+        } else {
+            handleApprehensionChange();
+        }
     }
 
-    /** Populates Sections 1-3 from the selected apprehension record. */
-    private void loadSelectedApprehension() {
+    private void handleApprehensionChange() {
         Object sel = cmbSelectViolator.getSelectedItem();
-        if (sel == null || sel.toString().startsWith("Select")) {
+        if (sel == null || sel.toString().startsWith("-- Choose")) {
+            clearDocumentFields();
+            selectedApprehensionId = null;
+            btnIssueTop.setEnabled(false);
+            btnPrintTop.setEnabled(false);
+            btnVerifySettlement.setVisible(false);
+            lblStatusPill.setText("NO VALID APPREHENSION");
+            lblStatusPill.setForeground(new Color(180, 83, 9));
+            lblStatusPill.setBackground(new Color(254, 243, 199));
+            settlementDrawer.setVisible(false);
             return;
         }
+
+        String selStr = sel.toString();
+        String vidStr = selStr.split("\\|")[0].trim();
+        int violationId;
         try {
-            int violationId = Integer.parseInt(sel.toString().split("\\|")[0].trim());
-            Violation v = vdao.findById(violationId);
-            if (v == null) {
-                return;
-            }
-
-            Violator viol = violDao.findById(v.getViolatorId());
-            Vehicle ve = (v.getVehicleId() > 0) ? veDao.findById(v.getVehicleId()) : null;
-
-            // Section 1: Violator info
-            if (viol != null) {
-                txtViolatorId.setText(String.valueOf(viol.getViolatorId()));
-                txtViolatorName.setText(viol.getFullName());
-                txtLicenseNo.setText(viol.getLicenseNumber());
-                txtAddress.setText(viol.getAddress());
-            }
-
-            // Section 2: Vehicle info
-            if (ve != null) {
-                txtVehicleType.setText(ve.getVehicleType());
-                txtPlateNo.setText(ve.getPlateNumber());
-                txtMakeModel.setText(ve.getBrand() + " " + ve.getModel());
-                txtBodyType.setText(ve.getBodyType());
-                txtColor.setText(ve.getColor());
-                txtYearModel.setText(ve.getYearModel());
-                txtEngineNo.setText(ve.getEngineNo());
-                txtChassisNo.setText(ve.getChassisNo());
-                txtFileNo.setText(ve.getMvFileNo());
-                txtFuelType.setText(ve.getFuelType());
-                txtClassification.setText(ve.getClassification());
-            }
-
-            // Section 3: Violation details
-            txtFineAmount.setText(v.getDescription());
-            txtPaymentStatus.setText(String.format("\u20B9 %.2f", v.getFineAmount()));
-            SimpleDateFormat sdf = new SimpleDateFormat("MM/dd/yyyy");
-            txtIssuingOffice.setText(sdf.format(v.getViolationDate()));
-            txtLocation.setText(v.getViolationLocation() != null ? v.getViolationLocation() : "");
-        } catch (Exception ex) {
-            ex.printStackTrace();
+            violationId = Integer.parseInt(vidStr);
+        } catch (NumberFormatException ex) {
+            clearDocumentFields();
+            return;
         }
+
+        Violation record = null;
+        for (Violation v : apprehensionRecords) {
+            if (v.getViolationId() == violationId) {
+                record = v;
+                break;
+            }
+        }
+        if (record == null) {
+            clearDocumentFields();
+            return;
+        }
+
+        selectedApprehensionId = String.valueOf(violationId);
+
+        // Section 1
+        Violator viol = violDao.findById(record.getViolatorId());
+        if (viol != null) {
+            lblS1Name.setText(viol.getFullName());
+            lblS1License.setText(viol.getLicenseNumber());
+            lblS1Id.setText(String.valueOf(viol.getViolatorId()));
+            lblS1Address.setText(viol.getAddress());
+        } else {
+            lblS1Name.setText("—");
+            lblS1License.setText("—");
+            lblS1Id.setText("—");
+            lblS1Address.setText("—");
+        }
+
+        // Section 2
+        Vehicle ve = (record.getVehicleId() > 0) ? veDao.findById(record.getVehicleId()) : null;
+        if (ve != null) {
+            lblS2Plate.setText(ve.getPlateNumber());
+            lblS2Type.setText(ve.getVehicleType());
+            lblS2MakeModel.setText(ve.getBrand() + " " + ve.getModel());
+            lblS2Bcy.setText(ve.getBodyType() + " / " + ve.getColor() + " / " + ve.getYearModel());
+            lblS2Engine.setText(ve.getEngineNo());
+            lblS2Chassis.setText(ve.getChassisNo());
+            lblS2MvFile.setText(ve.getMvFileNo());
+            lblS2FuelClass.setText(ve.getFuelType() + " / " + ve.getClassification());
+        } else {
+            lblS2Plate.setText("—");
+            lblS2Type.setText("—");
+            lblS2MakeModel.setText("—");
+            lblS2Bcy.setText("—");
+            lblS2Engine.setText("—");
+            lblS2Chassis.setText("—");
+            lblS2MvFile.setText("—");
+            lblS2FuelClass.setText("—");
+        }
+
+        // Section 3
+        lblS3Violation.setText(record.getDescription());
+        lblS3Fine.setText(String.format("₱ %.2f", record.getFineAmount()));
+        SimpleDateFormat sdf = new SimpleDateFormat("yyyy-MM-dd hh:mm a");
+        lblS3DateTime.setText(sdf.format(record.getViolationDate()));
+        lblS3Officer.setText("Officer" != null ? "Officer" : "—");
+        lblS3Office.setText("LTO Region XI" != null ? "LTO Region XI" : "—");
+        lblS3Location.setText(record.getViolationLocation() != null ? record.getViolationLocation() : "—");
+        lblS3Remarks.setText("—" != null ? "—" : "—");
+
+        // Header office & signatures
+        String officeText = "LTO Region XI" != null ? "LTO Region XI" : "—";
+        // doc office label handled in section header; keep signature names
+        lblSigOfficer.setText("Officer" != null ? "Officer".split("\\(")[0].trim() : "___________________________");
+        lblSigDriver.setText(viol != null ? viol.getFullName() : "___________________________");
+
+        // Check existing T.O.P.
+        Object[] existingTop = issuedTops.get(selectedApprehensionId);
+        if (existingTop != null) {
+            lblDocRefNo.setText(String.valueOf(existingTop[0]));
+            lblDocRefNo.setForeground(new Color(30, 41, 59));
+            lblDocDateIssued.setText("Date Issued: " + existingTop[1]);
+            lblDocSettlementStatus.setText("STATUS: " + existingTop[2]);
+            if ("SETTLED".equalsIgnoreCase(String.valueOf(existingTop[2]))) {
+                lblDocSettlementStatus.setForeground(EMERALD_700);
+                lblDocSettlementStatus.setBackground(EMERALD_100);
+                lblS3Fine.setForeground(EMERALD_700);
+                lblStatusPill.setText("SETTLED • " + existingTop[0]);
+                lblStatusPill.setForeground(EMERALD_700);
+                lblStatusPill.setBackground(EMERALD_100);
+                btnVerifySettlement.setVisible(false);
+                panelS3OrRow.setVisible(true);
+                lblS3OrNo.setText(existingTop[3] != null ? String.valueOf(existingTop[3]) : "VERIFIED");
+            } else {
+                lblDocSettlementStatus.setForeground(AMBER_800);
+                lblDocSettlementStatus.setBackground(AMBER_100);
+                lblS3Fine.setForeground(LTO_RED);
+                lblStatusPill.setText("ISSUED (LOCKED) • " + existingTop[0]);
+                lblStatusPill.setForeground(AMBER_800);
+                lblStatusPill.setBackground(AMBER_100);
+                btnVerifySettlement.setVisible(true);
+                panelS3OrRow.setVisible(false);
+            }
+            btnIssueTop.setEnabled(false); // Duplicate prevention
+            btnPrintTop.setEnabled(true);
+        } else {
+            lblDocRefNo.setText("PENDING ISSUANCE");
+            lblDocRefNo.setForeground(LTO_RED);
+            lblDocDateIssued.setText("Date Issued: Not Yet Issued");
+            lblDocSettlementStatus.setText("STATUS: DRAFT PREVIEW");
+            lblDocSettlementStatus.setForeground(SLATE_500);
+            lblDocSettlementStatus.setBackground(new Color(234, 236, 240));
+            lblS3Fine.setForeground(LTO_RED);
+            lblStatusPill.setText("READY TO GENERATE T.O.P.");
+            lblStatusPill.setForeground(new Color(37, 99, 235));
+            lblStatusPill.setBackground(new Color(239, 246, 255));
+            btnIssueTop.setEnabled(true);
+            btnPrintTop.setEnabled(false);
+            btnVerifySettlement.setVisible(false);
+            panelS3OrRow.setVisible(false);
+        }
+
+        settlementDrawer.setVisible(false);
     }
 
-    private void saveRecord() {
-        if (txtTopRef.getText().trim().isEmpty()
-                || txtTopRef.getText().trim().equals("Not generated")) {
+    private void clearDocumentFields() {
+        lblS1Name.setText("—");
+        lblS1License.setText("—");
+        lblS1Id.setText("—");
+        lblS1Address.setText("—");
+        lblS2Plate.setText("—");
+        lblS2Type.setText("—");
+        lblS2MakeModel.setText("—");
+        lblS2Bcy.setText("—");
+        lblS2Engine.setText("—");
+        lblS2Chassis.setText("—");
+        lblS2MvFile.setText("—");
+        lblS2FuelClass.setText("—");
+        lblS3Violation.setText("—");
+        lblS3Fine.setText("—");
+        lblS3DateTime.setText("—");
+        lblS3Officer.setText("—");
+        lblS3Office.setText("—");
+        lblS3Location.setText("—");
+        lblS3Remarks.setText("—");
+        lblSigOfficer.setText("___________________________");
+        lblSigDriver.setText("___________________________");
+        lblDocRefNo.setText("UNISSUED");
+        lblDocRefNo.setForeground(LTO_RED);
+        lblDocDateIssued.setText("Date Issued: —");
+        lblDocSettlementStatus.setText("STATUS: UNPAID");
+        lblDocSettlementStatus.setForeground(AMBER_800);
+        lblDocSettlementStatus.setBackground(AMBER_100);
+        panelS3OrRow.setVisible(false);
+        lblS3OrNo.setText("—");
+    }
+
+    /* ========================================================================
+     * Actions
+     * ======================================================================== */
+
+    private void issueDigitalTop() {
+        if (selectedApprehensionId == null) {
             JOptionPane.showMessageDialog(this,
-                    "Generate a T.O.P. Reference before saving.",
-                    "Validation Error", JOptionPane.ERROR_MESSAGE);
+                    "A valid saved apprehension record is required before generating a T.O.P.",
+                    "Invalid Apprehension", JOptionPane.ERROR_MESSAGE);
             return;
         }
-        String violatorName = txtViolatorName.getText().trim();
-        if (violatorName.isEmpty()) {
-            JOptionPane.showMessageDialog(this,
-                    "Violator name is required.",
-                    "Validation Error", JOptionPane.ERROR_MESSAGE);
-            return;
-        }
+
+        int violationId;
         try {
-            Date date = Date.valueOf(java.time.LocalDate.now().format(
-                    java.time.format.DateTimeFormatter.ofPattern("yyyy-MM-dd")));
-            TopPermit p = new TopPermit();
-            p.setPermitNumber(txtTopRef.getText().trim());
-            p.setLastName(violatorName);
-            p.setAddress(txtAddress.getText().trim());
-            p.setLicenseType(txtLicenseType != null ? txtLicenseType.getText().trim() : "");
-            p.setLicenseNumber(txtLicenseNo.getText().trim());
-            p.setPlateNo(txtPlateNo.getText().trim());
-            p.setMakeAndType(txtVehicleType.getText().trim());
-            p.setPlaceApprehension(txtLocation.getText().trim());
-            p.setApprehensionDate(date);
-            p.setConfiscatedItems(txtConfiscated != null ? txtConfiscated.getText().trim() : "");
-            p.setOfficerName(txtOfficerName.getText().trim());
-            p.setDepIdNo(txtOfficerBadge.getText().trim());
-            p.setCreatedAt(new Timestamp(System.currentTimeMillis()));
-            p.setCreatedBy(Session.getInstance().getPersonnelId());
-            // Settlement fields
-            p.setPaymentReference(txtPaymentReference != null ? txtPaymentReference.getText().trim() : "");
-            p.setPaymentStatus(cmbPaymentStatus != null ? String.valueOf(cmbPaymentStatus.getSelectedItem()) : "UNPAID");
-            boolean ok = dao.save(
-                    p.getPermitNumber(), p.getLastName(), "", "", p.getAddress(),
-                    p.getLicenseType(), p.getLicenseNumber(), "", p.getPlateNo(),
-                    "", p.getMakeAndType(), "", "", "", "", p.getPlaceApprehension(),
-                    date, null, p.getConfiscatedItems(), "", "", p.getOfficerName(),
-                    p.getDepIdNo(), "", "", "", Session.getInstance().getPersonnelId());
-            if (ok) {
-                TopPermit saved = dao.findByPermitNumber(p.getPermitNumber());
-                if (saved != null) {
-                    List<String> codes = new ArrayList<>();
-                    Object sel = cmbPaymentStatus != null ? cmbPaymentStatus.getSelectedItem() : null;
-                    if (sel != null) {
-                        String s = String.valueOf(sel);
-                        if (!s.isEmpty()) codes.add(s.split(" - ")[0]);
-                    }
-                    dao.saveViolations(saved.getTopPermitId(), codes);
+            violationId = Integer.parseInt(selectedApprehensionId);
+        } catch (NumberFormatException ex) {
+            return;
+        }
+
+        if (issuedTops.containsKey(selectedApprehensionId)) {
+            Object[] top = issuedTops.get(selectedApprehensionId);
+            JOptionPane.showMessageDialog(this,
+                    "Apprehension " + violationId + " already holds " + top[0]
+                            + ". Original reference preserved.",
+                    "Duplicate T.O.P. Prevented", JOptionPane.WARNING_MESSAGE);
+            handleApprehensionChange();
+            return;
+        }
+
+        int nextSeq = issuedTops.size() + 1;
+        int year = java.time.LocalDate.now().getYear();
+        String referenceNo = "TVMIS-" + year + "-" + String.format("%06d", nextSeq);
+        String dateIssued = LocalDateTime.now().format(DateTimeFormatter.ofPattern("yyyy-MM-dd hh:mm a"));
+
+        issuedTops.put(selectedApprehensionId, new Object[]{referenceNo, dateIssued, "UNPAID", null});
+
+        // Persist via service layer
+        try {
+            Violation record = null;
+            for (Violation v : apprehensionRecords) {
+                if (v.getViolationId() == violationId) {
+                    record = v;
+                    break;
                 }
-                JOptionPane.showMessageDialog(this,
-                        "T.O.P. record saved: " + p.getPermitNumber(),
-                        "Saved", JOptionPane.INFORMATION_MESSAGE);
-            } else {
-                JOptionPane.showMessageDialog(this,
-                        "Failed to save. Permit number may already exist.",
-                        "Save Failed", JOptionPane.ERROR_MESSAGE);
+            }
+            if (record != null) {
+                Date date = Date.valueOf(java.time.LocalDate.now().format(
+                        java.time.format.DateTimeFormatter.ofPattern("yyyy-MM-dd")));
+                TopPermit p = new TopPermit();
+                p.setPermitNumber(referenceNo);
+                Violator viol = violDao.findById(record.getViolatorId());
+                Vehicle ve = (record.getVehicleId() > 0) ? veDao.findById(record.getVehicleId()) : null;
+                p.setLastName(viol != null ? viol.getFullName() : "Unknown");
+                p.setAddress(viol != null ? viol.getAddress() : "");
+                p.setLicenseNumber(viol != null ? viol.getLicenseNumber() : "");
+                p.setPlateNo(ve != null ? ve.getPlateNumber() : "");
+                p.setMakeAndType(ve != null ? ve.getBrand() + " " + ve.getModel() : "");
+                p.setPlaceApprehension(record.getViolationLocation() != null ? record.getViolationLocation() : "");
+                p.setApprehensionDate(date);
+                p.setOfficerName("Officer" != null ? "Officer" : "");
+                p.setDepIdNo("LTO Region XI" != null ? "LTO Region XI" : "");
+                p.setCreatedAt(new Timestamp(System.currentTimeMillis()));
+                p.setCreatedBy(Session.getInstance().getPersonnelId());
+                p.setPaymentStatus("UNPAID");
+                dao.save(
+                        p.getPermitNumber(), p.getLastName(), "", "", p.getAddress(),
+                        "", p.getLicenseNumber(), "", p.getPlateNo(),
+                        "", p.getMakeAndType(), "", "", "", "", p.getPlaceApprehension(),
+                        date, null, p.getConfiscatedItems(), "", "", p.getOfficerName(),
+                        p.getDepIdNo(), "", "", "", Session.getInstance().getPersonnelId());
             }
         } catch (Exception ex) {
             ex.printStackTrace();
             JOptionPane.showMessageDialog(this, "Save error: " + ex.getMessage(),
                     "Error", JOptionPane.ERROR_MESSAGE);
+            return;
+        }
+
+        cmbSelectViolator.removeAllItems();
+        cmbSelectViolator.addItem("-- Choose a saved apprehension record --");
+        for (Violation v : apprehensionRecords) {
+            Object[] top = issuedTops.get(String.valueOf(v.getViolationId()));
+            String tag = top != null
+                    ? "[Issued: " + top[0] + " • " + top[2] + "]"
+                    : "[No T.O.P. Issued]";
+            Violator vlt = violDao.findById(v.getViolatorId());
+            Vehicle ve = (v.getVehicleId() > 0) ? veDao.findById(v.getVehicleId()) : null;
+            String plate = (ve != null ? ve.getPlateNumber() : "N/A");
+            String name = (vlt != null ? vlt.getFullName() : "Unknown");
+            String lic = (vlt != null ? vlt.getLicenseNumber() : "N/A");
+            String type = v.getDescription();
+            cmbSelectViolator.addItem(
+                    v.getViolationId() + " | " + name + " (" + lic + ") | Plate: " + plate
+                    + " | " + type + tag);
+        }
+        cmbSelectViolator.setSelectedItem(selectedApprehensionId + " | dummy");
+        // Re-select to refresh UI
+        for (int i = 0; i < cmbSelectViolator.getItemCount(); i++) {
+            if (cmbSelectViolator.getItemAt(i).startsWith(selectedApprehensionId + " |")) {
+                cmbSelectViolator.setSelectedIndex(i);
+                break;
+            }
+        }
+
+        JOptionPane.showMessageDialog(this,
+                "Digital T.O.P. Issued — Reference " + referenceNo,
+                "Issued", JOptionPane.INFORMATION_MESSAGE);
+    }
+
+    private void confirmExternalSettlement() {
+        if (selectedApprehensionId == null) return;
+        String orNumber = txtExternalOr.getText().trim();
+        if (orNumber.isEmpty() || orNumber.equals("e.g., LBP-OR-2026-884120")) {
+            JOptionPane.showMessageDialog(this,
+                    "Please enter the external LTO Official Receipt (O.R.) number.",
+                    "O.R. Number Required", JOptionPane.ERROR_MESSAGE);
+            txtExternalOr.requestFocusInWindow();
+            return;
+        }
+
+        Object[] top = issuedTops.get(selectedApprehensionId);
+        if (top == null) return;
+
+        top[2] = "SETTLED";
+        top[3] = orNumber.toUpperCase();
+
+        // Mark apprehension archived in DB
+        try {
+            int violationId = Integer.parseInt(selectedApprehensionId);
+            vdao.setPaymentStatus(violationId, "ARCHIVED");
+        } catch (Exception ex) {
+            ex.printStackTrace();
+        }
+
+        settlementDrawer.setVisible(false);
+        txtExternalOr.setText("e.g., LBP-OR-2026-884120");
+
+        handleApprehensionChange();
+
+        JOptionPane.showMessageDialog(this,
+                "Settlement Verified & Archived — " + top[0] + " marked SETTLED (O.R.: " + orNumber + ")",
+                "Settlement Verified", JOptionPane.INFORMATION_MESSAGE);
+    }
+
+    private void printDocument() {
+        // Trigger system print dialog for the printable T.O.P. sheet
+        try {
+            java.awt.print.PrinterJob job = java.awt.print.PrinterJob.getPrinterJob();
+            job.setPrintable(new java.awt.print.Printable() {
+                @Override
+                public int print(java.awt.Graphics graphics,
+                                 java.awt.print.PageFormat pageFormat,
+                                 int pageIndex) throws java.awt.print.PrinterException {
+                    if (pageIndex > 0) return java.awt.print.Printable.NO_SUCH_PAGE;
+                    java.awt.Graphics2D g2 = (java.awt.Graphics2D) graphics;
+                    g2.translate((int) pageFormat.getImageableX(), (int) pageFormat.getImageableY());
+                    // Scale to fit page width
+                    double scale = Math.min(
+                            pageFormat.getImageableWidth() / 720.0,
+                            pageFormat.getImageableHeight() / 900.0);
+                    g2.scale(scale, scale);
+                    // Paint the document sheet
+                    // Find the sheet component in the scroll pane's viewport
+                    javax.swing.JViewport viewport = null;
+                    for (java.awt.Component c : getComponents()) {
+                        if (c instanceof javax.swing.JPanel) {
+                            for (java.awt.Component cc : ((javax.swing.JPanel) c).getComponents()) {
+                                if (cc instanceof JScrollPane) {
+                                    viewport = ((JScrollPane) cc).getViewport();
+                                    break;
+                                }
+                            }
+                        }
+                        if (viewport != null) break;
+                    }
+                    if (viewport != null) {
+                        java.awt.Component view = viewport.getView();
+                        if (view != null) {
+                            view.printAll(g2);
+                        }
+                    }
+                    return java.awt.print.Printable.PAGE_EXISTS;
+                }
+            });
+            boolean doPrint = job.printDialog();
+            if (doPrint) {
+                job.print();
+            }
+        } catch (Exception ex) {
+            ex.printStackTrace();
+            JOptionPane.showMessageDialog(this,
+                    "Print dialog could not be opened: " + ex.getMessage(),
+                    "Print Error", JOptionPane.ERROR_MESSAGE);
         }
     }
-
-    private void clearPreview() {
-        txtTopRef.setText("Not generated");
-        txtDateIssued.setText("\u2014");
-        txtViolatorName.setText("");
-        txtLicenseNo.setText("");
-        txtAddress.setText("");
-        txtViolatorId.setText("");
-        txtVehicleType.setText("");
-        txtPlateNo.setText("");
-        txtMakeModel.setText("");
-        txtBodyType.setText("");
-        txtYearModel.setText("");
-        txtChassisNo.setText("");
-        txtEngineNo.setText("");
-        txtFileNo.setText("");
-        txtFuelType.setText("");
-        txtClassification.setText("");
-        txtColor.setText("");
-        if (cmbSelectViolator != null) cmbSelectViolator.setSelectedIndex(0);
-        txtLocation.setText("");
-        txtOfficerBadge.setText("");
-        txtOfficerName.setText("");
-        txtConfiscated.setText("");
-    }
-
 }

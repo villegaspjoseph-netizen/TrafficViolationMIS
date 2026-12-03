@@ -73,7 +73,9 @@ public class UnifiedViolatorVehiclePanel extends JPanel {
     private PlaceholderTextField txtVehiclePlate, txtVehicleBrand, txtVehicleModel,
             txtVehicleColor, txtVehicleBodyType, txtVehicleYearModel, txtVehicleEngineNo,
             txtVehicleChassisNo, txtVehicleMvFileNo, txtVehicleClassification;
-    private JComboBox<String> cmbVehicleType, cmbVehicleFuelType;
+    private JComboBox<String> cmbVehicleType, cmbVehicleFuelType, cmbVehicleViolator;
+    private JComboBox<String> cmbVehicleViolatorLookup;
+    private JPanel vehicleTabPanel;
     private JButton btnVehicleAdd, btnVehicleUpdate, btnVehicleDelete, btnVehicleClear;
     private int editingVehicleId = -1;
 
@@ -127,7 +129,8 @@ public class UnifiedViolatorVehiclePanel extends JPanel {
         tabs.setFont(UiKit.F_SECTION);
 
         tabs.addTab("Violator Information", Icons.get(Icons.Kind.ID_CARD, 16, UiKit.SLATE_500), buildTabViolator());
-        tabs.addTab("Vehicle Information", Icons.get(Icons.Kind.VEHICLE, 16, UiKit.SLATE_500), buildTabVehicle());
+        vehicleTabPanel = buildTabVehicle();
+        tabs.addTab("Vehicle Information", Icons.get(Icons.Kind.VEHICLE, 16, UiKit.SLATE_500), vehicleTabPanel);
         if (!isAgent) {
             tabs.addTab("Violation Information", Icons.get(Icons.Kind.APPREHENSION, 16, UiKit.SLATE_500), buildTab2());
         }
@@ -157,6 +160,8 @@ public class UnifiedViolatorVehiclePanel extends JPanel {
         }
 
         loadViolatorComboTab1();
+        refreshVehicleViolatorCombo();
+        refreshVehicleLookupCombo();
         if (!isAgent) {
             loadViolationCombo();
         }
@@ -186,9 +191,49 @@ public class UnifiedViolatorVehiclePanel extends JPanel {
         stepBar.setBorder(new EmptyBorder(0, 0, 16, 0));
         panel.add(stepBar);
 
+        // ---- Linked Vehicle indicator banner ----
+        JPanel linkBanner = new JPanel(new BorderLayout(10, 0));
+        linkBanner.setBackground(UiKit.WHITE);
+        linkBanner.setBorder(BorderFactory.createCompoundBorder(
+            new LineBorder(UiKit.SLATE_200, 1),
+            new EmptyBorder(12, 16, 12, 16)));
+
+        JLabel linkIcon = new JLabel(Icons.get(Icons.Kind.VEHICLE, 16, UiKit.LTO_BLUE));
+        JLabel linkLabel = new JLabel("Linked Vehicle");
+        linkLabel.setFont(UiKit.lato(Font.BOLD, 12f));
+        linkLabel.setForeground(UiKit.SLATE_900);
+        JLabel linkSub = new JLabel("Check whether this violator already has a registered vehicle before adding a new one.");
+        linkSub.setFont(UiKit.lato(Font.PLAIN, 11f));
+        linkSub.setForeground(UiKit.SLATE_500);
+
+        JPanel leftCol = new JPanel(new BorderLayout(4, 4));
+        leftCol.setOpaque(false);
+        leftCol.add(linkIcon, BorderLayout.WEST);
+        JPanel textCol = new JPanel();
+        textCol.setLayout(new BoxLayout(textCol, BoxLayout.Y_AXIS));
+        textCol.setOpaque(false);
+        textCol.add(linkLabel);
+        textCol.add(Box.createRigidArea(new Dimension(0, 2)));
+        textCol.add(linkSub);
+        leftCol.add(textCol, BorderLayout.CENTER);
+
+        JPanel rightCol = new JPanel(new FlowLayout(FlowLayout.RIGHT, 8, 0));
+        rightCol.setOpaque(false);
+        rightCol.add(new JLabel("Vehicle:"));
+        cmbVehicleViolatorLookup = new JComboBox<>();
+        cmbVehicleViolatorLookup.setPreferredSize(new Dimension(300, 34));
+        UiKit.setFieldHeight(cmbVehicleViolatorLookup);
+        cmbVehicleViolatorLookup.addActionListener(e -> loadVehicleForSelectedViolatorLookup());
+        rightCol.add(cmbVehicleViolatorLookup);
+
+        linkBanner.add(leftCol, BorderLayout.WEST);
+        linkBanner.add(rightCol, BorderLayout.EAST);
+        panel.add(linkBanner);
+        panel.add(Box.createRigidArea(new Dimension(0, 12)));
+
         // ---- Violator section card ----
         JPanel section = sectionCard(
-            "Violator Information",
+            "Violator Details",
             Icons.get(Icons.Kind.ID_CARD, 16, UiKit.LTO_BLUE),
             new Object[][]{
                 {"Violator ID", txtViolatorId = new PlaceholderTextField("Auto-generated"), true},
@@ -222,6 +267,40 @@ public class UnifiedViolatorVehiclePanel extends JPanel {
         return panel;
     }
 
+    /** Refreshes the violator tab's vehicle lookup combo box. */
+    private void refreshVehicleLookupCombo() {
+        if (cmbVehicleViolatorLookup == null) return;
+        cmbVehicleViolatorLookup.removeAllItems();
+        cmbVehicleViolatorLookup.addItem("Select a violator...");
+        try {
+            List<Violator> violators = violDao.findAll();
+            for (Violator v : violators) {
+                cmbVehicleViolatorLookup.addItem(v.getViolatorId() + " | " + v.getFullName()
+                        + " | " + v.getLicenseNumber());
+            }
+        } catch (Exception ex) { ex.printStackTrace(); }
+    }
+
+    /** Loads vehicle info for the violator selected in the violator tab's lookup combo. */
+    private void loadVehicleForSelectedViolatorLookup() {
+        Object sel = cmbVehicleViolatorLookup.getSelectedItem();
+        if (sel == null || sel.toString().startsWith("Select")) {
+            return;
+        }
+        try {
+            int violatorId = Integer.parseInt(sel.toString().split("\\|")[0].trim());
+            List<Vehicle> vehicles = vehDao.findByViolator(violatorId);
+            if (vehicles != null && !vehicles.isEmpty()) {
+                Vehicle v = vehicles.get(0);
+                String info = String.format("%s | %s | %s | %s %s",
+                    v.getPlateNumber(), v.getVehicleType(), v.getBrand(), v.getModel(), v.getYearModel());
+                showMsg("Linked vehicle found: " + info, true);
+            } else {
+                showMsg("No vehicle registered for this violator.", true);
+            }
+        } catch (Exception ex) { ex.printStackTrace(); }
+    }
+
     /* ================= Tab 1b: Vehicle Information ================= */
 
     private JPanel buildTabVehicle() {
@@ -246,9 +325,50 @@ public class UnifiedViolatorVehiclePanel extends JPanel {
         stepBar.setBorder(new EmptyBorder(0, 0, 16, 0));
         panel.add(stepBar);
 
+        // ---- Linked Violator selector (banner card) ----
+        JPanel linkBanner = new JPanel(new BorderLayout(10, 0));
+        linkBanner.setBackground(UiKit.WHITE);
+        linkBanner.setBorder(BorderFactory.createCompoundBorder(
+            new LineBorder(UiKit.SLATE_200, 1),
+            new EmptyBorder(12, 16, 12, 16)));
+
+        JLabel linkIcon = new JLabel(Icons.get(Icons.Kind.ID_CARD, 16, UiKit.LTO_BLUE));
+        JLabel linkLabel = new JLabel("Link Vehicle to Violator");
+        linkLabel.setFont(UiKit.lato(Font.BOLD, 12f));
+        linkLabel.setForeground(UiKit.SLATE_900);
+        JLabel linkSub = new JLabel("Select a registered violator to associate this vehicle with. "
+            + "If the violator already has a vehicle, its details will be loaded automatically.");
+        linkSub.setFont(UiKit.lato(Font.PLAIN, 11f));
+        linkSub.setForeground(UiKit.SLATE_500);
+
+        JPanel leftCol = new JPanel(new BorderLayout(4, 4));
+        leftCol.setOpaque(false);
+        leftCol.add(linkIcon, BorderLayout.WEST);
+        JPanel textCol = new JPanel();
+        textCol.setLayout(new BoxLayout(textCol, BoxLayout.Y_AXIS));
+        textCol.setOpaque(false);
+        textCol.add(linkLabel);
+        textCol.add(Box.createRigidArea(new Dimension(0, 2)));
+        textCol.add(linkSub);
+        leftCol.add(textCol, BorderLayout.CENTER);
+
+        JPanel rightCol = new JPanel(new FlowLayout(FlowLayout.RIGHT, 8, 0));
+        rightCol.setOpaque(false);
+        rightCol.add(new JLabel("Violator:"));
+        cmbVehicleViolator = new JComboBox<>();
+        cmbVehicleViolator.setPreferredSize(new Dimension(300, 34));
+        UiKit.setFieldHeight(cmbVehicleViolator);
+        cmbVehicleViolator.addActionListener(e -> loadVehicleForSelectedViolator());
+        rightCol.add(cmbVehicleViolator);
+
+        linkBanner.add(leftCol, BorderLayout.WEST);
+        linkBanner.add(rightCol, BorderLayout.EAST);
+        panel.add(linkBanner);
+        panel.add(Box.createRigidArea(new Dimension(0, 12)));
+
         // ---- Vehicle section card ----
         JPanel section = sectionCard(
-            "Vehicle Information",
+            "Vehicle Details",
             Icons.get(Icons.Kind.VEHICLE, 16, UiKit.LTO_BLUE),
             new Object[][]{
                 {"Vehicle Type *", cmbVehicleType = new JComboBox<>(new String[]{"Select vehicle type", "MOTORCYCLE", "CAR", "TRUCK", "BUS", "VAN"}), true},
@@ -290,6 +410,58 @@ public class UnifiedViolatorVehiclePanel extends JPanel {
         panel.add(Box.createVerticalGlue());
 
         return panel;
+    }
+
+    /** Refreshes the vehicle tab's violator combo box with all registered violators. */
+    private void refreshVehicleViolatorCombo() {
+        if (cmbVehicleViolator == null) return;
+        cmbVehicleViolator.removeAllItems();
+        cmbVehicleViolator.addItem("Select a violator...");
+        try {
+            List<Violator> violators = violDao.findAll();
+            for (Violator v : violators) {
+                cmbVehicleViolator.addItem(v.getViolatorId() + " | " + v.getFullName()
+                        + " | " + v.getLicenseNumber());
+            }
+        } catch (Exception ex) { ex.printStackTrace(); }
+    }
+
+    /** When a violator is selected in the vehicle tab, load their existing vehicle info. */
+    private void loadVehicleForSelectedViolator() {
+        Object sel = cmbVehicleViolator.getSelectedItem();
+        if (sel == null || sel.toString().startsWith("Select")) {
+            clearVehicle();
+            return;
+        }
+        try {
+            int violatorId = Integer.parseInt(sel.toString().split("\\|")[0].trim());
+            List<Vehicle> vehicles = vehDao.findByViolator(violatorId);
+            if (vehicles != null && !vehicles.isEmpty()) {
+                Vehicle v = vehicles.get(0); // take the first/primary vehicle
+                editingVehicleId = v.getVehicleId();
+                txtVehiclePlate.setText(v.getPlateNumber());
+                cmbVehicleType.setSelectedItem(v.getVehicleType());
+                txtVehicleBrand.setText(v.getBrand());
+                txtVehicleModel.setText(v.getModel());
+                txtVehicleBodyType.setText(v.getBodyType());
+                txtVehicleColor.setText(v.getColor());
+                txtVehicleYearModel.setText(v.getYearModel());
+                txtVehicleEngineNo.setText(v.getEngineNo());
+                txtVehicleChassisNo.setText(v.getChassisNo());
+                txtVehicleMvFileNo.setText(v.getMvFileNo());
+                cmbVehicleFuelType.setSelectedItem(v.getFuelType());
+                txtVehicleClassification.setText(v.getClassification());
+                btnVehicleAdd.setEnabled(false);
+                btnVehicleUpdate.setEnabled(true);
+                btnVehicleDelete.setEnabled(isAdmin);
+                showMsg("Loaded existing vehicle for this violator.", true);
+            } else {
+                clearVehicle();
+                btnVehicleAdd.setEnabled(true);
+                btnVehicleUpdate.setEnabled(false);
+                btnVehicleDelete.setEnabled(false);
+            }
+        } catch (Exception ex) { ex.printStackTrace(); }
     }
 
     /** Section card with a title + blue left border accent (HTML Section A/B pattern).
@@ -557,6 +729,8 @@ public class UnifiedViolatorVehiclePanel extends JPanel {
             }
             clearViolator();
             loadViolationCombo();
+            refreshVehicleViolatorCombo();
+            refreshVehicleLookupCombo();
         } else {
             showMsg("Add failed.", false);
         }
@@ -628,7 +802,18 @@ public class UnifiedViolatorVehiclePanel extends JPanel {
             return;
         }
 
-        if (vehDao.save(-1, plate,
+        // Resolve the linked violator ID from the combo box
+        int linkedViolatorId = -1;
+        Object sel = cmbVehicleViolator.getSelectedItem();
+        if (sel != null && !sel.toString().startsWith("Select")) {
+            try {
+                linkedViolatorId = Integer.parseInt(sel.toString().split("\\|")[0].trim());
+            } catch (NumberFormatException ex) {
+                linkedViolatorId = -1;
+            }
+        }
+
+        if (vehDao.save(linkedViolatorId, plate,
                 String.valueOf(cmbVehicleType.getSelectedItem()),
                 txtVehicleBrand.getText().trim(),
                 txtVehicleModel.getText().trim(),

@@ -9,10 +9,15 @@ public interface ViolationDao {
     Violation findById(Integer id);
     List<Violation> findUnpaid();
     List<Violation> search(String keyword);
+    int countPriorViolations(int violatorId, int violationTypeId);
+    Double getApplicableFine(int violationTypeId, int offenseNumber);
+    List<ViolationSummary> findAllWithDetails();
+    List<ViolationSummary> searchWithDetails(String keyword);
     boolean save(Violation violation);
     boolean update(Violation violation);
     boolean setPaymentStatus(int violationId, String status);
     boolean isPaid(int violationId);
+    boolean delete(Integer id);
     void logActivity(int personnelId, String action, String tableName, int recordId,
                      String oldValues, String newValues);
 }

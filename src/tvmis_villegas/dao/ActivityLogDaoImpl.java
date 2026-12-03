@@ -30,7 +30,12 @@ public class ActivityLogDaoImpl implements ActivityLogDao {
     @Override
     public List<ActivityLog> listRecent(int limit) {
         List<ActivityLog> list = new ArrayList<>();
-        String sql = "SELECT * FROM activity_logs ORDER BY log_id DESC LIMIT ?";
+        String sql = "SELECT al.*, p.full_name AS personnel_name, o.office_name AS office_name " +
+            "FROM activity_logs al " +
+            "LEFT JOIN personnel p ON al.personnel_id = p.personnel_id " +
+            "LEFT JOIN employees e ON e.personnel_id = p.personnel_id " +
+            "LEFT JOIN lto_offices o ON e.office_id = o.office_id " +
+            "ORDER BY al.log_id DESC LIMIT ?";
         try (Connection conn = DatabaseConnection.getConnection();
              PreparedStatement ps = conn.prepareStatement(sql)) {
             ps.setInt(1, limit);
@@ -53,6 +58,8 @@ public class ActivityLogDaoImpl implements ActivityLogDao {
         a.setOldValues(rs.getString("old_values"));
         a.setNewValues(rs.getString("new_values"));
         a.setCreatedAt(rs.getTimestamp("created_at"));
+        a.setPersonnelName(rs.getString("personnel_name"));
+        a.setOfficeBranch(rs.getString("office_name"));
         return a;
     }
 }

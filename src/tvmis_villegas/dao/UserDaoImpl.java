@@ -13,14 +13,34 @@ public class UserDaoImpl implements UserDao {
 
     @Override
     public java.util.Optional<Integer[]> authenticate(String username, String plainPassword) {
-        String sql = "SELECT u.user_id, u.personnel_id, u.password_hash, p.full_name, r.role_name "
+        // Region XI is enforced at the authentication boundary as well as in
+        // the registration frame: an account that has a Region XI employee
+        // record must be ACTIVE and belong to an office of Region XI. Legacy
+        // accounts (bootstrap administrator and older demo users) have no
+        // user_accounts row and continue to work unchanged.
+        String sql = "SELECT u.user_id, u.personnel_id, u.password_hash, p.full_name, "
+            + "r.role_name, ua.account_status, reg.region_code "
             + "FROM users u JOIN personnel p ON u.personnel_id = p.personnel_id "
-            + "JOIN roles r ON u.role_id = r.role_id WHERE u.username = ? AND u.is_active = 1";
+            + "JOIN roles r ON u.role_id = r.role_id "
+            + "LEFT JOIN user_accounts ua ON ua.user_id = u.user_id "
+            + "LEFT JOIN employees e ON e.employee_id = ua.employee_id "
+            + "LEFT JOIN lto_offices o ON o.office_id = e.office_id "
+            + "LEFT JOIN regions reg ON reg.region_id = o.region_id "
+            + "WHERE u.username = ? AND u.is_active = 1";
         try (Connection conn = DatabaseConnection.getConnection();
              PreparedStatement ps = conn.prepareStatement(sql)) {
             ps.setString(1, username);
             try (ResultSet rs = ps.executeQuery()) {
                 if (rs.next()) {
+                    String accountStatus = rs.getString("account_status");
+                    String regionCode = rs.getString("region_code");
+                    if (accountStatus != null) {
+                        boolean activeAccount = "ACTIVE".equalsIgnoreCase(accountStatus);
+                        boolean regionXi = "XI".equalsIgnoreCase(regionCode);
+                        if (!activeAccount || !regionXi) {
+                            return java.util.Optional.empty();
+                        }
+                    }
                     String storedHash = rs.getString("password_hash");
                     if (hasher.verify(plainPassword, storedHash)) {
                         return java.util.Optional.of(new Integer[]{

@@ -10,7 +10,7 @@ import java.sql.SQLException;
  */
 public class DatabaseConnection {
 
-    private static DbConfig config = DbConfig.localDefaults();
+    private static DbConfig config = DbConfig.load();
     private static Connection connection = null;
 
     private DatabaseConnection() {
@@ -54,6 +54,9 @@ public class DatabaseConnection {
 
     public static void bootstrapDefaultAdmin() throws Exception {
         java.sql.Connection conn = getConnection();
+        // Ensure the exclusive LTO Region XI tables and database guards exist
+        // before any login or registration work starts.
+        tvmis_villegas.region.RegionXiSchema.ensure(conn);
         java.util.List<String> usernames = new java.util.ArrayList<>();
         try (java.sql.Statement st = conn.createStatement();
              java.sql.ResultSet rs = st.executeQuery("SELECT username FROM users")) {

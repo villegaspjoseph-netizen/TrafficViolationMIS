@@ -2,12 +2,15 @@ package tvmis_villegas.ui;
 
 import java.awt.BorderLayout;
 import java.awt.Color;
+import java.awt.Dimension;
+import java.awt.FlowLayout;
 import java.awt.Font;
-import java.awt.GridLayout;
+import java.awt.GridBagConstraints;
+import java.awt.GridBagLayout;
+import java.awt.Insets;
 import java.sql.Timestamp;
 import java.time.LocalDateTime;
 import java.util.List;
-import javax.swing.BorderFactory;
 import javax.swing.JButton;
 import javax.swing.JComboBox;
 import javax.swing.JLabel;
@@ -15,7 +18,7 @@ import javax.swing.JOptionPane;
 import javax.swing.JPanel;
 import javax.swing.JScrollPane;
 import javax.swing.JTable;
-import javax.swing.JTextField;
+import javax.swing.SwingConstants;
 import javax.swing.border.EmptyBorder;
 import javax.swing.table.DefaultTableModel;
 import tvmis_villegas.model.Payment;
@@ -34,16 +37,6 @@ import tvmis_villegas.service.ViolatorService;
 public class PaymentsPanel extends JPanel {
 
     private static final long serialVersionUID = 1L;
-    private static final Color NAVY = new Color(14, 42, 71);
-    private static final Color ROYAL = new Color(37, 99, 235);
-    private static final Color GREEN = new Color(16, 185, 129);
-    private static final Color WHITE = Color.WHITE;
-    private static final Color OFFICIAL_PAPER = Color.WHITE;
-    private static final Color GRAY_BG = new Color(240, 243, 248);
-    private static final Color GRAY_LINE = new Color(222, 226, 232);
-    private static final Color TEXT_DARK = new Color(31, 41, 55);
-    private static final Font FONT_BASE = new Font("Segoe UI", Font.PLAIN, 14);
-    private static final Font FONT_BOLD = new Font("Segoe UI", Font.BOLD, 14);
 
     private JComboBox<String> cmbViolation;
     private JLabel lblFine, lblViolator, lblPlate, lblType, lblLocation;
@@ -56,120 +49,119 @@ public class PaymentsPanel extends JPanel {
     private VehicleService vhdao = ServiceFactory.getVehicleService();
     private ViolatorService violDao = ServiceFactory.getViolatorService();
 
+    // Stat cards
+    private JPanel statTotalCard;
+    private JPanel statPendingCard;
+    private JPanel statPaidCard;
+    private JPanel statCollectedCard;
+    private JLabel statTotalVal;
+    private JLabel statPendingVal;
+    private JLabel statPaidVal;
+    private JLabel statCollectedVal;
+
     public PaymentsPanel() {
-        setBackground(GRAY_BG);
+        setBackground(UiKit.GRAY_BG);
         setLayout(new BorderLayout(10, 10));
         setBorder(new EmptyBorder(10, 10, 10, 10));
 
         JLabel title = new JLabel("Payments Management");
-        title.setFont(new Font("Segoe UI", Font.BOLD, 18));
-        title.setForeground(TEXT_DARK);
+        title.setFont(UiKit.F_TITLE);
+        title.setForeground(UiKit.TEXT_DARK);
         title.setBorder(new EmptyBorder(0, 0, 10, 0));
         add(title, BorderLayout.NORTH);
 
         // Form card
-        JPanel form = card();
-        form.setLayout(new GridLayout(4, 4, 8, 8));
+        JPanel form = UiKit.card();
+        form.setLayout(new GridBagLayout());
+        GridBagConstraints gc = new GridBagConstraints();
+        gc.insets = new Insets(4, 4, 4, 4);
+        gc.anchor = GridBagConstraints.WEST;
+        gc.fill = GridBagConstraints.HORIZONTAL;
 
         cmbViolation = new JComboBox<>();
         loadUnpaidViolations();
         cmbViolation.addActionListener(e -> updateDetails());
 
-        lblViolator = new JLabel("Violator: -");
-        lblViolator.setFont(FONT_BASE);
-        lblPlate = new JLabel("Plate: -");
-        lblPlate.setFont(FONT_BASE);
-        lblType = new JLabel("Type: -");
-        lblType.setFont(FONT_BASE);
-        lblLocation = new JLabel("Location: -");
-        lblLocation.setFont(FONT_BASE);
-        lblFine = new JLabel("Fine: ₱0.00");
-        lblFine.setFont(new Font("Segoe UI", Font.BOLD, 16));
-        lblFine.setForeground(new Color(16, 185, 129));
+        lblViolator = UiKit.label("Violator: -");
+        lblPlate = UiKit.label("Plate: -");
+        lblType = UiKit.label("Type: -");
+        lblLocation = UiKit.label("Location: -");
+        lblFine = UiKit.label("Fine: ₱0.00");
+        lblFine.setFont(UiKit.F_TITLE);
+        lblFine.setForeground(UiKit.GREEN_TEXT);
 
-        txtAmount = new JTextField();
-        txtAmount.setFont(FONT_BASE);
-        txtMethod = new JTextField("Cash");
-        txtMethod.setFont(FONT_BASE);
-        txtReceipt = new JTextField();
-        txtReceipt.setFont(FONT_BASE);
+        txtAmount = UiKit.field("e.g. 1500.00");
+        txtMethod = UiKit.field("e.g. Cash / GCash / Bank");
+        txtReceipt = UiKit.field("auto-generated if blank");
 
-        JButton btnPay = primaryButton("Process Payment");
-        JButton btnClear = ghostButton("Clear");
-        JButton btnPrint = ghostButton("Print Receipt");
+        JButton btnPay = UiKit.primaryButton("Process Payment");
+        JButton btnClear = UiKit.ghostButton("Clear");
+        JButton btnPrint = UiKit.ghostButton("Print Receipt");
 
-        form.add(new JLabel("Select Unpaid Violation:"));
-        form.add(cmbViolation);
-        form.add(lblViolator);
-        form.add(lblPlate);
-        form.add(lblType);
-        form.add(lblLocation);
-        form.add(lblFine);
-        form.add(new JLabel("Amount Paid:"));
-        form.add(txtAmount);
-        form.add(new JLabel("Method:"));
-        form.add(txtMethod);
-        form.add(new JLabel("Receipt #:"));
-        form.add(txtReceipt);
-        form.add(btnPay);
-        form.add(btnClear);
-        form.add(btnPrint);
-        form.add(new JLabel()); form.add(new JLabel());
+        // Row 0 — violation picker
+        gc.gridx = 0; gc.gridy = 0; gc.weightx = 0; form.add(UiKit.label("Select Unpaid Violation:"), gc);
+        gc.gridx = 1; gc.gridwidth = 3; gc.weightx = 1; form.add(cmbViolation, gc);
 
-        add(form, BorderLayout.NORTH);
+        // Rows 1-2 — read-only details of the selected violation
+        gc.gridwidth = 2; gc.gridy = 1; gc.gridx = 0; gc.weightx = 1; form.add(lblViolator, gc);
+        gc.gridx = 2; form.add(lblPlate, gc);
+        gc.gridy = 2; gc.gridx = 0; form.add(lblType, gc);
+        gc.gridx = 2; form.add(lblLocation, gc);
+
+        // Row 3 — fine + amount
+        gc.gridwidth = 1; gc.weightx = 0; gc.gridy = 3;
+        gc.gridx = 0; form.add(UiKit.label("Fine:"), gc);
+        gc.gridx = 1; form.add(lblFine, gc);
+        gc.gridx = 2; form.add(UiKit.label("Amount Paid:"), gc);
+        gc.gridx = 3; gc.weightx = 1; form.add(txtAmount, gc);
+
+        // Row 4 — method + receipt
+        gc.weightx = 0; gc.gridy = 4;
+        gc.gridx = 0; form.add(UiKit.label("Method:"), gc);
+        gc.gridx = 1; gc.weightx = 1; form.add(txtMethod, gc);
+        gc.gridx = 2; gc.weightx = 0; form.add(UiKit.label("Receipt #:"), gc);
+        gc.gridx = 3; gc.weightx = 1; form.add(txtReceipt, gc);
+
+        // Row 5 — actions
+        JPanel actions = new JPanel(new java.awt.FlowLayout(java.awt.FlowLayout.RIGHT, 8, 0));
+        actions.setOpaque(false);
+        actions.add(btnPay);
+        actions.add(btnPrint);
+        actions.add(btnClear);
+        gc.gridx = 0; gc.gridy = 5; gc.gridwidth = 4; gc.weightx = 1;
+        gc.fill = GridBagConstraints.NONE; gc.anchor = GridBagConstraints.EAST;
+        form.add(actions, gc);
+
+        JPanel top = new JPanel(new BorderLayout());
+        top.setBackground(UiKit.GRAY_BG);
+
+        // Title + stat cards row
+        JPanel header = new JPanel(new BorderLayout(0, 12));
+        header.setBackground(UiKit.GRAY_BG);
+        header.setBorder(new EmptyBorder(0, 0, 0, 0));
+        header.add(title, BorderLayout.NORTH);
+        header.add(buildStatCards(), BorderLayout.SOUTH);
+
+        top.add(header, BorderLayout.NORTH);
+        top.add(form, BorderLayout.CENTER);
+        add(top, BorderLayout.NORTH);
 
         String[] cols = {"Payment ID", "Violation ID", "Amount Paid", "Method", "Receipt #", "Date"};
         model = new DefaultTableModel(cols, 0) {
             @Override public boolean isCellEditable(int r, int c) { return false; }
         };
         table = new JTable(model);
-        styleTable(table);
-        add(new JScrollPane(table), BorderLayout.SOUTH);
+        UiKit.styleTable(table);
+        add(new JScrollPane(table), BorderLayout.CENTER);
 
         loadTable();
+        loadStats();
 
         btnPay.addActionListener(e -> processPayment());
         btnClear.addActionListener(e -> clear());
         btnPrint.addActionListener(e -> showMsg("Receipt printing requires a connected printer.", false));
     }
 
-    private JPanel card() {
-        JPanel p = new JPanel();
-        p.setBackground(OFFICIAL_PAPER);
-        p.setBorder(BorderFactory.createCompoundBorder(
-            BorderFactory.createLineBorder(GRAY_LINE, 1), new EmptyBorder(14, 14, 14, 14)));
-        return p;
-    }
-
-    private JButton primaryButton(String text) {
-        JButton b = new JButton(text);
-        b.setBackground(ROYAL);
-        b.setForeground(WHITE);
-        b.setFont(FONT_BOLD);
-        b.setFocusPainted(false);
-        b.setBorderPainted(false);
-        b.setMargin(new java.awt.Insets(6, 16, 6, 16));
-        return b;
-    }
-
-    private JButton ghostButton(String text) {
-        JButton b = new JButton(text);
-        b.setBackground(WHITE);
-        b.setForeground(TEXT_DARK);
-        b.setFont(FONT_BASE);
-        b.setFocusPainted(false);
-        b.setBorder(BorderFactory.createLineBorder(GRAY_LINE, 1));
-        b.setMargin(new java.awt.Insets(6, 16, 6, 16));
-        return b;
-    }
-
-    private void styleTable(JTable table) {
-        table.setFont(FONT_BASE);
-        table.setRowHeight(30);
-        table.getTableHeader().setBackground(NAVY);
-        table.getTableHeader().setForeground(WHITE);
-        table.getTableHeader().setFont(new Font("Segoe UI", Font.BOLD, 12));
-    }
 
     private void loadUnpaidViolations() {
         cmbViolation.removeAllItems();
@@ -246,6 +238,7 @@ public class PaymentsPanel extends JPanel {
                 loadUnpaidViolations();
                 loadTable();
                 updateDetails();
+                loadStats();
             } else {
                 showMsg("This violation has already been paid.", false);
             }
@@ -263,5 +256,97 @@ public class PaymentsPanel extends JPanel {
     private void showMsg(String msg, boolean success) {
         JOptionPane.showMessageDialog(this, msg, success ? "Success" : "Error",
             success ? JOptionPane.INFORMATION_MESSAGE : JOptionPane.ERROR_MESSAGE);
+    }
+
+    /* ---------- stat cards ---------- */
+    private JPanel buildStatCards() {
+        JPanel row = new JPanel(new FlowLayout(FlowLayout.LEFT, 12, 0));
+        row.setOpaque(false);
+        Object[] c1 = statCardWithValue("Total Payments", "0", UiKit.NAVY);
+        statTotalCard = (JPanel) c1[0];
+        statTotalVal = (JLabel) c1[1];
+        Object[] c2 = statCardWithValue("Pending", "0", UiKit.RED);
+        statPendingCard = (JPanel) c2[0];
+        statPendingVal = (JLabel) c2[1];
+        Object[] c3 = statCardWithValue("Paid", "0", UiKit.GREEN);
+        statPaidCard = (JPanel) c3[0];
+        statPaidVal = (JLabel) c3[1];
+        Object[] c4 = statCardWithValue("Total Collected (₱)", "0.00", UiKit.AMBER);
+        statCollectedCard = (JPanel) c4[0];
+        statCollectedVal = (JLabel) c4[1];
+        row.add(statTotalCard);
+        row.add(statPendingCard);
+        row.add(statPaidCard);
+        row.add(statCollectedCard);
+        return row;
+    }
+
+    private JPanel statCard(String labelText, String value, Color accent) {
+        JPanel card = new JPanel(new BorderLayout(6, 4));
+        card.setBackground(Color.WHITE);
+        card.setBorder(new EmptyBorder(14, 16, 14, 16));
+
+        JLabel val = statValue(value, Color.BLACK);
+        JLabel lab = new JLabel(labelText);
+        lab.setFont(UiKit.F_LABEL);
+        lab.setForeground(UiKit.TEXT_MUTED);
+
+        JLabel accentStrip = new JLabel();
+        accentStrip.setOpaque(true);
+        accentStrip.setBackground(accent);
+        accentStrip.setPreferredSize(new Dimension(4, 36));
+
+        card.add(accentStrip, BorderLayout.WEST);
+        card.add(val, BorderLayout.CENTER);
+        card.add(lab, BorderLayout.SOUTH);
+        return card;
+    }
+
+    private Object[] statCardWithValue(String labelText, String value, Color accent) {
+        JPanel card = new JPanel(new BorderLayout(6, 4));
+        card.setBackground(Color.WHITE);
+        card.setBorder(new EmptyBorder(14, 16, 14, 16));
+
+        JLabel val = statValue(value, Color.BLACK);
+        JLabel lab = new JLabel(labelText);
+        lab.setFont(UiKit.F_LABEL);
+        lab.setForeground(UiKit.TEXT_MUTED);
+
+        JLabel accentStrip = new JLabel();
+        accentStrip.setOpaque(true);
+        accentStrip.setBackground(accent);
+        accentStrip.setPreferredSize(new Dimension(4, 36));
+
+        card.add(accentStrip, BorderLayout.WEST);
+        card.add(val, BorderLayout.CENTER);
+        card.add(lab, BorderLayout.SOUTH);
+        return new Object[]{card, val};
+    }
+
+    private JLabel statValue(String value, Color fg) {
+        JLabel l = new JLabel(value, SwingConstants.CENTER);
+        l.setFont(UiKit.F_TITLE);
+        l.setForeground(fg);
+        return l;
+    }
+
+    private void loadStats() {
+        try {
+            List<Payment> all = pdao.findAll();
+            int total = all.size();
+            int paid = pdao.paidCount();
+            int pending = pdao.unpaidCount();
+            double collected = pdao.totalCollected();
+
+            statTotalVal.setText(String.valueOf(total));
+            statPaidVal.setText(String.valueOf(paid));
+            statPendingVal.setText(String.valueOf(pending));
+            statCollectedVal.setText(String.format("₱ %.2f", collected));
+        } catch (Exception e) {
+            statTotalVal.setText("—");
+            statPaidVal.setText("—");
+            statPendingVal.setText("—");
+            statCollectedVal.setText("—");
+        }
     }
 }

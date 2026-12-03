@@ -31,6 +31,8 @@ public class TopPermit {
     private String unitStation;
     private Timestamp createdAt;
     private Integer createdBy;
+    private String paymentReference;
+    private String paymentStatus;
 
     public TopPermit() {}
 
@@ -162,4 +164,14 @@ public class TopPermit {
 
     public Integer getCreatedBy() { return createdBy; }
     public void setCreatedBy(Integer createdBy) { this.createdBy = createdBy; }
+
+    public String getPaymentReference() { return paymentReference; }
+    public void setPaymentReference(String paymentReference) {
+        this.paymentReference = paymentReference == null ? "" : paymentReference.trim();
+    }
+
+    public String getPaymentStatus() { return paymentStatus; }
+    public void setPaymentStatus(String paymentStatus) {
+        this.paymentStatus = paymentStatus == null ? "UNPAID" : paymentStatus.trim();
+    }
 }

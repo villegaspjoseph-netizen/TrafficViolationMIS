@@ -9,6 +9,13 @@ public class Vehicle {
     private String brand;
     private String model;
     private String color;
+    private String bodyType;
+    private String yearModel;
+    private String engineNo;
+    private String chassisNo;
+    private String mvFileNo;
+    private String fuelType;
+    private String classification;
     private boolean active;
 
     public Vehicle() {}
@@ -37,6 +44,29 @@ public class Vehicle {
 
     public String getColor() { return color; }
     public void setColor(String color) { this.color = color == null ? "" : color.trim(); }
+
+    public String getBodyType() { return bodyType; }
+    public void setBodyType(String bodyType) { this.bodyType = bodyType == null ? "" : bodyType.trim(); }
+
+    public String getYearModel() { return yearModel; }
+    public void setYearModel(String yearModel) { this.yearModel = yearModel == null ? "" : yearModel.trim(); }
+
+    public String getEngineNo() { return engineNo; }
+    public void setEngineNo(String engineNo) { this.engineNo = engineNo == null ? "" : engineNo.trim(); }
+
+    public String getChassisNo() { return chassisNo; }
+    public void setChassisNo(String chassisNo) { this.chassisNo = chassisNo == null ? "" : chassisNo.trim(); }
+
+    public String getMvFileNo() { return mvFileNo; }
+    public void setMvFileNo(String mvFileNo) { this.mvFileNo = mvFileNo == null ? "" : mvFileNo.trim(); }
+
+    public String getFuelType() { return fuelType; }
+    public void setFuelType(String fuelType) { this.fuelType = fuelType == null ? "" : fuelType.trim(); }
+
+    public String getClassification() { return classification; }
+    public void setClassification(String classification) {
+        this.classification = classification == null ? "" : classification.trim();
+    }
 
     public boolean isActive() { return active; }
     public void setActive(boolean active) { this.active = active; }

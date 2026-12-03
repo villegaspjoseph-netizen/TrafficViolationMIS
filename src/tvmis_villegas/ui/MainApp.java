@@ -36,27 +36,19 @@ public class MainApp extends JFrame {
     private JLabel pageTitle;
     private final java.util.Map<String, NavButton> navButtons = new java.util.HashMap<>();
 
-    private static final Color NAVY = new Color(10, 30, 54);
-    private static final Color NAVY_DARK = new Color(6, 18, 33);
+    // Dark chrome keeps the deep-navy shell identity; accents and light
+    // surfaces come from the shared UiKit palette (design-system/tvmis/MASTER.md).
+    private static final Color NAVY = UiKit.NAVY;
     private static final Color SLATE = new Color(6, 16, 30);
-    private static final Color DASH_BG = new Color(6, 16, 30);
-    private static final Color ROYAL = new Color(37, 99, 235);
-    private static final Color ROYAL_HOVER = new Color(29, 78, 216);
-    private static final Color WHITE = Color.WHITE;
-    private static final Color OFFICIAL_PAPER = Color.WHITE;
-    private static final Color GRAY_BG = new Color(240, 243, 248);
-    private static final Color GRAY_LINE = new Color(222, 226, 232);
-    private static final Color TEXT_DARK = new Color(31, 41, 55);
-    private static final Color TEXT_MUTED = new Color(100, 116, 139);
-    private static final Color GREEN = new Color(16, 185, 129);
-    private static final Color RED = new Color(239, 68, 68);
-    private static final Color AMBER = new Color(245, 158, 11);
+    private static final Color DASH_BG = SLATE;
+    private static final Color WHITE = UiKit.WHITE;
+    private static final Color GRAY_BG = UiKit.GRAY_BG;
 
-    private static final Font FONT_BASE = new Font("Segoe UI", Font.PLAIN, 14);
-    private static final Font FONT_BOLD = new Font("Segoe UI", Font.BOLD, 14);
-    private static final Font FONT_TITLE = new Font("Segoe UI", Font.BOLD, 20);
-    private static final Font FONT_SMALL = new Font("Segoe UI", Font.PLAIN, 12);
-    private static final Font FONT_SMALL_B = new Font("Segoe UI", Font.BOLD, 12);
+    // Typography — Lato, matching every content panel.
+    private static final Font FONT_BASE = UiKit.lato(Font.PLAIN, 14f);
+    private static final Font FONT_BOLD = UiKit.lato(Font.BOLD, 14f);
+    private static final Font FONT_SMALL = UiKit.lato(Font.PLAIN, 12f);
+    private static final Font FONT_SMALL_B = UiKit.lato(Font.BOLD, 12f);
 
     public MainApp() {
         setTitle("TVMIS - Traffic Violation Management Information System");
@@ -84,7 +76,7 @@ public class MainApp extends JFrame {
         sidebar.add(Box.createRigidArea(new Dimension(0, 6)));
 
         JLabel appTitle = new JLabel("TVMIS");
-        appTitle.setFont(new Font("Segoe UI", Font.BOLD, 22));
+        appTitle.setFont(UiKit.lato(Font.BOLD, 22f));
         appTitle.setForeground(WHITE);
         appTitle.setAlignmentX(0.5f);
         sidebar.add(appTitle);
@@ -113,17 +105,12 @@ public class MainApp extends JFrame {
 
         Object[][] navItems = {
             {"Dashboard", "dashboard"},
-            {"Digital T.O.P", "digitop"},
-            {"Digital T.O.P Records", "digitoprecords"},
-            {"Violators", "violators"},
-            {"Vehicles", "vehicles"},
-            {"Violations", "violations"},
-            {"Payments", "payments"},
-            {"Records", "records"},
-            {"Archives", "archives"},
-            {"Personnel", "personnel"},
-            {"Reports", "reports"},
-            {"Settings", "settings"},
+            {"Traffic Apprehension Management", "unifiedviolators"},
+            {"Digital T.O.P. Generation", "digitop"},
+            {"Digital T.O.P. Records", "digitoprecords"},
+            {"Personnel Management", "personnelmanagement"},
+            {"Violation & Fine Management", "violationfine"},
+            {"Audit Logs", "auditlogs"},
             {"Logout", "logout"},
         };
 
@@ -189,18 +176,18 @@ public class MainApp extends JFrame {
         JPanel top = new JPanel(new BorderLayout(12, 8));
         top.setBackground(SLATE);
         top.setBorder(BorderFactory.createCompoundBorder(
-                BorderFactory.createMatteBorder(0, 0, 1, 0, new Color(56, 132, 255, 80)),
+                BorderFactory.createMatteBorder(0, 0, 1, 0, new Color(59, 130, 246, 80)),
                 new EmptyBorder(10, 16, 10, 16)));
 
         JPanel brand = new JPanel(new java.awt.FlowLayout(java.awt.FlowLayout.LEFT, 10, 0));
         brand.setBackground(SLATE);
         JLabel tvmisMark = new JLabel("TVMIS");
-        tvmisMark.setFont(new Font("Segoe UI", Font.BOLD, 18));
+        tvmisMark.setFont(UiKit.lato(Font.BOLD, 18f));
         tvmisMark.setForeground(WHITE);
         brand.add(tvmisMark);
 
         pageTitle = new JLabel("Dashboard");
-        pageTitle.setFont(new Font("Segoe UI", Font.BOLD, 15));
+        pageTitle.setFont(UiKit.lato(Font.BOLD, 15f));
         pageTitle.setForeground(WHITE);
 
         clockLabel = new JLabel();
@@ -221,17 +208,15 @@ public class MainApp extends JFrame {
 
         DashboardPanel dashboard = new DashboardPanel();
         content.add(dashboard, "dashboard");
+        content.add(new UnifiedViolatorVehiclePanel(), "unifiedviolators");
         content.add(new DigitalTopPanel(), "digitop");
-        content.add(new DigitalTopRecordsPanel(), "digitoprecords");
-        content.add(new ViolatorsPanel(), "violators");
-        content.add(new VehiclePanel(), "vehicles");
-        content.add(new ViolationsPanel(), "violations");
-        content.add(new PaymentsPanel(), "payments");
-        content.add(new RecordsPanel(), "records");
-        content.add(new ArchivesPanel(), "archives");
-        content.add(new PersonnelPanel(), "personnel");
-        content.add(new ReportsPanel(), "reports");
-        content.add(new SettingsPanel(), "settings");
+        DigitalTopRecordsPanel digitopRecords = new DigitalTopRecordsPanel();
+        digitopRecords.setNavigator(() -> navigateTo("digitop"));
+        content.add(digitopRecords, "digitoprecords");
+        content.add(new RecordsManagementPanel(), "recordsmanagement");
+        content.add(new PersonnelManagementPanel(), "personnelmanagement");
+        content.add(new ViolationFineManagementPanel(), "violationfine");
+        content.add(new AuditLogsPanel(), "auditlogs");
 
         root.add(content, BorderLayout.CENTER);
 
@@ -258,17 +243,13 @@ public class MainApp extends JFrame {
         Session s = Session.getInstance();
         switch (target) {
             case "dashboard": return true;
-            case "digitop": return s.isAdministrator() || s.isFieldOfficer() || s.isEnforcer() || s.isPoliceDeputizedAgent();
-            case "digitoprecords": return s.isAdministrator() || s.isFieldOfficer() || s.isEnforcer() || s.isPoliceDeputizedAgent();
-            case "violators": return s.isAdministrator() || s.isFieldOfficer() || s.isEnforcer() || s.isPoliceDeputizedAgent();
-            case "vehicles":  return s.isAdministrator() || s.isFieldOfficer();
-            case "violations": return s.isAdministrator() || s.isFieldOfficer() || s.isEnforcer() || s.isPoliceDeputizedAgent();
-            case "payments": return s.isAdministrator() || s.isFieldOfficer();
-            case "records": return true;
-            case "archives": return s.isAdministrator();
-            case "personnel": return s.isAdministrator();
-            case "reports": return s.isAdministrator();
-            case "settings": return s.isAdministrator();
+            case "unifiedviolators": return s.isAdministrator() || s.isFieldOfficer() || s.isEnforcer();
+            case "digitop": return s.isAdministrator() || s.isFieldOfficer() || s.isEnforcer();
+            case "digitoprecords": return s.isAdministrator() || s.isFieldOfficer() || s.isEnforcer() || s.isRegionalPersonnel();
+            case "recordsmanagement": return s.isAdministrator();
+            case "personnelmanagement": return s.isAdministrator();
+            case "violationfine": return s.isAdministrator();
+            case "auditlogs": return s.isAdministrator();
             case "logout": return true;
             default: return true;
         }
@@ -282,11 +263,20 @@ public class MainApp extends JFrame {
      * Switches the content card and keeps the dark-blue homepage frame in sync.
      * Shared by the sidebar and the dashboard Quick Actions.
      */
-    private void navigateTo(String target) {
+    /** Switches the content card. Called by panels and sidebar. */
+    public void navigateTo(String target) {
         if (target == null) {
             return;
         }
+        Session.getInstance().touch(); // user activity resets the inactivity clock
         if ("logout".equals(target)) {
+            int confirm = javax.swing.JOptionPane.showConfirmDialog(this,
+                    "Are you sure you want to log out?", "Confirm Logout",
+                    javax.swing.JOptionPane.YES_NO_OPTION,
+                    javax.swing.JOptionPane.QUESTION_MESSAGE);
+            if (confirm != javax.swing.JOptionPane.YES_OPTION) {
+                return;
+            }
             Session.getInstance().logout();
             new login().setVisible(true);
             dispose();
@@ -311,6 +301,16 @@ public class MainApp extends JFrame {
         Timer t = new Timer(1000, e -> {
             LocalDateTime now = LocalDateTime.now();
             label.setText(now.format(DateTimeFormatter.ofPattern("EEEE, MMM dd, yyyy  hh:mm:ss a")));
+            if (Session.getInstance().isExpired()) {
+                ((Timer) e.getSource()).stop();
+                javax.swing.JOptionPane.showMessageDialog(MainApp.this,
+                    "Session expired due to inactivity ("
+                        + Session.getInactivityTimeoutMinutes() + " minutes). Please sign in again.",
+                    "Session expired", javax.swing.JOptionPane.INFORMATION_MESSAGE);
+                Session.getInstance().logout();
+                new login().setVisible(true);
+                dispose();
+            }
         });
         t.start();
     }
@@ -387,9 +387,9 @@ public class MainApp extends JFrame {
             int w = getWidth();
             int h = getHeight();
             if (active) {
-                g2.setColor(new Color(37, 99, 235, 95));
+                g2.setColor(new Color(30, 64, 175, 95));
                 g2.fillRoundRect(0, 0, w - 1, h - 1, 10, 10);
-                g2.setColor(new Color(56, 132, 255));
+                g2.setColor(new Color(59, 130, 246));
                 g2.fillRoundRect(0, 9, 3, h - 18, 3, 3);
             } else if (hovering) {
                 g2.setColor(new Color(255, 255, 255, 18));

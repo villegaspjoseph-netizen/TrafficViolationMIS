@@ -14,6 +14,12 @@ public class Session {
     private String fullName;
     private String roleName;
 
+    /** Last recorded user-activity timestamp (millis). Zero when not logged in. */
+    private long lastActivity;
+
+    /** Default inactivity timeout: 30 minutes. */
+    public static final long INACTIVITY_TIMEOUT_MS = 30L * 60 * 1000;
+
     private Session() {
     }
 
@@ -38,6 +44,7 @@ public class Session {
         this.username = username;
         this.fullName = fullName;
         this.roleName = roleName;
+        this.lastActivity = System.currentTimeMillis();
     }
 
     public void logout() {
@@ -49,6 +56,26 @@ public class Session {
     public String getUsername() { return username; }
     public String getFullName() { return fullName; }
     public String getRoleName() { return roleName; }
+
+    /** Call on any user-initiated action so the inactivity clock resets. */
+    public void touch() {
+        if (isLoggedIn()) {
+            this.lastActivity = System.currentTimeMillis();
+        }
+    }
+
+    /** True when logged in and no activity has been recorded within the timeout window. */
+    public boolean isExpired() {
+        return isLoggedIn()
+                && (System.currentTimeMillis() - lastActivity) > INACTIVITY_TIMEOUT_MS;
+    }
+
+    public long getLastActivity() { return lastActivity; }
+
+    /** Timeout window in minutes (default 30). */
+    public static long getInactivityTimeoutMinutes() {
+        return INACTIVITY_TIMEOUT_MS / (60L * 1000L);
+    }
 
     public boolean isAdministrator() {
         return "Administrator".equalsIgnoreCase(roleName);
@@ -65,10 +92,13 @@ public class Session {
                 || "LTO Enforcer".equalsIgnoreCase(roleName);
     }
 
-    public boolean isPoliceDeputizedAgent() {
-        // "Deputized Police Officer" (schema) and "Police Deputized Agent"
-        // (live data) refer to the same role.
-        return "Deputized Police Officer".equalsIgnoreCase(roleName)
-                || "Police Deputized Agent".equalsIgnoreCase(roleName);
+    /** Agent = any non-administrator enforcement role (Field Officer or Enforcer). */
+    public boolean isAgent() {
+        return !isAdministrator() && (isFieldOfficer() || isEnforcer());
+    }
+
+    /** Regional personnel role — can view records per assigned permissions. */
+    public boolean isRegionalPersonnel() {
+        return "LTO REGIONAL PERSONNEL".equalsIgnoreCase(roleName);
     }
 }

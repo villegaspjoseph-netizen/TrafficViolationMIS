@@ -1,11 +1,8 @@
 package tvmis_villegas.ui;
 
 import java.awt.BorderLayout;
-import java.awt.Color;
 import java.awt.Dimension;
 import java.awt.Font;
-import java.awt.event.ActionEvent;
-import java.awt.event.ActionListener;
 import java.sql.Timestamp;
 import java.text.SimpleDateFormat;
 import java.util.List;
@@ -16,17 +13,19 @@ import javax.swing.JOptionPane;
 import javax.swing.JPanel;
 import javax.swing.JScrollPane;
 import javax.swing.JTable;
-import javax.swing.JTextArea;
+import javax.swing.JTextPane;
 import javax.swing.JTextField;
-import javax.swing.SwingConstants;
 import javax.swing.border.EmptyBorder;
 import javax.swing.event.DocumentListener;
 import javax.swing.table.DefaultTableModel;
 import javax.swing.table.TableRowSorter;
 import tvmis_villegas.model.Session;
 import tvmis_villegas.model.TopPermit;
+import tvmis_villegas.model.Violation;
 import tvmis_villegas.service.ServiceFactory;
 import tvmis_villegas.service.TopPermitService;
+import tvmis_villegas.service.ViolationService;
+import tvmis_villegas.ui.UiKit;
 
 /**
  * Digital T.O.P Records panel.
@@ -37,25 +36,8 @@ public class DigitalTopRecordsPanel extends JPanel {
 
     private static final long serialVersionUID = 1L;
 
-    private static final Color NAVY = new Color(14, 42, 71);
-    private static final Color ROYAL = new Color(37, 99, 235);
-    private static final Color WHITE = Color.WHITE;
-    private static final Color OFFICIAL_PAPER = Color.WHITE;
-    private static final Color GRAY_BG = new Color(240, 243, 248);
-    private static final Color GRAY_LINE = new Color(222, 226, 232);
-    private static final Color TEXT_DARK = new Color(31, 41, 55);
-    private static final Color TEXT_MUTED = new Color(100, 116, 139);
-    private static final Color SLATE_800 = new Color(30, 41, 59);
-    private static final Color GREEN = new Color(16, 185, 129);
-    private static final Color RED = new Color(239, 68, 68);
-    private static final Color AMBER = new Color(245, 158, 11);
-
-    private static final Font FONT_BASE = new Font("Segoe UI", Font.PLAIN, 13);
-    private static final Font FONT_BOLD = new Font("Segoe UI", Font.BOLD, 13);
-    private static final Font FONT_SMALL = new Font("Segoe UI", Font.PLAIN, 11);
-    private static final Font FONT_SMALL_B = new Font("Segoe UI", Font.BOLD, 11);
-
     private TopPermitService dao = ServiceFactory.getTopPermitService();
+    private final ViolationService vioDao = ServiceFactory.getViolationService();
     private SimpleDateFormat sdf = new SimpleDateFormat("yyyy-MM-dd HH:mm");
 
     private JTextField txtSearch;
@@ -63,56 +45,52 @@ public class DigitalTopRecordsPanel extends JPanel {
     private DefaultTableModel model;
     private TableRowSorter<DefaultTableModel> sorter;
 
+    /** Callback from MainApp to navigate to the Digital T.O.P. card. */
+    private java.lang.Runnable onGenerateTop;
+
     public DigitalTopRecordsPanel() {
-        setBackground(GRAY_BG);
+        setBackground(UiKit.GRAY_BG);
         setLayout(new BorderLayout(10, 10));
         setBorder(new EmptyBorder(12, 12, 12, 12));
 
         // ============ HEADER ============
         JPanel header = new JPanel(new BorderLayout(10, 0));
-        header.setBackground(GRAY_BG);
+        header.setBackground(UiKit.GRAY_BG);
         header.setBorder(new EmptyBorder(0, 0, 10, 0));
 
         JLabel title = new JLabel("Digital T.O.P Records");
-        title.setFont(new Font("Segoe UI", Font.BOLD, 18));
-        title.setForeground(TEXT_DARK);
+        title.setFont(UiKit.lato(Font.BOLD, 18f));
+        title.setForeground(UiKit.TEXT_DARK);
         header.add(title, BorderLayout.WEST);
 
         JLabel subtitle = new JLabel("All saved Temporary Operator's Permit records");
-        subtitle.setFont(FONT_SMALL);
-        subtitle.setForeground(TEXT_MUTED);
+        subtitle.setFont(UiKit.lato(Font.PLAIN, 11f));
+        subtitle.setForeground(UiKit.TEXT_MUTED);
         header.add(subtitle, BorderLayout.SOUTH);
 
-        add(header, BorderLayout.NORTH);
-
-        // ============ SEARCH BAR ============
+        // ============ SEARCH BAR (fixed-height row) ============
         JPanel searchBar = new JPanel(new BorderLayout(8, 0));
-        searchBar.setBackground(GRAY_BG);
-        searchBar.setBorder(new EmptyBorder(0, 0, 10, 0));
+        searchBar.setBackground(UiKit.GRAY_BG);
+        searchBar.setBorder(new EmptyBorder(0, 0, 6, 0));
 
-        JLabel searchIcon = new JLabel("⌕"); // magnifying glass-ish
-        searchIcon.setFont(new Font("Segoe UI Symbol", Font.PLAIN, 14));
-        searchIcon.setForeground(TEXT_MUTED);
-        searchBar.add(searchIcon, BorderLayout.WEST);
-
-        txtSearch = new JTextField();
-        txtSearch.setFont(FONT_BASE);
-        txtSearch.setPreferredSize(new Dimension(320, 34));
-        txtSearch.setBorder(BorderFactory.createCompoundBorder(
-            BorderFactory.createLineBorder(GRAY_LINE, 1),
-            new EmptyBorder(4, 8, 4, 8)));
+        txtSearch = UiKit.field("Search by permit number, violator, license, or plate...");
+        txtSearch.setColumns(30);
         txtSearch.setToolTipText("Search by permit number, violator name, license no., or plate no.");
-        searchBar.add(txtSearch, BorderLayout.CENTER);
 
-        JButton btnRefresh = styleBtn("Refresh", false);
-        btnRefresh.setPreferredSize(new Dimension(100, 34));
+        JButton btnRefresh = UiKit.ghostButton("Refresh");
+        searchBar.add(txtSearch, BorderLayout.CENTER);
         searchBar.add(btnRefresh, BorderLayout.EAST);
 
-        add(searchBar, BorderLayout.CENTER);
+        // Header + search stack at NORTH; the table absorbs remaining height.
+        JPanel top = new JPanel(new BorderLayout(0, 0));
+        top.setBackground(UiKit.GRAY_BG);
+        top.add(header, BorderLayout.NORTH);
+        top.add(searchBar, BorderLayout.CENTER);
+        add(top, BorderLayout.NORTH);
 
         // ============ TABLE ============
-        String[] cols = {"Permit No.", "Violator", "License No.", "Plate No.", "File No.",
-                         "Apprehension Date", "Time", "Redemption Office", "Created"};
+        String[] cols = {"Permit No.", "Payment Ref.", "Violator", "Plate No.",
+                         "Violations", "Total Fine", "Date", "Payment Status", "Created"};
         model = new DefaultTableModel(cols, 0) {
             @Override
             public boolean isCellEditable(int r, int c) {
@@ -120,48 +98,33 @@ public class DigitalTopRecordsPanel extends JPanel {
             }
         };
         table = new JTable(model);
-        table.setFont(FONT_BASE);
-        table.setRowHeight(30);
-        table.getTableHeader().setFont(FONT_SMALL_B);
-        table.getTableHeader().setBackground(NAVY);
-        table.getTableHeader().setForeground(WHITE);
-        table.setSelectionBackground(new Color(226, 239, 255));
-        table.setSelectionForeground(TEXT_DARK);
-        table.setIntercellSpacing(new Dimension(0, 0));
-        table.setShowHorizontalLines(false);
-        table.setShowVerticalLines(false);
-        table.setRowSelectionAllowed(true);
-
-        // Center align numeric/date columns
-        for (int i = 0; i < table.getColumnCount(); i++) {
-            table.getColumnModel().getColumn(i).setCellRenderer(
-                new CenteredRenderer());
-        }
-
+        UiKit.styleTable(table);   // Lato 13, rowHeight 32, navy header, zebra striping, center-aligned cells
         sorter = new TableRowSorter<>(model);
         table.setRowSorter(sorter);
 
         JScrollPane scroll = new JScrollPane(table);
         scroll.setBorder(BorderFactory.createCompoundBorder(
-            BorderFactory.createLineBorder(GRAY_LINE, 1),
+            BorderFactory.createLineBorder(UiKit.GRAY_LINE, 1),
             new EmptyBorder(2, 2, 2, 2)));
         scroll.getVerticalScrollBar().setUnitIncrement(16);
         add(scroll, BorderLayout.CENTER);
 
         // ============ ACTIONS ============
         JPanel actions = new JPanel(new java.awt.FlowLayout(java.awt.FlowLayout.RIGHT, 8, 0));
-        actions.setBackground(GRAY_BG);
+        actions.setBackground(UiKit.GRAY_BG);
         actions.setBorder(new EmptyBorder(8, 0, 0, 0));
 
-        JButton btnDelete = styleBtn("Delete Selected", true);
-        btnDelete.setPreferredSize(new Dimension(120, 34));
-        btnDelete.addActionListener(e -> deleteSelected());
-
-        JButton btnView = styleBtn("View Details", false);
-        btnView.setPreferredSize(new Dimension(110, 34));
+        JButton btnView = UiKit.ghostButton("View Details");
         btnView.addActionListener(e -> viewSelected());
 
+        JButton btnGenerateTop = UiKit.primaryButton("Generate T.O.P.");
+        btnGenerateTop.addActionListener(e -> generateTopFromSelected());
+
+        JButton btnDelete = UiKit.dangerButton("Delete Selected");
+        btnDelete.addActionListener(e -> deleteSelected());
+
         actions.add(btnView);
+        actions.add(btnGenerateTop);
         actions.add(btnDelete);
         add(actions, BorderLayout.SOUTH);
 
@@ -177,28 +140,45 @@ public class DigitalTopRecordsPanel extends JPanel {
         loadTable();
     }
 
+    /** Sets the navigation callback used by the "Generate T.O.P." button. */
+    public void setNavigator(java.lang.Runnable navigate) {
+        this.onGenerateTop = navigate;
+    }
+
     private void loadTable() {
         model.setRowCount(0);
         List<TopPermit> list = dao.findAll(); // already ordered by created_at DESC
         for (TopPermit p : list) {
             String dateStr = p.getApprehensionDate() != null
                 ? sdf.format(p.getApprehensionDate()) : "-";
-            String timeStr = p.getApprehensionTime() != null
-                ? p.getApprehensionTime().toString() : "-";
             String createdStr = p.getCreatedAt() != null
                 ? sdf.format(p.getCreatedAt()) : "-";
 
+            List<Object[]> vios = dao.listViolations(p.getTopPermitId());
+            double totalFine = 0;
+            StringBuilder viosSb = new StringBuilder();
+            for (Object[] v : vios) {
+                if (viosSb.length() > 0) viosSb.append("; ");
+                viosSb.append(v[0]).append(" (");
+                viosSb.append(v[1] == null ? "?" : v[1]).append(")");
+                if (v[2] != null) totalFine += ((java.math.BigDecimal) v[2]).doubleValue();
+            }
+
+            String payRef = p.getPaymentReference();
+            String payStatus = p.getPaymentStatus();
+            if (payStatus == null || payStatus.isEmpty()) payStatus = "UNPAID";
+
             model.addRow(new Object[] {
                 p.getPermitNumber(),
+                payRef.isEmpty() ? "\u2014" : payRef,
                 p.getLastName() + ", " + p.getFirstName()
                     + (p.getMiddleName() != null && !p.getMiddleName().isEmpty()
                         ? " " + p.getMiddleName() : ""),
-                p.getLicenseNumber(),
                 p.getPlateNo(),
-                p.getFileNo(),
+                viosSb.length() > 0 ? viosSb.toString() : "\u2014",
+                totalFine > 0 ? String.format("₱%.2f", totalFine) : "₱0.00",
                 dateStr,
-                timeStr,
-                p.getRedemptionOffice(),
+                payStatus,
                 createdStr
             });
         }
@@ -210,7 +190,7 @@ public class DigitalTopRecordsPanel extends JPanel {
             sorter.setRowFilter(null);
         } else {
             sorter.setRowFilter(
-                javax.swing.RowFilter.regexFilter("(?i)" + text, 0, 1, 2, 3, 4, 7));
+                javax.swing.RowFilter.regexFilter("(?i)" + text, 0, 1, 2, 3, 4, 5, 6, 7, 8));
         }
     }
 
@@ -240,47 +220,68 @@ public class DigitalTopRecordsPanel extends JPanel {
 
         StringBuilder sb = new StringBuilder();
         sb.append("<html><body style='font-family:Segoe UI;font-size:13px;'>");
-        sb.append("<b>Permit No.:</b> ").append(p.getPermitNumber()).append("<br>");
-        sb.append("<b>Violator:</b> ").append(p.getLastName()).append(", ")
-            .append(p.getFirstName());
-        if (p.getMiddleName() != null && !p.getMiddleName().isEmpty()) {
-            sb.append(" ").append(p.getMiddleName());
+        sb.append("<b>Permit No.:</b> ").append(nullSafe(p.getPermitNumber())).append("<br>");
+        sb.append("<b>Violator:</b> ").append(nullSafe(p.getLastName())).append(", ")
+            .append(nullSafe(p.getFirstName()));
+        if (nullSafe(p.getMiddleName()).length() > 0) {
+            sb.append(" ").append(nullSafe(p.getMiddleName()));
         }
         sb.append("<br>");
-        sb.append("<b>Address:</b> ").append(p.getAddress()).append("<br>");
-        sb.append("<b>License Type:</b> ").append(p.getLicenseType()).append("<br>");
-        sb.append("<b>License No.:</b> ").append(p.getLicenseNumber()).append("<br>");
-        sb.append("<b>License Other:</b> ").append(p.getLicenseOther()).append("<br>");
-        sb.append("<b>Plate No.:</b> ").append(p.getPlateNo()).append("<br>");
-        sb.append("<b>File No.:</b> ").append(p.getFileNo()).append("<br>");
-        sb.append("<b>Make and Type:</b> ").append(p.getMakeAndType()).append("<br>");
-        sb.append("<b>Engine No.:</b> ").append(p.getEngineNo()).append("<br>");
-        sb.append("<b>Chassis No.:</b> ").append(p.getChassisNo()).append("<br>");
-        sb.append("<b>Registered Owner:</b> ").append(p.getRegisteredOwner()).append("<br>");
-        sb.append("<b>Owner Address:</b> ").append(p.getOwnerAddress()).append("<br>");
-        sb.append("<b>Place of Apprehension:</b> ").append(p.getPlaceApprehension()).append("<br>");
-        sb.append("<b>Date:</b> ").append(p.getApprehensionDate()).append("<br>");
-        sb.append("<b>Time:</b> ").append(p.getApprehensionTime()).append("<br>");
-        sb.append("<b>Confiscated Items:</b> ").append(p.getConfiscatedItems()).append("<br>");
-        sb.append("<b>Redemption Office:</b> ").append(p.getRedemptionOffice()).append("<br>");
-        sb.append("<b>Officer:</b> ").append(p.getOfficerName()).append("<br>");
-        sb.append("<b>Dep. ID No.:</b> ").append(p.getDepIdNo()).append("<br>");
-        sb.append("<b>Unit/Station:</b> ").append(p.getUnitStation()).append("<br>");
-        sb.append("<b>Notes:</b> ").append(p.getNotesRemarks()).append("<br>");
-        sb.append("<b>Created:</b> ").append(p.getCreatedAt()).append("<br>");
+        sb.append("<b>Address:</b> ").append(nullSafe(p.getAddress())).append("<br>");
+        sb.append("<b>License Type:</b> ").append(nullSafe(p.getLicenseType())).append("<br>");
+        sb.append("<b>License No.:</b> ").append(nullSafe(p.getLicenseNumber())).append("<br>");
+        sb.append("<b>License Other:</b> ").append(nullSafe(p.getLicenseOther())).append("<br>");
+        sb.append("<b>Plate No.:</b> ").append(nullSafe(p.getPlateNo())).append("<br>");
+        sb.append("<b>File No.:</b> ").append(nullSafe(p.getFileNo())).append("<br>");
+        sb.append("<b>Make and Type:</b> ").append(nullSafe(p.getMakeAndType())).append("<br>");
+        sb.append("<b>Engine No.:</b> ").append(nullSafe(p.getEngineNo())).append("<br>");
+        sb.append("<b>Chassis No.:</b> ").append(nullSafe(p.getChassisNo())).append("<br>");
+        sb.append("<b>Registered Owner:</b> ").append(nullSafe(p.getRegisteredOwner())).append("<br>");
+        sb.append("<b>Owner Address:</b> ").append(nullSafe(p.getOwnerAddress())).append("<br>");
+        sb.append("<b>Place of Apprehension:</b> ").append(nullSafe(p.getPlaceApprehension())).append("<br>");
+        sb.append("<b>Date:</b> ").append(nullSafe(p.getApprehensionDate())).append("<br>");
+        sb.append("<b>Time:</b> ").append(nullSafe(p.getApprehensionTime())).append("<br>");
+        sb.append("<b>Confiscated Items:</b> ").append(nullSafe(p.getConfiscatedItems())).append("<br>");
+        sb.append("<b>Redemption Office:</b> ").append(nullSafe(p.getRedemptionOffice())).append("<br>");
+        sb.append("<b>Officer:</b> ").append(nullSafe(p.getOfficerName())).append("<br>");
+        sb.append("<b>Dep. ID No.:</b> ").append(nullSafe(p.getDepIdNo())).append("<br>");
+        sb.append("<b>Unit/Station:</b> ").append(nullSafe(p.getUnitStation())).append("<br>");
+        sb.append("<b>Notes:</b> ").append(nullSafe(p.getNotesRemarks())).append("<br>");
+        sb.append("<b>Created:</b> ").append(nullSafe(p.getCreatedAt())).append("<br>");
+        sb.append("<b>Payment Reference:</b> ").append(nullSafe(p.getPaymentReference())).append("<br>");
+        sb.append("<b>Payment Status:</b> ").append(nullSafe(p.getPaymentStatus())).append("<br>");
+        sb.append("<br><b>Violations:</b><br>");
+        List<Object[]> vios = dao.listViolations(p.getTopPermitId());
+        if (vios.isEmpty()) {
+            sb.append("None recorded.<br>");
+        } else {
+            sb.append("<table border='0' cellpadding='2' cellspacing='0'>");
+            double total = 0;
+            for (Object[] v : vios) {
+                String code = String.valueOf(v[0]);
+                String desc = v[1] == null ? "—" : String.valueOf(v[1]);
+                double fine = v[2] == null ? 0 : ((java.math.BigDecimal) v[2]).doubleValue();
+                total += fine;
+                sb.append("<tr><td style='padding-right:10px'><b>").append(code).append("</b></td>")
+                    .append("<td style='padding-right:10px'>").append(desc).append("</td>")
+                    .append("<td style='text-align:right'>₱ ").append(String.format("%.2f", fine)).append("</td></tr>");
+            }
+            sb.append("<tr><td></td><td><b>Total</b></td><td style='text-align:right'><b>₱ ")
+                .append(String.format("%.2f", total)).append("</b></td></tr>");
+            sb.append("</table>");
+        }
         sb.append("</body></html>");
 
-        JTextArea area = new JTextArea(sb.toString().replace("<html><body style='font-family:Segoe UI;font-size:13px;'>", ""));
-        area.setFont(new Font("Segoe UI", Font.PLAIN, 12));
-        area.setEditable(false);
-        area.setLineWrap(true);
-        area.setWrapStyleWord(true);
-        area.setBackground(WHITE);
-        area.setBorder(BorderFactory.createEmptyBorder(10, 10, 10, 10));
-        JScrollPane areaScroll = new JScrollPane(area);
+        JTextPane pane = new JTextPane();
+        pane.setContentType("text/html");
+        pane.setText(sb.toString());
+        pane.setEditable(false);
+        pane.setBackground(UiKit.WHITE);
+        pane.setBorder(BorderFactory.createEmptyBorder(10, 10, 10, 10));
+        JScrollPane areaScroll = new JScrollPane(pane);
         areaScroll.setPreferredSize(new Dimension(560, 420));
         JOptionPane.showMessageDialog(this, areaScroll,
-            "T.O.P Record Details - " + p.getPermitNumber(),
+            "T.O.P Record Details - " + nullSafe(p.getPermitNumber()),
             JOptionPane.PLAIN_MESSAGE);
     }
 
@@ -307,21 +308,11 @@ public class DigitalTopRecordsPanel extends JPanel {
         TopPermit p = dao.findByPermitNumber(permitNo);
         if (p != null) {
             // Delete violations first (FK), then permit
-            try {
-                java.sql.Connection conn = tvmis_villegas.db.DatabaseConnection.getConnection();
-                java.sql.PreparedStatement ps = conn.prepareStatement(
-                    "DELETE FROM top_violations WHERE top_permit_id = ?");
-                ps.setInt(1, p.getTopPermitId());
-                ps.executeUpdate();
-                ps = conn.prepareStatement(
-                    "DELETE FROM top_permits WHERE top_permit_id = ?");
-                ps.setInt(1, p.getTopPermitId());
-                ps.executeUpdate();
-                conn.close();
-            } catch (Exception ex) {
-                ex.printStackTrace();
+            boolean ok = dao.deleteViolations(p.getTopPermitId())
+                && dao.delete(p.getTopPermitId());
+            if (!ok) {
                 JOptionPane.showMessageDialog(this,
-                    "Delete failed: " + ex.getMessage(), "Error",
+                    "Delete failed.", "Error",
                     JOptionPane.ERROR_MESSAGE);
                 return;
             }
@@ -333,38 +324,51 @@ public class DigitalTopRecordsPanel extends JPanel {
         }
     }
 
-    private JButton styleBtn(String text, boolean primary) {
-        JButton b = new JButton(text);
-        b.setFont(FONT_SMALL_B);
-        b.setFocusPainted(false);
-        b.setBorderPainted(false);
-        b.setMargin(new java.awt.Insets(5, 14, 5, 14));
-        b.setCursor(new java.awt.Cursor(java.awt.Cursor.HAND_CURSOR));
-        if (primary) {
-            b.setBackground(ROYAL);
-            b.setForeground(WHITE);
-        } else {
-            b.setBackground(new Color(30, 41, 59, 120));
-            b.setForeground(WHITE);
-            b.setBorder(BorderFactory.createLineBorder(new Color(30, 41, 59), 1));
+    /** Generates a Digital T.O.P. from the selected violation record and navigates to Panel 4. */
+    private void generateTopFromSelected() {
+        int modelRow = getSelectedRow();
+        if (modelRow < 0) {
+            javax.swing.JOptionPane.showMessageDialog(this,
+                "Please select a record to generate a T.O.P.", "No Selection",
+                javax.swing.JOptionPane.INFORMATION_MESSAGE);
+            return;
         }
-        b.addMouseListener(new java.awt.event.MouseAdapter() {
-            public void mouseEntered(java.awt.event.MouseEvent e) {
-                b.setBackground(primary ? new Color(29, 78, 216) : new Color(30, 41, 59));
-            }
-            public void mouseExited(java.awt.event.MouseEvent e) {
-                b.setBackground(primary ? ROYAL : new Color(30, 41, 59, 120));
-            }
-        });
-        return b;
+        String permitNo = (String) model.getValueAt(modelRow, 0);
+        TopPermit p = dao.findByPermitNumber(permitNo);
+        if (p == null) {
+            javax.swing.JOptionPane.showMessageDialog(this,
+                "Record not found.", "Error",
+                javax.swing.JOptionPane.ERROR_MESSAGE);
+            return;
+        }
+        // Look up the violation(s) linked to this TopPermit record
+        List<Object[]> vios = dao.listViolations(p.getTopPermitId());
+        if (vios == null || vios.isEmpty()) {
+            javax.swing.JOptionPane.showMessageDialog(this,
+                "No violation linked to this record. Cannot generate T.O.P.", "No Violation",
+                javax.swing.JOptionPane.INFORMATION_MESSAGE);
+            return;
+        }
+        // Use the first violation's ID to auto-populate Panel 4
+        Integer violationId = null;
+        try {
+            violationId = ((java.math.BigDecimal) vios.get(0)[0]).intValue();
+        } catch (Exception ex) {
+            // Try as Integer directly
+            violationId = ((Number) vios.get(0)[0]).intValue();
+        }
+        ViolationContext.selectedViolationId = violationId;
+        if (onGenerateTop != null) {
+            onGenerateTop.run();
+        } else {
+            javax.swing.JOptionPane.showMessageDialog(this,
+                "Navigation not configured.", "Error",
+                javax.swing.JOptionPane.ERROR_MESSAGE);
+        }
     }
 
-    /**
-     * Centered cell renderer.
-     */
-    private static class CenteredRenderer extends javax.swing.table.DefaultTableCellRenderer {
-        CenteredRenderer() {
-            setHorizontalAlignment(SwingConstants.CENTER);
-        }
+    /** Returns "-" when value is null, otherwise the string value (null-safe). */
+    private static String nullSafe(Object v) {
+        return v == null ? "\u2014" : String.valueOf(v);
     }
 }

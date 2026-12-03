@@ -1,0 +1,19 @@
+# Normalize line endings to avoid LF/CRLF noise on Windows
+* text=auto
+
+# Java sources
+*.java text diff=java
+
+# SQL schema
+*.sql text
+
+# XML / properties / markdown
+*.xml text
+*.properties text
+*.md text
+
+# Binaries — do not touch
+*.jar binary
+*.class binary
+*.png binary
+*.ttf binary

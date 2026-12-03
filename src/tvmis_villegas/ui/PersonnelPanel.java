@@ -1,10 +1,7 @@
 package tvmis_villegas.ui;
 
 import java.awt.BorderLayout;
-import java.awt.Color;
-import java.awt.Font;
 import java.util.List;
-import javax.swing.BorderFactory;
 import javax.swing.JButton;
 import javax.swing.JComboBox;
 import javax.swing.JLabel;
@@ -26,15 +23,6 @@ import tvmis_villegas.model.Role;
 public class PersonnelPanel extends JPanel {
 
     private static final long serialVersionUID = 1L;
-    private static final Color NAVY = new Color(14, 42, 71);
-    private static final Color ROYAL = new Color(37, 99, 235);
-    private static final Color WHITE = Color.WHITE;
-    private static final Color OFFICIAL_PAPER = Color.WHITE;
-    private static final Color GRAY_BG = new Color(240, 243, 248);
-    private static final Color GRAY_LINE = new Color(222, 226, 232);
-    private static final Color TEXT_DARK = new Color(31, 41, 55);
-    private static final Font FONT_BASE = new Font("Segoe UI", Font.PLAIN, 14);
-    private static final Font FONT_BOLD = new Font("Segoe UI", Font.BOLD, 14);
 
     private JTable table;
     private DefaultTableModel model;
@@ -51,36 +39,37 @@ public class PersonnelPanel extends JPanel {
             return;
         }
 
-        setBackground(GRAY_BG);
+        setBackground(UiKit.GRAY_BG);
         setLayout(new BorderLayout(10, 10));
         setBorder(new EmptyBorder(10, 10, 10, 10));
 
         JLabel title = new JLabel("Personnel Management");
-        title.setFont(new Font("Segoe UI", Font.BOLD, 18));
-        title.setForeground(TEXT_DARK);
+        title.setFont(UiKit.F_TITLE);
+        title.setForeground(UiKit.TEXT_DARK);
         title.setBorder(new EmptyBorder(0, 0, 10, 0));
         add(title, BorderLayout.NORTH);
 
-        JPanel form = card();
+        JPanel form = UiKit.card();
         form.setLayout(new java.awt.GridLayout(2, 6, 8, 8));
 
-        txtName = field("Full Name");
-        txtContact = field("Contact Number");
-        txtAddress = field("Address");
-        txtPosition = field("Position");
-        txtUsername = field("Username");
-        txtPassword = field("Password");
+        txtName = UiKit.field("Full Name");
+        txtContact = UiKit.field("Contact Number");
+        txtAddress = UiKit.field("Address");
+        txtPosition = UiKit.field("Position");
+        txtUsername = UiKit.field("Username");
+        txtPassword = UiKit.field("Password");
 
         cmbRole = new JComboBox<>();
         try {
             List<tvmis_villegas.model.Role> roles = rdao.findAll();
             for (tvmis_villegas.model.Role r : roles) cmbRole.addItem(r.getRoleName());
         } catch (Exception e) {}
+        UiKit.setFieldHeight(cmbRole);
 
-        JButton btnSave = primaryButton("Save Personnel");
-        JButton btnClear = ghostButton("Clear");
-        JButton btnToggle = dangerButton("Deactivate");
-        JButton btnReset = ghostButton("Reset Password");
+        JButton btnSave = UiKit.primaryButton("Save Personnel");
+        JButton btnClear = UiKit.ghostButton("Clear");
+        JButton btnToggle = UiKit.dangerButton("Deactivate");
+        JButton btnReset = UiKit.ghostButton("Reset Password");
 
         form.add(txtName);
         form.add(txtContact);
@@ -88,7 +77,7 @@ public class PersonnelPanel extends JPanel {
         form.add(txtPosition);
         form.add(txtUsername);
         form.add(txtPassword);
-        form.add(new JLabel("Role:"));
+        form.add(UiKit.label("Role:"));
         form.add(cmbRole);
         form.add(btnSave);
         form.add(btnClear);
@@ -103,7 +92,7 @@ public class PersonnelPanel extends JPanel {
             @Override public boolean isCellEditable(int r, int c) { return false; }
         };
         table = new JTable(model);
-        styleTable(table);
+        UiKit.styleTable(table);
         add(new JScrollPane(table), BorderLayout.SOUTH);
 
         loadTable();
@@ -115,60 +104,6 @@ public class PersonnelPanel extends JPanel {
         table.getSelectionModel().addListSelectionListener(e -> loadSelected());
     }
 
-    private JPanel card() {
-        JPanel p = new JPanel();
-        p.setBackground(OFFICIAL_PAPER);
-        p.setBorder(BorderFactory.createCompoundBorder(
-            BorderFactory.createLineBorder(GRAY_LINE, 1), new EmptyBorder(14, 14, 14, 14)));
-        return p;
-    }
-
-    private JTextField field(String placeholder) {
-        PlaceholderTextField f = new PlaceholderTextField(placeholder);
-        f.setFont(FONT_BASE);
-        return f;
-    }
-
-    private JButton primaryButton(String text) {
-        JButton b = new JButton(text);
-        b.setBackground(ROYAL);
-        b.setForeground(WHITE);
-        b.setFont(FONT_BOLD);
-        b.setFocusPainted(false);
-        b.setBorderPainted(false);
-        b.setMargin(new java.awt.Insets(6, 16, 6, 16));
-        return b;
-    }
-
-    private JButton ghostButton(String text) {
-        JButton b = new JButton(text);
-        b.setBackground(WHITE);
-        b.setForeground(TEXT_DARK);
-        b.setFont(FONT_BASE);
-        b.setFocusPainted(false);
-        b.setBorder(BorderFactory.createLineBorder(GRAY_LINE, 1));
-        b.setMargin(new java.awt.Insets(6, 16, 6, 16));
-        return b;
-    }
-
-    private JButton dangerButton(String text) {
-        JButton b = new JButton(text);
-        b.setBackground(new Color(239, 68, 68));
-        b.setForeground(WHITE);
-        b.setFont(FONT_BASE);
-        b.setFocusPainted(false);
-        b.setBorderPainted(false);
-        b.setMargin(new java.awt.Insets(6, 16, 6, 16));
-        return b;
-    }
-
-    private void styleTable(JTable table) {
-        table.setFont(FONT_BASE);
-        table.setRowHeight(30);
-        table.getTableHeader().setBackground(NAVY);
-        table.getTableHeader().setForeground(WHITE);
-        table.getTableHeader().setFont(new Font("Segoe UI", Font.BOLD, 12));
-    }
 
     private void loadTable() {
         model.setRowCount(0);

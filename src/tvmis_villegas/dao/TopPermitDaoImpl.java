@@ -4,6 +4,7 @@ import java.sql.Connection;
 import java.sql.PreparedStatement;
 import java.sql.ResultSet;
 import java.sql.SQLException;
+import java.sql.Statement;
 import java.sql.Timestamp;
 import java.util.ArrayList;
 import java.util.List;
@@ -69,8 +70,8 @@ public class TopPermitDaoImpl extends GenericDao<TopPermit, Integer> implements 
             + "license_type, license_number, license_other, plate_no, file_no, make_and_type, engine_no, "
             + "chassis_no, registered_owner, owner_address, place_apprehension, apprehension_date, "
             + "apprehension_time, confiscated_items, redemption_office, notes_remarks, "
-            + "officer_name, dep_id_no, unit_station, created_by) "
-            + "VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)";
+            + "officer_name, dep_id_no, unit_station, payment_reference, payment_status, created_by) "
+            + "VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)";
         try (Connection conn = conn(); PreparedStatement ps = conn.prepareStatement(sql, PreparedStatement.RETURN_GENERATED_KEYS)) {
             ps.setString(1, permit.getPermitNumber());
             ps.setString(2, permit.getLastName());
@@ -96,7 +97,9 @@ public class TopPermitDaoImpl extends GenericDao<TopPermit, Integer> implements 
             ps.setString(22, permit.getOfficerName());
             ps.setString(23, permit.getDepIdNo());
             ps.setString(24, permit.getUnitStation());
-            ps.setInt(25, permit.getCreatedBy());
+            ps.setString(25, permit.getPaymentReference());
+            ps.setString(26, permit.getPaymentStatus());
+            ps.setInt(27, permit.getCreatedBy());
             int rows = ps.executeUpdate();
             if (rows > 0) {
                 try (ResultSet keys = ps.getGeneratedKeys()) {
@@ -113,7 +116,8 @@ public class TopPermitDaoImpl extends GenericDao<TopPermit, Integer> implements 
             + "license_type=?, license_number=?, license_other=?, plate_no=?, file_no=?, make_and_type=?, "
             + "engine_no=?, chassis_no=?, registered_owner=?, owner_address=?, place_apprehension=?, "
             + "apprehension_date=?, apprehension_time=?, confiscated_items=?, redemption_office=?, "
-            + "notes_remarks=?, officer_name=?, dep_id_no=?, unit_station=? WHERE top_permit_id=?";
+            + "notes_remarks=?, officer_name=?, dep_id_no=?, unit_station=?, payment_reference=?, "
+            + "payment_status=? WHERE top_permit_id=?";
         try (Connection conn = conn(); PreparedStatement ps = conn.prepareStatement(sql)) {
             ps.setString(1, permit.getPermitNumber());
             ps.setString(2, permit.getLastName());
@@ -139,7 +143,9 @@ public class TopPermitDaoImpl extends GenericDao<TopPermit, Integer> implements 
             ps.setString(22, permit.getOfficerName());
             ps.setString(23, permit.getDepIdNo());
             ps.setString(24, permit.getUnitStation());
-            ps.setInt(25, permit.getTopPermitId());
+            ps.setString(25, permit.getPaymentReference());
+            ps.setString(26, permit.getPaymentStatus());
+            ps.setInt(27, permit.getTopPermitId());
             return ps.executeUpdate() > 0;
         } catch (SQLException e) { e.printStackTrace(); return false; }
     }
@@ -151,6 +157,70 @@ public class TopPermitDaoImpl extends GenericDao<TopPermit, Integer> implements 
             ps.setInt(1, id);
             return ps.executeUpdate() > 0;
         } catch (SQLException e) { e.printStackTrace(); return false; }
+    }
+
+    @Override
+    public boolean saveViolations(int topPermitId, List<String> violationCodes) {
+        if (violationCodes == null || violationCodes.isEmpty()) {
+            return true;
+        }
+        String sql = "INSERT INTO top_violations (top_id, violation_code, violation_text) VALUES (?, ?, ?)";
+        try (Connection conn = conn(); PreparedStatement ps = conn.prepareStatement(sql)) {
+            for (String code : violationCodes) {
+                ps.setInt(1, topPermitId);
+                ps.setString(2, code);
+                ps.setString(3, code);
+                ps.addBatch();
+            }
+            int[] results = ps.executeBatch();
+            for (int r : results) {
+                if (r == Statement.EXECUTE_FAILED) {
+                    return false;
+                }
+            }
+            return true;
+        } catch (SQLException e) { e.printStackTrace(); return false; }
+    }
+
+    @Override
+    public boolean deleteViolations(int topPermitId) {
+        String sql = "DELETE FROM top_violations WHERE top_id = ?";
+        try (Connection conn = conn(); PreparedStatement ps = conn.prepareStatement(sql)) {
+            ps.setInt(1, topPermitId);
+            return ps.executeUpdate() >= 0;
+        } catch (SQLException e) { e.printStackTrace(); return false; }
+    }
+
+    @Override
+    public List<Object[]> listViolationTypes() {
+        List<Object[]> list = new ArrayList<>();
+        String sql = "SELECT violation_code, description, fine_amount FROM violation_types "
+            + "WHERE is_active = 1 ORDER BY violation_code";
+        try (Connection conn = conn(); PreparedStatement ps = conn.prepareStatement(sql);
+             ResultSet rs = ps.executeQuery()) {
+            while (rs.next()) {
+                list.add(new Object[]{rs.getString(1), rs.getString(2), rs.getBigDecimal(3)});
+            }
+        } catch (SQLException e) { e.printStackTrace(); }
+        return list;
+    }
+
+    @Override
+    public List<Object[]> listViolations(int topPermitId) {
+        List<Object[]> list = new ArrayList<>();
+        String sql = "SELECT tv.violation_code, vt.description, vt.fine_amount "
+            + "FROM top_violations tv LEFT JOIN violation_types vt "
+            + "ON vt.violation_code COLLATE utf8mb4_0900_ai_ci = tv.violation_code COLLATE utf8mb4_0900_ai_ci "
+            + "WHERE tv.top_id = ? ORDER BY tv.violation_code";
+        try (Connection conn = conn(); PreparedStatement ps = conn.prepareStatement(sql)) {
+            ps.setInt(1, topPermitId);
+            try (ResultSet rs = ps.executeQuery()) {
+                while (rs.next()) {
+                    list.add(new Object[]{rs.getString(1), rs.getString(2), rs.getBigDecimal(3)});
+                }
+            }
+        } catch (SQLException e) { e.printStackTrace(); }
+        return list;
     }
 
     private TopPermit map(ResultSet rs) throws SQLException {
@@ -182,6 +252,8 @@ public class TopPermitDaoImpl extends GenericDao<TopPermit, Integer> implements 
         p.setUnitStation(rs.getString("unit_station"));
         p.setCreatedAt(rs.getTimestamp("created_at"));
         p.setCreatedBy(rs.getInt("created_by"));
+        p.setPaymentReference(rs.getString("payment_reference"));
+        p.setPaymentStatus(rs.getString("payment_status"));
         return p;
     }
 }

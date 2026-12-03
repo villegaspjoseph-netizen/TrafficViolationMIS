@@ -1,11 +1,10 @@
 package tvmis_villegas.ui;
 
 import java.awt.BorderLayout;
-import java.awt.Color;
-import java.awt.Font;
-import java.awt.GridLayout;
+import java.awt.GridBagConstraints;
+import java.awt.GridBagLayout;
+import java.awt.Insets;
 import java.util.List;
-import javax.swing.BorderFactory;
 import javax.swing.JButton;
 import javax.swing.JLabel;
 import javax.swing.JOptionPane;
@@ -24,18 +23,11 @@ import tvmis_villegas.service.ViolatorService;
 public class VehiclePanel extends JPanel {
 
     private static final long serialVersionUID = 1L;
-    private static final Color NAVY = new Color(14, 42, 71);
-    private static final Color ROYAL = new Color(37, 99, 235);
-    private static final Color WHITE = Color.WHITE;
-    private static final Color OFFICIAL_PAPER = Color.WHITE;
-    private static final Color GRAY_BG = new Color(240, 243, 248);
-    private static final Color GRAY_LINE = new Color(222, 226, 232);
-    private static final Color TEXT_DARK = new Color(31, 41, 55);
-    private static final Font FONT_BASE = new Font("Segoe UI", Font.PLAIN, 14);
-    private static final Font FONT_BOLD = new Font("Segoe UI", Font.BOLD, 14);
 
     private PlaceholderTextField txtSearch;
     private JTextField txtPlate, txtType, txtBrand, txtModel, txtColor;
+    private JTextField txtBodyType, txtYearModel, txtEngineNo, txtChassisNo;
+    private JTextField txtMvFileNo, txtFuelType, txtClassification;
     private javax.swing.JComboBox<String> cmbViolator;
     private JTable table;
     private DefaultTableModel model;
@@ -44,68 +36,115 @@ public class VehiclePanel extends JPanel {
     private int editingId = -1;
 
     public VehiclePanel() {
-        setBackground(GRAY_BG);
+        setBackground(UiKit.GRAY_BG);
         setLayout(new BorderLayout(10, 10));
         setBorder(new EmptyBorder(10, 10, 10, 10));
 
         JLabel title = new JLabel("Vehicle Management");
-        title.setFont(new Font("Segoe UI", Font.BOLD, 18));
-        title.setForeground(TEXT_DARK);
+        title.setFont(UiKit.F_TITLE);
+        title.setForeground(UiKit.TEXT_DARK);
         title.setBorder(new EmptyBorder(0, 0, 10, 0));
         add(title, BorderLayout.NORTH);
 
-        JPanel form = card();
-        form.setLayout(new GridLayout(2, 6, 8, 8));
+        JPanel form = UiKit.card();
+        form.setLayout(new GridBagLayout());
+        GridBagConstraints gc = new GridBagConstraints();
+        gc.insets = new Insets(4, 4, 4, 4);
+        gc.anchor = GridBagConstraints.WEST;
+        gc.fill = GridBagConstraints.HORIZONTAL;
 
-        txtPlate = field("Plate Number");
-        txtType = field("Vehicle Type (e.g. MC)");
-        txtBrand = field("Brand");
-        txtModel = field("Model");
-        txtColor = field("Color");
+        txtPlate = UiKit.field("e.g. ABC 1234");
+        txtType = UiKit.field("e.g. MC / Sedan");
+        txtBrand = UiKit.field("e.g. Toyota");
+        txtModel = UiKit.field("e.g. Vios");
+        txtColor = UiKit.field("e.g. White");
+        txtBodyType = UiKit.field("e.g. Passenger");
+        txtYearModel = UiKit.field("e.g. 2020");
+        txtEngineNo = UiKit.field("e.g. E123456");
+        txtChassisNo = UiKit.field("e.g. C789012");
+        txtMvFileNo = UiKit.field("e.g. MV12345");
+        txtFuelType = UiKit.field("e.g. Gasoline");
+        txtClassification = UiKit.field("e.g. Private");
 
         cmbViolator = new javax.swing.JComboBox<>();
         loadViolators();
+        UiKit.setFieldHeight(cmbViolator);
 
-        JButton btnSave = primaryButton("Save Vehicle");
-        JButton btnClear = ghostButton("Clear");
-        JButton btnDel = dangerButton("Deactivate");
+        JButton btnSave = UiKit.primaryButton("Save Vehicle");
+        JButton btnClear = UiKit.ghostButton("Clear");
+        JButton btnDel = UiKit.dangerButton("Deactivate");
 
-        form.add(new JLabel("Owner:"));
-        form.add(cmbViolator);
-        form.add(txtPlate);
-        form.add(txtType);
-        form.add(txtBrand);
-        form.add(txtModel);
-        form.add(txtColor);
-        form.add(btnSave);
-        form.add(btnClear);
-        form.add(btnDel);
-        form.add(new JLabel()); form.add(new JLabel());
+        // Row 1 — owner / plate / type
+        gc.gridx = 0; gc.gridy = 0; gc.weightx = 0; form.add(UiKit.label("Owner:"), gc);
+        gc.gridx = 1; gc.weightx = 1; form.add(cmbViolator, gc);
+        gc.gridx = 2; gc.weightx = 0; form.add(UiKit.label("Plate Number:"), gc);
+        gc.gridx = 3; gc.weightx = 1; form.add(txtPlate, gc);
+        gc.gridx = 4; gc.weightx = 0; form.add(UiKit.label("Vehicle Type:"), gc);
+        gc.gridx = 5; gc.weightx = 1; form.add(txtType, gc);
 
-        add(form, BorderLayout.NORTH);
+        // Row 2 — brand / model / color
+        gc.gridx = 0; gc.gridy = 1; gc.weightx = 0; form.add(UiKit.label("Brand:"), gc);
+        gc.gridx = 1; gc.weightx = 1; form.add(txtBrand, gc);
+        gc.gridx = 2; gc.weightx = 0; form.add(UiKit.label("Model:"), gc);
+        gc.gridx = 3; gc.weightx = 1; form.add(txtModel, gc);
+        gc.gridx = 4; gc.weightx = 0; form.add(UiKit.label("Color:"), gc);
+        gc.gridx = 5; gc.weightx = 1; form.add(txtColor, gc);
 
-        JPanel search = new JPanel(new BorderLayout(8, 0));
-        search.setBackground(GRAY_BG);
-        search.setBorder(new EmptyBorder(10, 0, 0, 0));
-        txtSearch = new PlaceholderTextField("Search by plate number...");
-        JButton btnSearch = primaryButton("Search");
-        JButton btnShowAll = ghostButton("Show All");
-        search.add(new JLabel("Search:"), BorderLayout.WEST);
-        search.add(txtSearch, BorderLayout.CENTER);
-        JPanel right = new JPanel(new java.awt.FlowLayout(java.awt.FlowLayout.RIGHT, 5, 0));
-        right.setBackground(GRAY_BG);
-        right.add(btnSearch);
-        right.add(btnShowAll);
-        search.add(right, BorderLayout.EAST);
-        add(search, BorderLayout.CENTER);
+        // Row 3 — body type / year model / engine no
+        gc.gridx = 0; gc.gridy = 2; gc.weightx = 0; form.add(UiKit.label("Body Type:"), gc);
+        gc.gridx = 1; gc.weightx = 1; form.add(txtBodyType, gc);
+        gc.gridx = 2; gc.weightx = 0; form.add(UiKit.label("Year Model:"), gc);
+        gc.gridx = 3; gc.weightx = 1; form.add(txtYearModel, gc);
+        gc.gridx = 4; gc.weightx = 0; form.add(UiKit.label("Engine No:"), gc);
+        gc.gridx = 5; gc.weightx = 1; form.add(txtEngineNo, gc);
+
+        // Row 4 — chassis no / mv file no / fuel type / classification
+        gc.gridx = 0; gc.gridy = 3; gc.weightx = 0; form.add(UiKit.label("Chassis No:"), gc);
+        gc.gridx = 1; gc.weightx = 1; form.add(txtChassisNo, gc);
+        gc.gridx = 2; gc.weightx = 0; form.add(UiKit.label("MV File No:"), gc);
+        gc.gridx = 3; gc.weightx = 1; form.add(txtMvFileNo, gc);
+        gc.gridx = 4; gc.weightx = 0; form.add(UiKit.label("Fuel Type:"), gc);
+        gc.gridx = 5; gc.weightx = 1; form.add(txtFuelType, gc);
+        gc.gridx = 6; gc.weightx = 0; form.add(UiKit.label("Classification:"), gc);
+        gc.gridx = 7; gc.weightx = 1; form.add(txtClassification, gc);
+
+        // Row 5 — actions right-aligned
+        JPanel actions = new JPanel(new java.awt.FlowLayout(java.awt.FlowLayout.RIGHT, 8, 0));
+        actions.setOpaque(false);
+        actions.add(btnSave);
+        actions.add(btnClear);
+        actions.add(btnDel);
+        gc.gridx = 0; gc.gridy = 4; gc.gridwidth = 8; gc.weightx = 1;
+        gc.fill = GridBagConstraints.NONE; gc.anchor = GridBagConstraints.EAST;
+        form.add(actions, gc);
+
+        JPanel search = new JPanel(new java.awt.FlowLayout(java.awt.FlowLayout.LEFT, 8, 0));
+        search.setBackground(UiKit.GRAY_BG);
+        txtSearch = UiKit.field("Search by plate number...");
+        txtSearch.setColumns(28);
+        JButton btnSearch = UiKit.primaryButton("Search");
+        JButton btnShowAll = UiKit.ghostButton("Show All");
+        search.add(UiKit.label("Search:"));
+        search.add(txtSearch);
+        search.add(btnSearch);
+        search.add(btnShowAll);
+
+        // Title + form + search stack at NORTH; the table absorbs the remaining
+        // height (a CENTER-placed search row was stretching the field).
+        JPanel top = new JPanel(new BorderLayout(0, 10));
+        top.setBackground(UiKit.GRAY_BG);
+        top.add(title, BorderLayout.NORTH);
+        top.add(form, BorderLayout.CENTER);
+        top.add(search, BorderLayout.SOUTH);
+        add(top, BorderLayout.NORTH);
 
         String[] cols = {"ID", "Plate No.", "Type", "Brand", "Model", "Color", "Owner", "Status"};
         model = new DefaultTableModel(cols, 0) {
             @Override public boolean isCellEditable(int r, int c) { return false; }
         };
         table = new JTable(model);
-        styleTable(table);
-        add(new JScrollPane(table), BorderLayout.SOUTH);
+        UiKit.styleTable(table);
+        add(new JScrollPane(table), BorderLayout.CENTER);
 
         loadTable();
 
@@ -116,60 +155,6 @@ public class VehiclePanel extends JPanel {
         btnShowAll.addActionListener(e -> { txtSearch.setText(""); loadTable(); });
     }
 
-    private JPanel card() {
-        JPanel p = new JPanel();
-        p.setBackground(OFFICIAL_PAPER);
-        p.setBorder(BorderFactory.createCompoundBorder(
-            BorderFactory.createLineBorder(GRAY_LINE, 1), new EmptyBorder(14, 14, 14, 14)));
-        return p;
-    }
-
-    private JTextField field(String placeholder) {
-        PlaceholderTextField f = new PlaceholderTextField(placeholder);
-        f.setFont(FONT_BASE);
-        return f;
-    }
-
-    private JButton primaryButton(String text) {
-        JButton b = new JButton(text);
-        b.setBackground(ROYAL);
-        b.setForeground(WHITE);
-        b.setFont(FONT_BOLD);
-        b.setFocusPainted(false);
-        b.setBorderPainted(false);
-        b.setMargin(new java.awt.Insets(6, 16, 6, 16));
-        return b;
-    }
-
-    private JButton ghostButton(String text) {
-        JButton b = new JButton(text);
-        b.setBackground(WHITE);
-        b.setForeground(TEXT_DARK);
-        b.setFont(FONT_BASE);
-        b.setFocusPainted(false);
-        b.setBorder(BorderFactory.createLineBorder(GRAY_LINE, 1));
-        b.setMargin(new java.awt.Insets(6, 16, 6, 16));
-        return b;
-    }
-
-    private JButton dangerButton(String text) {
-        JButton b = new JButton(text);
-        b.setBackground(new Color(239, 68, 68));
-        b.setForeground(WHITE);
-        b.setFont(FONT_BASE);
-        b.setFocusPainted(false);
-        b.setBorderPainted(false);
-        b.setMargin(new java.awt.Insets(6, 16, 6, 16));
-        return b;
-    }
-
-    private void styleTable(JTable table) {
-        table.setFont(FONT_BASE);
-        table.setRowHeight(30);
-        table.getTableHeader().setBackground(NAVY);
-        table.getTableHeader().setForeground(WHITE);
-        table.getTableHeader().setFont(new Font("Segoe UI", Font.BOLD, 12));
-    }
 
     private void loadViolators() {
         cmbViolator.removeAllItems();
@@ -221,6 +206,13 @@ public class VehiclePanel extends JPanel {
         String brand = txtBrand.getText().trim();
         String model = txtModel.getText().trim();
         String color = txtColor.getText().trim();
+        String bodyType = txtBodyType.getText().trim();
+        String yearModel = txtYearModel.getText().trim();
+        String engineNo = txtEngineNo.getText().trim();
+        String chassisNo = txtChassisNo.getText().trim();
+        String mvFileNo = txtMvFileNo.getText().trim();
+        String fuelType = txtFuelType.getText().trim();
+        String classification = txtClassification.getText().trim();
 
         if (plate.isEmpty()) {
             showMsg("Plate Number is required.", false);
@@ -238,26 +230,25 @@ public class VehiclePanel extends JPanel {
 
         if (editingId >= 0) {
             if (dao.plateExists(plate, editingId)) { showMsg("Plate number already exists.", false); return; }
-            Vehicle v = new Vehicle();
-            v.setVehicleId(editingId);
-            v.setViolatorId(violatorId);
-            v.setPlateNumber(plate);
-            v.setVehicleType(type);
-            v.setBrand(brand);
-            v.setModel(model);
-            v.setColor(color);
-            v.setActive(true);
-            if (dao.update(editingId, violatorId, plate, type, brand, model, color, true)) { showMsg("Vehicle updated.", true); editingId = -1; clear(); loadTable(); }
-            else { showMsg("Update failed.", false); }
+            if (dao.update(editingId, violatorId, plate, type, brand, model, color,
+                bodyType, yearModel, engineNo, chassisNo, mvFileNo, fuelType, classification, true)) {
+                showMsg("Vehicle updated.", true);
+                editingId = -1; clear(); loadTable();
+            } else { showMsg("Update failed.", false); }
         } else {
             if (dao.plateExists(plate, 0)) { showMsg("Plate number already exists.", false); return; }
-            if (dao.save(violatorId, plate, type, brand, model, color)) { showMsg("Vehicle added.", true); clear(); loadTable(); }
-            else { showMsg("Add failed.", false); }
+            if (dao.save(violatorId, plate, type, brand, model, color,
+                bodyType, yearModel, engineNo, chassisNo, mvFileNo, fuelType, classification)) {
+                showMsg("Vehicle added.", true);
+                clear(); loadTable();
+            } else { showMsg("Add failed.", false); }
         }
     }
 
     private void clear() {
         txtPlate.setText(""); txtType.setText(""); txtBrand.setText(""); txtModel.setText(""); txtColor.setText("");
+        txtBodyType.setText(""); txtYearModel.setText(""); txtEngineNo.setText(""); txtChassisNo.setText("");
+        txtMvFileNo.setText(""); txtFuelType.setText(""); txtClassification.setText("");
         editingId = -1;
     }
 

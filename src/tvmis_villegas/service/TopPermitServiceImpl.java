@@ -20,7 +20,8 @@ public class TopPermitServiceImpl implements TopPermitService {
                         String placeApprehension, java.sql.Date apprehensionDate,
                         java.sql.Time apprehensionTime, String confiscatedItems,
                         String redemptionOffice, String notesRemarks, String officerName,
-                        String depIdNo, String unitStation, int createdBy) {
+                        String depIdNo, String unitStation, String paymentReference,
+                        String paymentStatus, int createdBy) {
         if (permitNumber == null || permitNumber.trim().isEmpty()
             || lastName == null || lastName.trim().isEmpty()
             || firstName == null || firstName.trim().isEmpty()) {
@@ -56,6 +57,8 @@ public class TopPermitServiceImpl implements TopPermitService {
         p.setUnitStation(unitStation != null ? unitStation.trim() : "");
         p.setCreatedAt(new Timestamp(System.currentTimeMillis()));
         p.setCreatedBy(createdBy);
+        p.setPaymentReference(paymentReference != null ? paymentReference.trim() : "");
+        p.setPaymentStatus(paymentStatus != null ? paymentStatus.trim() : "UNPAID");
         return dao.save(p);
     }
 
@@ -75,7 +78,8 @@ public class TopPermitServiceImpl implements TopPermitService {
                           String placeApprehension, java.sql.Date apprehensionDate,
                           java.sql.Time apprehensionTime, String confiscatedItems,
                           String redemptionOffice, String notesRemarks, String officerName,
-                          String depIdNo, String unitStation) {
+                          String depIdNo, String unitStation,
+                          String paymentReference, String paymentStatus) {
         TopPermit p = new TopPermit();
         p.setTopPermitId(id);
         p.setPermitNumber(permitNumber.trim());
@@ -102,6 +106,33 @@ public class TopPermitServiceImpl implements TopPermitService {
         p.setOfficerName(officerName != null ? officerName.trim() : "");
         p.setDepIdNo(depIdNo != null ? depIdNo.trim() : "");
         p.setUnitStation(unitStation != null ? unitStation.trim() : "");
+        p.setPaymentReference(paymentReference != null ? paymentReference.trim() : "");
+        p.setPaymentStatus(paymentStatus != null ? paymentStatus.trim() : "UNPAID");
         return dao.update(p);
+    }
+
+    @Override
+    public boolean saveViolations(int topPermitId, java.util.List<String> violationCodes) {
+        return dao.saveViolations(topPermitId, violationCodes);
+    }
+
+    @Override
+    public boolean deleteViolations(int topPermitId) {
+        return dao.deleteViolations(topPermitId);
+    }
+
+    @Override
+    public boolean delete(int id) {
+        return dao.delete(id);
+    }
+
+    @Override
+    public java.util.List<Object[]> listViolationTypes() {
+        return dao.listViolationTypes();
+    }
+
+    @Override
+    public java.util.List<Object[]> listViolations(int topPermitId) {
+        return dao.listViolations(topPermitId);
     }
 }

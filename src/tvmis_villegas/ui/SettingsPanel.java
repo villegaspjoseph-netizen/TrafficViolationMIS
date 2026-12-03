@@ -1,91 +1,187 @@
 package tvmis_villegas.ui;
 
 import java.awt.BorderLayout;
-import java.awt.Color;
-import java.awt.Font;
+import java.awt.FlowLayout;
 import java.awt.GridLayout;
-import javax.swing.BorderFactory;
+import java.sql.SQLException;
+import java.util.List;
 import javax.swing.JButton;
 import javax.swing.JLabel;
 import javax.swing.JOptionPane;
 import javax.swing.JPanel;
+import javax.swing.JScrollPane;
+import javax.swing.JTable;
 import javax.swing.border.EmptyBorder;
+import javax.swing.table.DefaultTableModel;
 import tvmis_villegas.model.Session;
+import tvmis_villegas.region.PendingAccount;
+import tvmis_villegas.region.RegionXiService;
+import tvmis_villegas.region.RegistrationResult;
 import tvmis_villegas.service.ServiceFactory;
 import tvmis_villegas.service.UserService;
 
+/**
+ * Settings screen.
+ *
+ * <p>Besides the password change form, administrators get the Region XI
+ * approval queue: every registration starts PENDING and can only sign in
+ * after an administrator approves it here.</p>
+ */
 public class SettingsPanel extends JPanel {
 
     private static final long serialVersionUID = 1L;
-    private static final Color NAVY = new Color(14, 42, 71);
-    private static final Color ROYAL = new Color(37, 99, 235);
-    private static final Color WHITE = Color.WHITE;
-    private static final Color OFFICIAL_PAPER = Color.WHITE;
-    private static final Color GRAY_BG = new Color(240, 243, 248);
-    private static final Color GRAY_LINE = new Color(222, 226, 232);
-    private static final Color TEXT_DARK = new Color(31, 41, 55);
-    private static final Font FONT_BASE = new Font("Segoe UI", Font.PLAIN, 14);
-    private static final Font FONT_BOLD = new Font("Segoe UI", Font.BOLD, 14);
 
     private PlaceholderTextField txtCurrent, txtNew, txtConfirm;
+    private DefaultTableModel pendingModel;
+    private JTable pendingTable;
+    private JLabel pendingCount;
 
     public SettingsPanel() {
-        setBackground(GRAY_BG);
+        setBackground(UiKit.GRAY_BG);
         setLayout(new BorderLayout(10, 10));
         setBorder(new EmptyBorder(10, 10, 10, 10));
 
         JLabel title = new JLabel("Settings");
-        title.setFont(new Font("Segoe UI", Font.BOLD, 18));
-        title.setForeground(TEXT_DARK);
+        title.setFont(UiKit.F_TITLE);
+        title.setForeground(UiKit.TEXT_DARK);
         title.setBorder(new EmptyBorder(0, 0, 10, 0));
         add(title, BorderLayout.NORTH);
 
-        JPanel form = card();
-        form.setLayout(new GridLayout(4, 2, 8, 8));
+        JPanel body = new JPanel(new BorderLayout(0, 12));
+        body.setOpaque(false);
 
-        txtCurrent = new PlaceholderTextField("Current Password");
-        txtNew = new PlaceholderTextField("New Password");
-        txtConfirm = new PlaceholderTextField("Confirm New Password");
+        body.add(passwordCard(), BorderLayout.NORTH);
+        if (Session.getInstance().isAdministrator()) {
+            body.add(pendingCard(), BorderLayout.CENTER);
+        }
 
-        JButton btnChange = primaryButton("Change Password");
+        JLabel info = new JLabel("Role-based access is enforced by your assigned role. "
+                + "TVMIS is exclusive to LTO Region XI \u2013 Davao Region.");
+        info.setFont(UiKit.F_SECTION);
+        info.setForeground(UiKit.TEXT_MUTED);
+        info.setBorder(new EmptyBorder(4, 0, 0, 0));
+        body.add(info, BorderLayout.PAGE_END);
 
-        form.add(new JLabel("Change Your Password"));
+        add(body, BorderLayout.CENTER);
+
+        if (Session.getInstance().isAdministrator()) {
+            loadPending();
+        }
+    }
+
+    private JPanel passwordCard() {
+        JPanel form = UiKit.card();
+        form.setLayout(new GridLayout(2, 4, 8, 8));
+
+        txtCurrent = UiKit.field("Current Password");
+        txtNew = UiKit.field("New Password");
+        txtConfirm = UiKit.field("Confirm New Password");
+        JButton btnChange = UiKit.primaryButton("Change Password");
+        btnChange.addActionListener(e -> changePassword());
+
+        form.add(UiKit.label("Current Password"));
+        form.add(UiKit.label("New Password"));
+        form.add(UiKit.label("Confirm New Password"));
         form.add(new JLabel());
         form.add(txtCurrent);
         form.add(txtNew);
         form.add(txtConfirm);
         form.add(btnChange);
-        form.add(new JLabel());
-        form.add(new JLabel());
-
-        add(form, BorderLayout.NORTH);
-
-        JLabel info = new JLabel("Role-based access is enforced by your assigned role. Contact an Administrator for role changes.");
-        info.setFont(new Font("Segoe UI", Font.PLAIN, 12));
-        info.setForeground(new Color(100, 116, 139));
-        info.setBorder(new EmptyBorder(20, 0, 0, 0));
-        add(info, BorderLayout.SOUTH);
-
-        btnChange.addActionListener(e -> changePassword());
+        return form;
     }
 
-    private JPanel card() {
-        JPanel p = new JPanel();
-        p.setBackground(OFFICIAL_PAPER);
-        p.setBorder(BorderFactory.createCompoundBorder(
-            BorderFactory.createLineBorder(GRAY_LINE, 1), new EmptyBorder(14, 14, 14, 14)));
-        return p;
+    private JPanel pendingCard() {
+        JPanel card = UiKit.card();
+        card.setLayout(new BorderLayout(0, 8));
+
+        JPanel header = new JPanel(new FlowLayout(FlowLayout.LEFT, 8, 0));
+        header.setOpaque(false);
+        JLabel heading = new JLabel("Pending Registrations \u2014 LTO Region XI");
+        heading.setFont(UiKit.F_SECTION);
+        heading.setForeground(UiKit.TEXT_DARK);
+        pendingCount = new JLabel("(0)");
+        pendingCount.setFont(UiKit.F_FIELD);
+        pendingCount.setForeground(UiKit.TEXT_MUTED);
+        header.add(heading);
+        header.add(pendingCount);
+        card.add(header, BorderLayout.NORTH);
+
+        String[] cols = {"ID", "Full Name", "Employee ID", "Office",
+                "Province / City", "Username", "Email", "Registered"};
+        pendingModel = new DefaultTableModel(cols, 0) {
+            @Override
+            public boolean isCellEditable(int row, int column) {
+                return false;
+            }
+        };
+        pendingTable = new JTable(pendingModel);
+        UiKit.styleTable(pendingTable);
+        card.add(new JScrollPane(pendingTable), BorderLayout.CENTER);
+
+        JPanel actions = new JPanel(new FlowLayout(FlowLayout.RIGHT, 8, 0));
+        actions.setOpaque(false);
+        JButton btnApprove = UiKit.primaryButton("Approve");
+        JButton btnReject = UiKit.dangerButton("Reject");
+        JButton btnRefresh = UiKit.ghostButton("Refresh");
+        btnApprove.addActionListener(e -> decide(true));
+        btnReject.addActionListener(e -> decide(false));
+        btnRefresh.addActionListener(e -> loadPending());
+        actions.add(btnRefresh);
+        actions.add(btnReject);
+        actions.add(btnApprove);
+        card.add(actions, BorderLayout.SOUTH);
+        return card;
     }
 
-    private JButton primaryButton(String text) {
-        JButton b = new JButton(text);
-        b.setBackground(ROYAL);
-        b.setForeground(WHITE);
-        b.setFont(FONT_BOLD);
-        b.setFocusPainted(false);
-        b.setBorderPainted(false);
-        b.setMargin(new java.awt.Insets(6, 16, 6, 16));
-        return b;
+    private void loadPending() {
+        if (pendingModel == null) {
+            return;
+        }
+        pendingModel.setRowCount(0);
+        try {
+            List<PendingAccount> pending = RegionXiService.listPendingAccounts();
+            for (PendingAccount account : pending) {
+                String registered = account.getCreatedAt() == null
+                        ? "\u2014" : account.getCreatedAt().toString();
+                pendingModel.addRow(new Object[]{
+                    account.getAccountId(),
+                    account.getFullName(),
+                    account.getEmployeeNumber(),
+                    account.getOfficeName(),
+                    account.getLocation(),
+                    account.getUsername(),
+                    account.getEmail(),
+                    registered
+                });
+            }
+            pendingCount.setText("(" + pending.size() + ")");
+        } catch (SQLException e) {
+            pendingCount.setText("(unavailable)");
+            showMsg("Could not load pending registrations.\n" + e.getMessage(), false);
+        }
+    }
+
+    private void decide(boolean approve) {
+        int row = pendingTable.getSelectedRow();
+        if (row < 0) {
+            showMsg("Select a pending registration first.", false);
+            return;
+        }
+        int accountId = (Integer) pendingModel.getValueAt(row, 0);
+        String name = String.valueOf(pendingModel.getValueAt(row, 1));
+        int answer = JOptionPane.showConfirmDialog(this,
+                (approve ? "Approve " : "Reject ") + name + "?",
+                approve ? "Approve Registration" : "Reject Registration",
+                JOptionPane.YES_NO_OPTION);
+        if (answer != JOptionPane.YES_OPTION) {
+            return;
+        }
+
+        RegistrationResult result = approve
+                ? RegionXiService.approve(accountId, Session.getInstance().getPersonnelId())
+                : RegionXiService.reject(accountId, Session.getInstance().getPersonnelId());
+        showMsg(result.getMessage(), result.isSuccess());
+        loadPending();
     }
 
     private void changePassword() {

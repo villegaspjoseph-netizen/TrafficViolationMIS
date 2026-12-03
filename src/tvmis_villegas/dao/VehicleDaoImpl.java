@@ -75,7 +75,7 @@ public class VehicleDaoImpl extends GenericDao<Vehicle, Integer> implements Vehi
 
     @Override
     public boolean save(Vehicle vehicle) {
-        String sql = "INSERT INTO vehicles (violator_id, plate_number, vehicle_type, brand, model, color, is_active) VALUES (?,?,?,?,?,?,1)";
+        String sql = "INSERT INTO vehicles (violator_id, plate_number, vehicle_type, brand, model, color, body_type, year_model, engine_no, chassis_no, mv_file_no, fuel_type, classification, is_active) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,1)";
         try (Connection conn = conn(); PreparedStatement ps = conn.prepareStatement(sql, PreparedStatement.RETURN_GENERATED_KEYS)) {
             ps.setInt(1, vehicle.getViolatorId());
             ps.setString(2, vehicle.getPlateNumber());
@@ -83,6 +83,13 @@ public class VehicleDaoImpl extends GenericDao<Vehicle, Integer> implements Vehi
             ps.setString(4, vehicle.getBrand());
             ps.setString(5, vehicle.getModel());
             ps.setString(6, vehicle.getColor());
+            ps.setString(7, vehicle.getBodyType());
+            ps.setString(8, vehicle.getYearModel());
+            ps.setString(9, vehicle.getEngineNo());
+            ps.setString(10, vehicle.getChassisNo());
+            ps.setString(11, vehicle.getMvFileNo());
+            ps.setString(12, vehicle.getFuelType());
+            ps.setString(13, vehicle.getClassification());
             int rows = ps.executeUpdate();
             if (rows > 0) {
                 try (ResultSet keys = ps.getGeneratedKeys()) {
@@ -95,7 +102,7 @@ public class VehicleDaoImpl extends GenericDao<Vehicle, Integer> implements Vehi
 
     @Override
     public boolean update(Vehicle vehicle) {
-        String sql = "UPDATE vehicles SET violator_id=?, plate_number=?, vehicle_type=?, brand=?, model=?, color=?, is_active=? WHERE vehicle_id=?";
+        String sql = "UPDATE vehicles SET violator_id=?, plate_number=?, vehicle_type=?, brand=?, model=?, color=?, body_type=?, year_model=?, engine_no=?, chassis_no=?, mv_file_no=?, fuel_type=?, classification=?, is_active=? WHERE vehicle_id=?";
         try (Connection conn = conn(); PreparedStatement ps = conn.prepareStatement(sql)) {
             ps.setInt(1, vehicle.getViolatorId());
             ps.setString(2, vehicle.getPlateNumber());
@@ -103,8 +110,15 @@ public class VehicleDaoImpl extends GenericDao<Vehicle, Integer> implements Vehi
             ps.setString(4, vehicle.getBrand());
             ps.setString(5, vehicle.getModel());
             ps.setString(6, vehicle.getColor());
-            ps.setBoolean(7, vehicle.isActive());
-            ps.setInt(8, vehicle.getVehicleId());
+            ps.setString(7, vehicle.getBodyType());
+            ps.setString(8, vehicle.getYearModel());
+            ps.setString(9, vehicle.getEngineNo());
+            ps.setString(10, vehicle.getChassisNo());
+            ps.setString(11, vehicle.getMvFileNo());
+            ps.setString(12, vehicle.getFuelType());
+            ps.setString(13, vehicle.getClassification());
+            ps.setBoolean(14, vehicle.isActive());
+            ps.setInt(15, vehicle.getVehicleId());
             return ps.executeUpdate() > 0;
         } catch (SQLException e) { e.printStackTrace(); return false; }
     }
@@ -145,6 +159,13 @@ public class VehicleDaoImpl extends GenericDao<Vehicle, Integer> implements Vehi
         v.setBrand(rs.getString("brand"));
         v.setModel(rs.getString("model"));
         v.setColor(rs.getString("color"));
+        v.setBodyType(rs.getString("body_type"));
+        v.setYearModel(rs.getString("year_model"));
+        v.setEngineNo(rs.getString("engine_no"));
+        v.setChassisNo(rs.getString("chassis_no"));
+        v.setMvFileNo(rs.getString("mv_file_no"));
+        v.setFuelType(rs.getString("fuel_type"));
+        v.setClassification(rs.getString("classification"));
         v.setActive(rs.getInt("is_active") == 1);
         return v;
     }

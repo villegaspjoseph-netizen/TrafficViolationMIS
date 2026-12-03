@@ -3,6 +3,7 @@ package tvmis_villegas.service;
 import java.sql.Timestamp;
 import java.util.List;
 import tvmis_villegas.dao.ViolationDao;
+import tvmis_villegas.dao.ViolationSummary;
 import tvmis_villegas.model.Violation;
 
 public class ViolationServiceImpl implements ViolationService {
@@ -16,10 +17,22 @@ public class ViolationServiceImpl implements ViolationService {
     @Override public List<Violation> findUnpaid() { return dao.findUnpaid(); }
     @Override public List<Violation> search(String keyword) { return dao.search(keyword); }
 
+    @Override public List<ViolationSummary> findAllWithDetails() { return dao.findAllWithDetails(); }
+
+    @Override public List<ViolationSummary> searchWithDetails(String keyword) {
+        return dao.searchWithDetails(keyword);
+    }
+
     @Override
     public boolean save(int violatorId, Integer vehicleId, int personnelId, int violationTypeId,
                         Timestamp violationDate, String location, String description,
                         double fineAmount) {
+        // Offense-tier fine: first/second/third offense from violation_fines,
+        // falling back to fixed_fine, then to the flat violation_types fine.
+        int offenseNumber = dao.countPriorViolations(violatorId, violationTypeId) + 1;
+        Double tierFine = dao.getApplicableFine(violationTypeId, offenseNumber);
+        double chargedFine = (tierFine != null) ? tierFine : fineAmount;
+
         Violation v = new Violation();
         v.setViolatorId(violatorId);
         v.setVehicleId(vehicleId);
@@ -28,7 +41,7 @@ public class ViolationServiceImpl implements ViolationService {
         v.setViolationDate(violationDate != null ? violationDate : new Timestamp(System.currentTimeMillis()));
         v.setViolationLocation(location != null ? location.trim() : "");
         v.setDescription(description != null ? description.trim() : "");
-        v.setFineAmount(fineAmount);
+        v.setFineAmount(chargedFine);
         v.setPaymentStatus("UNPAID");
         return dao.save(v);
     }
@@ -54,4 +67,5 @@ public class ViolationServiceImpl implements ViolationService {
         return dao.setPaymentStatus(violationId, status);
     }
     @Override public boolean isPaid(int violationId) { return dao.isPaid(violationId); }
+    @Override public boolean delete(int id) { return dao.delete(id); }
 }

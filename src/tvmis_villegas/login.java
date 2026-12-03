@@ -1,6 +1,8 @@
 package tvmis_villegas;
 
+import tvmis_villegas.images.Images;
 import tvmis_villegas.ui.MainApp;
+import tvmis_villegas.ui.UiKit;
 
 import javax.imageio.ImageIO;
 import javax.swing.*;
@@ -55,9 +57,11 @@ public class login extends javax.swing.JFrame {
     private static final Color FOCUS_LINE = new Color(110, 165, 255, 205);
     private static final Color LINK = new Color(226, 235, 245);
 
-    private static final Font F_LABEL = new Font("Courier New", Font.BOLD, 17);
-    private static final Font F_INPUT = new Font("Segoe UI", Font.PLAIN, 15);
-    private static final Font F_HEAD = new Font("Arial Black", Font.BOLD, 28);
+    // Typography — Lato via UiKit, matching the rest of the app. The dark
+    // checkpoint scene stays as the product's entry identity.
+    private static final Font F_LABEL = UiKit.lato(Font.BOLD, 16f);
+    private static final Font F_INPUT = UiKit.lato(Font.PLAIN, 15f);
+    private static final Font F_HEAD = UiKit.lato(Font.BOLD, 28f);
 
     /**
      * Creates new form login.
@@ -80,32 +84,35 @@ public class login extends javax.swing.JFrame {
 
         // ================= OFFICIAL HEADER =================
         background.add(label("Republic of The Philippines",
-                new Font("Segoe UI", Font.BOLD, 17), Color.WHITE, 94, 21, 430, 24));
+                UiKit.lato(Font.BOLD, 17f), Color.WHITE, 94, 21, 430, 24));
         background.add(label("Land Transportation Office",
-                new Font("Segoe UI", Font.ITALIC, 14), new Color(224, 232, 240), 94, 45, 430, 22));
+                UiKit.lato(Font.ITALIC, 14f), new Color(224, 232, 240), 94, 45, 430, 22));
 
         // ================= TITLE BAND =================
         background.add(label("Traffic Violation Management Information System",
-                new Font("Segoe UI", Font.BOLD, 27), Color.WHITE, 30, 119, 840, 40));
+                UiKit.lato(Font.BOLD, 27f), Color.WHITE, 30, 119, 840, 40));
 
         JLabel subtitle = new JLabel("<html>Authorized portal for traffic law enforcement, citation recording,<br>"
                 + "adjudications, and official clearance verification.</html>");
-        subtitle.setFont(new Font("Segoe UI", Font.PLAIN, 13));
+        subtitle.setFont(UiKit.lato(Font.PLAIN, 13f));
         subtitle.setForeground(MUTED);
         subtitle.setBounds(32, 164, 730, 44);
         background.add(subtitle);
+        background.add(label("Exclusive access: LTO Region XI \u2013 Davao Region",
+                UiKit.lato(Font.BOLD, 12f), new Color(150, 190, 255),
+                30, 210, 640, 20));
 
         // ================= PORTAL AUTHENTICATION =================
         background.add(label("Portal Authentication", F_HEAD, Color.WHITE, 28, 249, 540, 42));
         background.add(label("Please select your assigned role and proceed.",
-                new Font("Segoe UI", Font.PLAIN, 12), MUTED, 30, 294, 540, 20));
+                UiKit.lato(Font.PLAIN, 12f), MUTED, 30, 294, 540, 20));
 
         // ================= FORM =================
         background.add(label("System User Role", F_LABEL, CREAM, 45, 346, 460, 24));
 
         jComboBox1 = new JComboBox<>(new String[]{
             "", "LTO Field Officer", "LTO Traffic Enforcer",
-            "Deputized Police Officer", "Administrator personnel"
+            "Administrator personnel"
         });
         styleCombo(jComboBox1);
         jComboBox1.setToolTipText("Select the role assigned to your account");
@@ -140,7 +147,7 @@ public class login extends javax.swing.JFrame {
 
         jLabel16 = new LinkLabel("Click to Register");
         jLabel16.setHorizontalAlignment(SwingConstants.RIGHT);
-        jLabel16.setBounds(650, 758, 228, 24);
+        jLabel16.setBounds(650, 742, 228, 24);
         background.add(jLabel16);
 
         // ================= ACTIONS =================
@@ -151,6 +158,7 @@ public class login extends javax.swing.JFrame {
         jLabel16.addMouseListener(new MouseAdapter() {
             @Override
             public void mouseClicked(MouseEvent evt) {
+                dispose();                      // close login frame so it doesn't linger behind
                 new SignUp().setVisible(true);
             }
         });
@@ -186,13 +194,28 @@ public class login extends javax.swing.JFrame {
 
         java.util.Optional<Integer[]> result = tvmis_villegas.service.ServiceFactory.getUserService().authenticate(username, password);
         if (result.isEmpty()) {
-            showMsg("Invalid username or password.", false);
+            String ltoState = tvmis_villegas.region.RegionXiService.accountStatus(username);
+            if ("PENDING".equalsIgnoreCase(ltoState)) {
+                showMsg("Your registration is awaiting administrator approval.\n"
+                        + "Please sign in again once an LTO Region XI administrator approves it.", false);
+            } else if ("REJECTED".equalsIgnoreCase(ltoState)) {
+                showMsg("This registration was rejected by the administrator.", false);
+            } else if ("INACTIVE".equalsIgnoreCase(ltoState)) {
+                showMsg("This account is inactive. Contact an LTO Region XI administrator.", false);
+            } else {
+                showMsg("Invalid username or password.", false);
+            }
             return;
         }
 
         Integer[] creds = result.get();
         int userId = creds[0];
         int personnelId = creds[1];
+
+        if (!tvmis_villegas.region.RegionXiService.isPersonnelAuthorized(personnelId)) {
+            showMsg("Access denied. TVMIS is exclusive to approved LTO Region XI personnel.", false);
+            return;
+        }
         tvmis_villegas.service.UserService udao = tvmis_villegas.service.ServiceFactory.getUserService();
         String fullName = udao.getFullName(personnelId);
         String roleName = udao.getRoleName(userId);
@@ -259,7 +282,7 @@ public class login extends javax.swing.JFrame {
         if (field instanceof JTextComponent) {
             JTextComponent text = (JTextComponent) field;
             text.setCaretColor(Color.WHITE);
-            text.setSelectionColor(new Color(37, 99, 235));
+            text.setSelectionColor(new Color(30, 64, 175));
             text.setSelectedTextColor(Color.WHITE);
         }
 
@@ -396,7 +419,7 @@ public class login extends javax.swing.JFrame {
             setFocusPainted(false);
             setOpaque(false);
             setCursor(Cursor.getPredefinedCursor(Cursor.HAND_CURSOR));
-            setFont(new Font("Segoe UI", Font.BOLD, 14));
+            setFont(UiKit.lato(Font.BOLD, 14f));
             setForeground(Color.WHITE);
             addMouseListener(new MouseAdapter() {
                 @Override
@@ -458,7 +481,7 @@ public class login extends javax.swing.JFrame {
         LinkLabel(String text) {
             super(text);
             setForeground(LINK);
-            setFont(new Font("Segoe UI", Font.PLAIN, 14));
+            setFont(UiKit.lato(Font.PLAIN, 14f));
             setCursor(Cursor.getPredefinedCursor(Cursor.HAND_CURSOR));
             addMouseListener(new MouseAdapter() {
                 @Override
@@ -570,7 +593,7 @@ public class login extends javax.swing.JFrame {
                     protected JList<Object> createList() {
                         JList<Object> list = super.createList();
                         list.setBackground(new Color(18, 25, 34));
-                        list.setSelectionBackground(new Color(37, 99, 235));
+                        list.setSelectionBackground(new Color(30, 64, 175));
                         list.setSelectionForeground(Color.WHITE);
                         list.setBorder(new EmptyBorder(4, 0, 4, 0));
                         return list;
@@ -601,7 +624,7 @@ public class login extends javax.swing.JFrame {
                 } else {
                     setBorder(new EmptyBorder(10, 12, 10, 12));
                     setOpaque(true);
-                    setBackground(isSelected && !placeholder ? new Color(37, 99, 235) : new Color(20, 28, 38));
+                    setBackground(isSelected && !placeholder ? new Color(30, 64, 175) : new Color(20, 28, 38));
                     setForeground(placeholder ? new Color(178, 190, 204, 140) : Color.WHITE);
                 }
                 return this;
@@ -688,11 +711,19 @@ public class login extends javax.swing.JFrame {
             g.drawLine(0, 232, W, 232);
 
             paintStars(g);
-            paintPhSeal(g, 24, 20, 56);
+
+            // TVMIS exclusive logo — circular badge from the image package.
+            BufferedImage badgeImg = Images.load(Images.BADGE);
+            if (badgeImg != null) {
+                int badgeH = 56;
+                int badgeW = Math.round(badgeImg.getWidth() * (badgeH / (float) badgeImg.getHeight()));
+                g.drawImage(badgeImg, 24, 20, badgeW, badgeH, null);
+            } else {
+                paintPhSeal(g, 24, 20, 56);
+            }
 
             // Official LTO / DOTr seals at the top-right of the header. Uses the
-            // artwork in src/tvmis_villegas/resources/lto_seals.png when present
-            // and falls back to the painted badges otherwise.
+            // artwork in src/tvmis_villegas/resources/lto_seals.png when present.
             BufferedImage seals = ltoSeals();
             if (seals != null) {
                 int sealH = 62;
@@ -703,8 +734,16 @@ public class login extends javax.swing.JFrame {
                         RenderingHints.VALUE_INTERPOLATION_BILINEAR);
                 g.drawImage(seals, sealX, sealY, sealW, sealH, null);
             } else {
-                paintBadgeOne(g, 788, 21, 52);
-                paintBadgeTwo(g, 846, 21, 52);
+                BufferedImage badgeImg2 = Images.load(Images.BADGE);
+                if (badgeImg2 != null) {
+                    int badgeH = 52;
+                    int badgeW = Math.round(badgeImg2.getWidth() * (badgeH / (float) badgeImg2.getHeight()));
+                    g.drawImage(badgeImg2, 788, 21, badgeW, badgeH, null);
+                    g.drawImage(badgeImg2, 846, 21, badgeW, badgeH, null);
+                } else {
+                    paintBadgeOne(g, 788, 21, 52);
+                    paintBadgeTwo(g, 846, 21, 52);
+                }
             }
 
             g.dispose();
@@ -748,6 +787,11 @@ public class login extends javax.swing.JFrame {
         }
 
         private static BufferedImage loadBackgroundPhoto() {
+            // Preferred source: the image package (easy to swap).
+            BufferedImage packaged = Images.loginBackground();
+            if (packaged != null) {
+                return packaged;
+            }
             String[] paths = {
                 "src/tvmis_villegas/resources/login_bg.jpg",
                 "src/tvmis_villegas/resources/login_bg.png",

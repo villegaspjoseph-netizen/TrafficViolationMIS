@@ -39,45 +39,51 @@ import javax.swing.table.DefaultTableCellRenderer;
 import javax.swing.table.DefaultTableModel;
 import javax.swing.table.JTableHeader;
 import tvmis_villegas.model.Session;
+import tvmis_villegas.model.TopPermit;
+import tvmis_villegas.model.Violation;
 import tvmis_villegas.service.ServiceFactory;
+import tvmis_villegas.images.Images;
 
 /**
  * Homepage / dashboard for TVMIS.
  *
- * Uses the dark-blue LTO portal concept: a night-blue gradient canvas, glass
- * cards, official LTO branding and dark data tables. The Digital TOP panel is
- * intentionally left on its own light "official paper" design.
+ * Modern dark-blue LTO portal: deep gradient canvas, elevated glass cards,
+ * refined typography, status-chipped tables, and quick-action shortcuts. The
+ * Digital TOP panel remains on its own light "official paper" design.
  */
 public class DashboardPanel extends JPanel {
 
     private static final long serialVersionUID = 1L;
 
-    // ---- Dark blue LTO palette ----
-    private static final Color BG_TOP = new Color(5, 13, 25);
-    private static final Color BG_BOTTOM = new Color(9, 28, 52);
-    private static final Color CARD = new Color(14, 33, 57, 235);
-    private static final Color CARD_BORDER = new Color(70, 120, 180, 95);
-    private static final Color TABLE_BG = new Color(11, 27, 48);
-    private static final Color TABLE_ALT = new Color(14, 33, 57);
-    private static final Color TABLE_HEADER = new Color(8, 22, 40);
-    private static final Color TABLE_GRID = new Color(60, 100, 150, 55);
+    // ---- Refined dark-blue LTO palette ----
+    private static final Color BG_TOP = new Color(6, 14, 28);
+    private static final Color BG_BOTTOM = new Color(10, 30, 56);
+    private static final Color CARD = new Color(15, 36, 62, 230);
+    private static final Color CARD_BORDER = new Color(90, 140, 210, 70);
+    private static final Color TABLE_BG = new Color(12, 30, 52);
+    private static final Color TABLE_ALT = new Color(16, 38, 64);
+    private static final Color TABLE_HEADER = new Color(9, 26, 46);
+    private static final Color TABLE_GRID = new Color(70, 110, 170, 45);
     private static final Color ACCENT = new Color(56, 132, 255);
-    private static final Color ACCENT_DARK = new Color(37, 99, 235);
-    private static final Color CYAN = new Color(56, 189, 248);
-    private static final Color INDIGO = new Color(129, 140, 248);
-    private static final Color TEAL = new Color(45, 212, 191);
-    private static final Color GREEN = new Color(52, 211, 153);
-    private static final Color AMBER = new Color(251, 191, 36);
-    private static final Color RED = new Color(248, 113, 113);
-    private static final Color CREAM = new Color(242, 227, 196);
-    private static final Color TEXT_LIGHT = new Color(222, 232, 243);
-    private static final Color TEXT_MUTED = new Color(150, 172, 198);
+    private static final Color ACCENT_DARK = new Color(30, 80, 200);
+    private static final Color CYAN = new Color(64, 196, 255);
+    private static final Color INDIGO = new Color(139, 148, 255);
+    private static final Color TEAL = new Color(74, 222, 201);
+    private static final Color GREEN = new Color(78, 218, 164);
+    private static final Color AMBER = new Color(252, 200, 75);
+    private static final Color RED = new Color(250, 128, 128);
+    private static final Color CREAM = new Color(230, 240, 250);
+    private static final Color TEXT_LIGHT = new Color(226, 236, 246);
+    private static final Color TEXT_MUTED = new Color(158, 178, 202);
+    private static final Color INK = new Color(10, 22, 42);
 
     private static final Font F_BASE = new Font("Segoe UI", Font.PLAIN, 12);
     private static final Font F_BOLD = new Font("Segoe UI", Font.BOLD, 12);
     private static final Font F_SMALL = new Font("Segoe UI", Font.PLAIN, 10);
     private static final Font F_SMALL_B = new Font("Segoe UI", Font.BOLD, 10);
-    private static final Font F_STAT = new Font("Segoe UI", Font.BOLD, 26);
+    private static final Font F_STAT = new Font("Segoe UI", Font.BOLD, 30);
+    private static final Font F_TITLE = new Font("Segoe UI", Font.BOLD, 15);
+    private static final Font F_SUB = new Font("Segoe UI", Font.PLAIN, 11);
 
     /** Lets the dashboard ask the main shell to switch cards. */
     public interface Navigator {
@@ -90,8 +96,8 @@ public class DashboardPanel extends JPanel {
 
     public DashboardPanel() {
         setOpaque(true);
-        setLayout(new BorderLayout(0, 16));
-        setBorder(new EmptyBorder(4, 4, 4, 4));
+        setLayout(new BorderLayout(0, 18));
+        setBorder(new EmptyBorder(6, 6, 6, 6));
         buildUi();
     }
 
@@ -112,29 +118,32 @@ public class DashboardPanel extends JPanel {
         Graphics2D g2 = (Graphics2D) g.create();
         g2.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
 
+        // Deep gradient background.
         g2.setPaint(new GradientPaint(0, 0, BG_TOP, 0, h, BG_BOTTOM));
         g2.fillRect(0, 0, w, h);
 
-        g2.setPaint(new RadialGradientPaint(new Point2D.Float(w * 0.85f, 0f),
-                Math.max(w, h) * 0.85f, new float[]{0f, 1f},
-                new Color[]{new Color(37, 99, 235, 46), new Color(37, 99, 235, 0)}));
+        // Soft radial glow top-right.
+        g2.setPaint(new RadialGradientPaint(new Point2D.Float(w * 0.82f, 0.05f),
+                Math.max(w, h) * 0.75f, new float[]{0f, 1f},
+                new Color[]{new Color(56, 132, 255, 30), new Color(56, 132, 255, 0)}));
         g2.fillRect(0, 0, w, h);
 
         // Faint digital grid.
-        g2.setColor(new Color(90, 150, 230, 8));
-        for (int x = 0; x < w; x += 48) {
+        g2.setColor(new Color(100, 160, 240, 6));
+        int step = 44;
+        for (int x = 0; x < w; x += step) {
             g2.drawLine(x, 0, x, h);
         }
-        for (int y = 0; y < h; y += 48) {
+        for (int y = 0; y < h; y += step) {
             g2.drawLine(0, y, w, y);
         }
 
         // Large LTO watermark.
-        g2.setFont(new Font("Arial Black", Font.BOLD, 210));
+        g2.setFont(new Font("Arial Black", Font.BOLD, 220));
         FontMetrics fm = g2.getFontMetrics();
         String mark = "LTO";
-        g2.setColor(new Color(56, 132, 255, 12));
-        g2.drawString(mark, w - fm.stringWidth(mark) - 30, h - 30);
+        g2.setColor(new Color(56, 132, 255, 9));
+        g2.drawString(mark, w - fm.stringWidth(mark) - 40, h - 35);
 
         g2.dispose();
     }
@@ -153,7 +162,7 @@ public class DashboardPanel extends JPanel {
         hero.setAlignmentX(Component.LEFT_ALIGNMENT);
         hero.setMaximumSize(new Dimension(Integer.MAX_VALUE, hero.getPreferredSize().height));
         northStack.add(hero);
-        northStack.add(Box.createRigidArea(new Dimension(0, 14)));
+        northStack.add(Box.createRigidArea(new Dimension(0, 12)));
 
         JPanel welcome = buildWelcome();
         welcome.setAlignmentX(Component.LEFT_ALIGNMENT);
@@ -175,30 +184,30 @@ public class DashboardPanel extends JPanel {
     }
 
     private JPanel buildHero() {
-        GlassCard hero = new GlassCard(new BorderLayout(14, 0), null);
-        hero.setBorder(new EmptyBorder(14, 18, 14, 18));
+        GlassCard hero = new GlassCard(new BorderLayout(16, 0), null);
+        hero.setBorder(new EmptyBorder(16, 20, 16, 20));
 
         // ---- Official LTO brand ----
-        JPanel brand = transparent(new FlowLayout(FlowLayout.LEFT, 12, 0));
-        brand.add(new JLabel(ltoBadge(54)));
+        JPanel brand = transparent(new FlowLayout(FlowLayout.LEFT, 14, 0));
+        brand.add(new JLabel(ltoBadge(60)));
 
         JPanel brandText = vertical();
-        brandText.add(label("Republic of The Philippines", new Font("Segoe UI", Font.BOLD, 10), CREAM));
-        brandText.add(label("Land Transportation Office", new Font("Segoe UI", Font.ITALIC, 9), TEXT_MUTED));
-        brandText.add(Box.createRigidArea(new Dimension(0, 3)));
-        brandText.add(label("Official Portal", new Font("Segoe UI", Font.BOLD, 11), Color.WHITE));
+        brandText.add(label("Republic of The Philippines", new Font("Segoe UI", Font.BOLD, 11), CREAM));
+        brandText.add(label("Land Transportation Office", new Font("Segoe UI", Font.ITALIC, 10), TEXT_MUTED));
+        brandText.add(Box.createRigidArea(new Dimension(0, 4)));
+        brandText.add(label("TVMIS Official Portal", new Font("Segoe UI", Font.BOLD, 12), Color.WHITE));
         brand.add(brandText);
 
         // ---- System title ----
         JPanel titleCol = vertical();
         EllipsisLabel title = new EllipsisLabel("Traffic Violation Management Information System",
-                new Font("Segoe UI", Font.BOLD, 14), Color.WHITE);
+                F_TITLE, Color.WHITE);
         titleCol.add(title);
-        titleCol.add(Box.createRigidArea(new Dimension(0, 3)));
-        titleCol.add(label("Dashboard  •  LTO Violation Management  •  Homepage",
-                new Font("Segoe UI", Font.PLAIN, 10), TEXT_MUTED));
+        titleCol.add(Box.createRigidArea(new Dimension(0, 4)));
+        titleCol.add(label("Dashboard  •  LTO Violation Management  •  Homepage  •  Region XI – Davao Region",
+                F_SUB, TEXT_MUTED));
 
-        // ---- Clock (kept compact so the system title never clips) ----
+        // ---- Clock ----
         JPanel right = transparent(new FlowLayout(FlowLayout.RIGHT, 0, 0));
         clockLabel = label("", F_SMALL_B, CREAM);
         clockLabel.setHorizontalAlignment(SwingConstants.RIGHT);
@@ -211,19 +220,22 @@ public class DashboardPanel extends JPanel {
     }
 
     private JPanel buildWelcome() {
-        GlassCard card = new GlassCard(new BorderLayout(12, 0), ACCENT);
-        card.setBorder(new EmptyBorder(12, 18, 12, 18));
+        GlassCard card = new GlassCard(new BorderLayout(14, 0), ACCENT);
+        card.setBorder(new EmptyBorder(14, 20, 14, 20));
 
         JPanel left = vertical();
         left.add(label("Welcome back, " + safe(Session.getInstance().getFullName(), "Personnel"),
-                new Font("Segoe UI", Font.BOLD, 15), Color.WHITE));
-        left.add(Box.createRigidArea(new Dimension(0, 3)));
+                new Font("Segoe UI", Font.BOLD, 16), Color.WHITE));
+        left.add(Box.createRigidArea(new Dimension(0, 4)));
         left.add(label("Role: " + safe(Session.getInstance().getRoleName(), "LTO Personnel"),
-                F_SMALL, TEXT_MUTED));
+                F_SUB, TEXT_MUTED));
+        left.add(Box.createRigidArea(new Dimension(0, 6)));
+        left.add(label("All modules are exclusive to LTO Region XI – Davao Region.",
+                F_SMALL, new Color(140, 164, 190)));
 
-        JPanel right = transparent(new FlowLayout(FlowLayout.RIGHT, 8, 4));
-        right.add(chip("●  System Online", GREEN));
-        right.add(chip("LTO Secure Portal", ACCENT));
+        JPanel right = transparent(new FlowLayout(FlowLayout.RIGHT, 10, 6));
+        right.add(statusChip("●  System Online", GREEN));
+        right.add(statusChip("LTO Secure Portal", ACCENT));
 
         card.add(left, BorderLayout.WEST);
         card.add(right, BorderLayout.EAST);
@@ -232,31 +244,42 @@ public class DashboardPanel extends JPanel {
 
     private JPanel buildStats() {
         JPanel stats = transparent(new GridLayout(2, 3, 14, 14));
-        addStatCard(stats, "Total Violators", count(() -> ServiceFactory.getViolatorService().findAll().size(), 0),
+        addStatCard(stats, "Total Registered Violators", count(() -> ServiceFactory.getViolatorService().findAll().size(), 0),
                 ACCENT, "registered records");
-        addStatCard(stats, "Total Vehicles", count(() -> ServiceFactory.getVehicleService().findAll().size(), 0),
+        addStatCard(stats, "Total Registered Vehicles", count(() -> ServiceFactory.getVehicleService().findAll().size(), 0),
                 CYAN, "in the registry");
-        addStatCard(stats, "Total Violations", count(() -> ServiceFactory.getViolationService().findAll().size(), 0),
+        addStatCard(stats, "Total Recorded Violations", count(() -> ServiceFactory.getViolationService().findAll().size(), 0),
                 INDIGO, "citation records");
-        addStatCard(stats, "Pending Payments", count(() -> ServiceFactory.getPaymentService().unpaidCount(), 0),
+        addStatCard(stats, "Total Generated T.O.P.s", count(() -> ServiceFactory.getTopPermitService().findAll().size(), 0),
+                TEAL, "permits issued");
+        addStatCard(stats, "Unpaid Violations", count(() -> ServiceFactory.getViolationService().findUnpaid().size(), 0),
                 AMBER, "awaiting settlement");
-        addStatCard(stats, "Paid Violations", count(() -> ServiceFactory.getPaymentService().paidCount(), 0),
-                GREEN, "settled citations");
-        addStatCard(stats, "Total Collected", formatMoney(countDbl(() -> ServiceFactory.getPaymentService().totalCollected(), 0.0)),
-                TEAL, "fines collected");
+        addStatCard(stats, "Paid Violations", countPaid(), GREEN, "settled citations");
         return stats;
     }
 
+    private String countPaid() {
+        try {
+            int paid = 0;
+            for (Violation v : ServiceFactory.getViolationService().findAll()) {
+                if ("PAID".equalsIgnoreCase(v.getPaymentStatus())) paid++;
+            }
+            return String.valueOf(paid);
+        } catch (Exception e) {
+            return "0";
+        }
+    }
+
     private void addStatCard(JPanel parent, String labelText, String value, Color accent, String hint) {
-        GlassCard card = new GlassCard(new BorderLayout(0, 4), accent);
-        card.setBorder(new EmptyBorder(12, 18, 12, 16));
+        GlassCard card = new GlassCard(new BorderLayout(0, 6), accent);
+        card.setBorder(new EmptyBorder(14, 20, 14, 18));
 
         JPanel top = transparent(new BorderLayout());
         top.add(label(labelText.toUpperCase(), F_SMALL_B, TEXT_MUTED), BorderLayout.WEST);
         top.add(label("●", F_SMALL_B, accent), BorderLayout.EAST);
 
         JLabel val = label(value, F_STAT, Color.WHITE);
-        JLabel sub = label(hint, F_SMALL, new Color(118, 146, 178));
+        JLabel sub = label(hint, F_SMALL, new Color(130, 154, 182));
 
         card.add(top, BorderLayout.NORTH);
         card.add(val, BorderLayout.CENTER);
@@ -267,22 +290,21 @@ public class DashboardPanel extends JPanel {
     private JPanel buildTables() {
         JPanel bottom = transparent(new GridLayout(1, 2, 16, 0));
         bottom.add(recentViolationsPanel());
-        bottom.add(recentPaymentsPanel());
+        bottom.add(recentTopsPanel());
         return bottom;
     }
 
     private JPanel buildQuickActions() {
         GlassCard card = new GlassCard(new BorderLayout(12, 0), null);
-        card.setBorder(new EmptyBorder(9, 16, 9, 16));
+        card.setBorder(new EmptyBorder(10, 20, 10, 20));
 
-        JPanel left = transparent(new FlowLayout(FlowLayout.LEFT, 9, 0));
+        JPanel left = transparent(new FlowLayout(FlowLayout.LEFT, 10, 0));
         left.add(label("Quick actions", F_SMALL_B, TEXT_MUTED));
-        left.add(quickButton("Register Violator", "violators"));
-        left.add(quickButton("Add Vehicle", "vehicles"));
+        left.add(quickButton("Register Violator & Vehicle", "unifiedviolators"));
         left.add(quickButton("Record Violation", "violations"));
-        left.add(quickButton("Process Payment", "payments"));
+        left.add(quickButton("Generate Digital T.O.P.", "digitop"));
 
-        JPanel right = transparent(new FlowLayout(FlowLayout.RIGHT, 8, 0));
+        JPanel right = transparent(new FlowLayout(FlowLayout.RIGHT, 10, 0));
         JButton refresh = toolbarButton("Refresh");
         refresh.addActionListener(e -> buildUi());
         right.add(refresh);
@@ -297,12 +319,11 @@ public class DashboardPanel extends JPanel {
     // Tables
     // ============================================================
     private JPanel recentViolationsPanel() {
-        GlassCard panel = new GlassCard(new BorderLayout(0, 10), null);
-        panel.setBorder(new EmptyBorder(14, 16, 14, 16));
+        GlassCard panel = new GlassCard(new BorderLayout(0, 12), null);
+        panel.setBorder(new EmptyBorder(16, 20, 16, 20));
 
         JPanel head = transparent(new BorderLayout());
-        head.add(label("Recent Violations", new Font("Segoe UI", Font.BOLD, 14), Color.WHITE),
-                BorderLayout.WEST);
+        head.add(label("Recent Violations", F_TITLE, Color.WHITE), BorderLayout.WEST);
         JLabel hint = label("Latest 8 records", F_SMALL, TEXT_MUTED);
         hint.setHorizontalAlignment(SwingConstants.RIGHT);
         head.add(hint, BorderLayout.EAST);
@@ -338,19 +359,18 @@ public class DashboardPanel extends JPanel {
         return panel;
     }
 
-    private JPanel recentPaymentsPanel() {
-        GlassCard panel = new GlassCard(new BorderLayout(0, 10), null);
-        panel.setBorder(new EmptyBorder(14, 16, 14, 16));
+    private JPanel recentTopsPanel() {
+        GlassCard panel = new GlassCard(new BorderLayout(0, 12), null);
+        panel.setBorder(new EmptyBorder(16, 20, 16, 20));
 
         JPanel head = transparent(new BorderLayout());
-        head.add(label("Recent Payments", new Font("Segoe UI", Font.BOLD, 14), Color.WHITE),
-                BorderLayout.WEST);
-        JLabel hint = label("Latest 8 records", F_SMALL, TEXT_MUTED);
+        head.add(label("Recent T.O.P. Documents", F_TITLE, Color.WHITE), BorderLayout.WEST);
+        JLabel hint = label("Latest 8 permits", F_SMALL, TEXT_MUTED);
         hint.setHorizontalAlignment(SwingConstants.RIGHT);
         head.add(hint, BorderLayout.EAST);
         panel.add(head, BorderLayout.NORTH);
 
-        String[] cols = {"Receipt #", "Amount", "Method", "Date"};
+        String[] cols = {"T.O.P. #", "Violator", "Plate", "Fine", "Status", "Date"};
         JTable table = new JTable(new DefaultTableModel(cols, 0) {
             @Override
             public boolean isCellEditable(int r, int c) {
@@ -358,11 +378,13 @@ public class DashboardPanel extends JPanel {
             }
         });
         try {
-            List<Object[]> rows = ServiceFactory.getPaymentService().findAll().stream().limit(8).map(p -> new Object[] {
-                p.getReceiptNumber(),
-                formatMoney(p.getAmountPaid()),
-                p.getPaymentMethod(),
-                p.getPaymentDate() != null ? p.getPaymentDate().toLocalDateTime().toLocalDate().toString() : "-"
+            List<Object[]> rows = ServiceFactory.getTopPermitService().findAll().stream().limit(8).map(t -> new Object[] {
+                t.getPermitNumber(),
+                (t.getFirstName() + " " + t.getLastName()).trim(),
+                t.getPlateNo(),
+                String.format("₱%.2f", 0.0),
+                "UNPAID",
+                t.getCreatedAt() != null ? t.getCreatedAt().toLocalDateTime().toLocalDate().toString() : "-"
             }).toList();
             for (Object[] r : rows) {
                 ((DefaultTableModel) table.getModel()).addRow(r);
@@ -370,6 +392,7 @@ public class DashboardPanel extends JPanel {
         } catch (Exception ignored) {
         }
         styleTable(table);
+        table.getColumnModel().getColumn(4).setCellRenderer(new StatusRenderer());
 
         JScrollPane sp = new JScrollPane(table);
         styleScroll(sp);
@@ -379,7 +402,7 @@ public class DashboardPanel extends JPanel {
 
     private void styleTable(JTable table) {
         table.setFont(F_BASE);
-        table.setRowHeight(28);
+        table.setRowHeight(30);
         table.setBackground(TABLE_BG);
         table.setForeground(TEXT_LIGHT);
         table.setGridColor(TABLE_GRID);
@@ -393,7 +416,7 @@ public class DashboardPanel extends JPanel {
 
         JTableHeader header = table.getTableHeader();
         header.setReorderingAllowed(false);
-        header.setPreferredSize(new Dimension(0, 30));
+        header.setPreferredSize(new Dimension(0, 32));
         header.setDefaultRenderer(new DefaultTableCellRenderer() {
             @Override
             public Component getTableCellRendererComponent(JTable t, Object value, boolean selected,
@@ -403,7 +426,7 @@ public class DashboardPanel extends JPanel {
                 l.setBackground(TABLE_HEADER);
                 l.setForeground(CREAM);
                 l.setFont(F_SMALL_B);
-                l.setBorder(new EmptyBorder(8, 8, 8, 8));
+                l.setBorder(new EmptyBorder(9, 10, 9, 10));
                 return l;
             }
         });
@@ -417,7 +440,7 @@ public class DashboardPanel extends JPanel {
                     c.setBackground(row % 2 == 0 ? TABLE_BG : TABLE_ALT);
                     c.setForeground(TEXT_LIGHT);
                 }
-                setBorder(new EmptyBorder(0, 8, 0, 8));
+                setBorder(new EmptyBorder(0, 10, 0, 10));
                 return c;
             }
         });
@@ -428,13 +451,13 @@ public class DashboardPanel extends JPanel {
         sp.setOpaque(false);
         sp.getViewport().setBackground(TABLE_BG);
         sp.setHorizontalScrollBarPolicy(JScrollPane.HORIZONTAL_SCROLLBAR_NEVER);
-        sp.getVerticalScrollBar().setUnitIncrement(16);
+        sp.getVerticalScrollBar().setUnitIncrement(18);
         sp.getVerticalScrollBar().setOpaque(false);
         sp.getVerticalScrollBar().setPreferredSize(new Dimension(8, 0));
         sp.getVerticalScrollBar().setUI(new BasicScrollBarUI() {
             @Override
             protected void configureScrollBarColors() {
-                this.thumbColor = new Color(70, 110, 160);
+                this.thumbColor = new Color(90, 130, 180);
                 this.trackColor = new Color(0, 0, 0, 0);
             }
 
@@ -462,7 +485,7 @@ public class DashboardPanel extends JPanel {
     // Controls
     // ============================================================
     private JButton toolbarButton(String text) {
-        return new RoundedButton(text, new Color(255, 255, 255, 16), new Color(56, 132, 255, 110));
+        return new RoundedButton(text, new Color(255, 255, 255, 14), new Color(56, 132, 255, 100));
     }
 
     private JButton quickButton(String text, String target) {
@@ -476,7 +499,7 @@ public class DashboardPanel extends JPanel {
         return b;
     }
 
-    private static JLabel chip(String text, Color color) {
+    private static JLabel statusChip(String text, Color color) {
         JLabel chip = new JLabel(text) {
             private static final long serialVersionUID = 1L;
 
@@ -484,10 +507,10 @@ public class DashboardPanel extends JPanel {
             protected void paintComponent(Graphics g) {
                 Graphics2D g2 = (Graphics2D) g.create();
                 g2.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
-                g2.setColor(new Color(color.getRed(), color.getGreen(), color.getBlue(), 34));
-                g2.fillRoundRect(0, 0, getWidth() - 1, getHeight() - 1, 12, 12);
-                g2.setColor(new Color(color.getRed(), color.getGreen(), color.getBlue(), 150));
-                g2.drawRoundRect(0, 0, getWidth() - 1, getHeight() - 1, 12, 12);
+                g2.setColor(new Color(color.getRed(), color.getGreen(), color.getBlue(), 22));
+                g2.fillRoundRect(0, 0, getWidth() - 1, getHeight() - 1, 14, 14);
+                g2.setColor(new Color(color.getRed(), color.getGreen(), color.getBlue(), 120));
+                g2.drawRoundRect(0, 0, getWidth() - 1, getHeight() - 1, 14, 14);
                 g2.dispose();
                 super.paintComponent(g);
             }
@@ -495,7 +518,7 @@ public class DashboardPanel extends JPanel {
         chip.setOpaque(false);
         chip.setFont(F_SMALL_B);
         chip.setForeground(color);
-        chip.setBorder(new EmptyBorder(5, 10, 5, 10));
+        chip.setBorder(new EmptyBorder(6, 12, 6, 12));
         return chip;
     }
 
@@ -572,9 +595,14 @@ public class DashboardPanel extends JPanel {
     }
 
     /**
-     * Small LTO/PH badge used by the dashboard hero and the main sidebar.
+     * Badge used by the dashboard hero — loads the official TVMIS badge from
+     * the image package, falling back to a painted LTO/PH placeholder.
      */
     static Icon ltoBadge(int d) {
+        Icon badge = Images.icon(Images.BADGE, d);
+        if (badge != null) {
+            return badge;
+        }
         BufferedImage img = new BufferedImage(d, d, BufferedImage.TYPE_INT_ARGB);
         Graphics2D g = img.createGraphics();
         g.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
@@ -611,10 +639,6 @@ public class DashboardPanel extends JPanel {
     // ============================================================
     // Small UI components
     // ============================================================
-    /**
-     * A label that shortens its text with an ellipsis when the available width
-     * is too small, instead of hard-clipping it.
-     */
     private static class EllipsisLabel extends JLabel {
 
         private static final long serialVersionUID = 1L;
@@ -652,7 +676,9 @@ public class DashboardPanel extends JPanel {
         }
     }
 
-    /** Rounded translucent card used for every panel on the dashboard. */
+    /**
+     * Elevated translucent card used for every panel on the dashboard.
+     */
     private static class GlassCard extends JPanel {
 
         private static final long serialVersionUID = 1L;
@@ -673,22 +699,24 @@ public class DashboardPanel extends JPanel {
             int h = getHeight();
 
             g2.setColor(CARD);
-            g2.fillRoundRect(0, 0, w - 1, h - 1, 16, 16);
+            g2.fillRoundRect(0, 0, w - 1, h - 1, 18, 18);
             g2.setColor(CARD_BORDER);
-            g2.drawRoundRect(0, 0, w - 1, h - 1, 16, 16);
+            g2.drawRoundRect(0, 0, w - 1, h - 1, 18, 18);
 
             if (accent != null) {
                 g2.setColor(accent);
-                g2.fillRoundRect(0, 14, 4, Math.max(0, h - 28), 4, 4);
+                g2.fillRoundRect(0, 16, 4, Math.max(0, h - 32), 4, 4);
             }
 
-            g2.setColor(new Color(255, 255, 255, 16));
-            g2.drawLine(18, 1, w - 18, 1);
+            g2.setColor(new Color(255, 255, 255, 14));
+            g2.drawLine(20, 1, w - 20, 1);
             g2.dispose();
         }
     }
 
-    /** Flat rounded button with a hover state. */
+    /**
+     * Flat rounded button with hover state.
+     */
     private static class RoundedButton extends JButton {
 
         private static final long serialVersionUID = 1L;
@@ -707,7 +735,7 @@ public class DashboardPanel extends JPanel {
             setFocusPainted(false);
             setForeground(Color.WHITE);
             setFont(F_SMALL_B);
-            setBorder(new EmptyBorder(7, 14, 7, 14));
+            setBorder(new EmptyBorder(8, 16, 8, 16));
             setCursor(Cursor.getPredefinedCursor(Cursor.HAND_CURSOR));
             addMouseListener(new MouseAdapter() {
                 @Override
@@ -731,9 +759,9 @@ public class DashboardPanel extends JPanel {
             int w = getWidth();
             int h = getHeight();
             g2.setColor(hovering ? hover : base);
-            g2.fillRoundRect(0, 0, w - 1, h - 1, 9, 9);
-            g2.setColor(new Color(255, 255, 255, 35));
-            g2.drawRoundRect(0, 0, w - 1, h - 1, 9, 9);
+            g2.fillRoundRect(0, 0, w - 1, h - 1, 10, 10);
+            g2.setColor(new Color(255, 255, 255, 30));
+            g2.drawRoundRect(0, 0, w - 1, h - 1, 10, 10);
             g2.dispose();
             super.paintComponent(g);
         }
@@ -761,7 +789,7 @@ public class DashboardPanel extends JPanel {
                     c.setForeground(TEXT_LIGHT);
                 }
             }
-            setBorder(new EmptyBorder(0, 8, 0, 8));
+            setBorder(new EmptyBorder(0, 10, 0, 10));
             setFont(F_BOLD);
             return c;
         }

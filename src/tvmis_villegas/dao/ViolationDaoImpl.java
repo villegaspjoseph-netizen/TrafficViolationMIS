@@ -63,10 +63,108 @@ public class ViolationDaoImpl extends GenericDao<Violation, Integer> implements 
     }
 
     @Override
+    public int countPriorViolations(int violatorId, int violationTypeId) {
+        String sql = "SELECT COUNT(*) FROM violations WHERE violator_id = ? AND violation_type_id = ?";
+        try (Connection conn = conn(); PreparedStatement ps = conn.prepareStatement(sql)) {
+            ps.setInt(1, violatorId);
+            ps.setInt(2, violationTypeId);
+            try (ResultSet rs = ps.executeQuery()) {
+                if (rs.next()) return rs.getInt(1);
+            }
+        } catch (SQLException e) { e.printStackTrace(); }
+        return 0;
+    }
+
+    @Override
+    public Double getApplicableFine(int violationTypeId, int offenseNumber) {
+        String sql = "SELECT COALESCE("
+            + "CASE WHEN ? <= 1 THEN first_offense_fine WHEN ? = 2 THEN second_offense_fine "
+            + "ELSE third_offense_fine END, fixed_fine) "
+            + "FROM violation_fines WHERE violation_type_id = ? AND is_active = 1 "
+            + "AND effective_date <= CURDATE() ORDER BY effective_date DESC LIMIT 1";
+        try (Connection conn = conn(); PreparedStatement ps = conn.prepareStatement(sql)) {
+            ps.setInt(1, offenseNumber);
+            ps.setInt(2, offenseNumber);
+            ps.setInt(3, violationTypeId);
+            try (ResultSet rs = ps.executeQuery()) {
+                if (rs.next()) {
+                    if (rs.wasNull()) return null;
+                    return rs.getDouble(1);
+                }
+            }
+        } catch (SQLException e) { e.printStackTrace(); }
+        return null;
+    }
+
+    @Override
+    public List<ViolationSummary> findAllWithDetails() {
+        List<ViolationSummary> list = new ArrayList<>();
+        String sql = "SELECT v.violation_id, vi.full_name, vi.license_number, ve.plate_number, "
+            + "vt.description, v.fine_amount, v.violation_date, v.violation_location, v.payment_status "
+            + "FROM violations v "
+            + "JOIN violators vi ON v.violator_id = vi.violator_id "
+            + "LEFT JOIN vehicles ve ON v.vehicle_id = ve.vehicle_id "
+            + "JOIN violation_types vt ON v.violation_type_id = vt.violation_type_id "
+            + "ORDER BY v.violation_id DESC";
+        try (Connection conn = conn(); PreparedStatement ps = conn.prepareStatement(sql);
+             ResultSet rs = ps.executeQuery()) {
+            while (rs.next()) {
+                list.add(new ViolationSummary(
+                    rs.getInt("violation_id"),
+                    rs.getString("full_name"),
+                    rs.getString("license_number"),
+                    rs.getString("plate_number"),
+                    rs.getString("description"),
+                    rs.getDouble("fine_amount"),
+                    rs.getTimestamp("violation_date"),
+                    rs.getString("violation_location"),
+                    rs.getString("payment_status")
+                ));
+            }
+        } catch (SQLException e) { e.printStackTrace(); }
+        return list;
+    }
+
+    @Override
+    public List<ViolationSummary> searchWithDetails(String keyword) {
+        List<ViolationSummary> list = new ArrayList<>();
+        String sql = "SELECT v.violation_id, vi.full_name, vi.license_number, ve.plate_number, "
+            + "vt.description, v.fine_amount, v.violation_date, v.violation_location, v.payment_status "
+            + "FROM violations v "
+            + "JOIN violators vi ON v.violator_id = vi.violator_id "
+            + "LEFT JOIN vehicles ve ON v.vehicle_id = ve.vehicle_id "
+            + "JOIN violation_types vt ON v.violation_type_id = vt.violation_type_id "
+            + "WHERE vi.full_name LIKE ? OR vi.license_number LIKE ? OR ve.plate_number LIKE ? "
+            + "   OR vt.description LIKE ? OR v.violation_location LIKE ? OR v.violation_id = ? "
+            + "ORDER BY v.violation_id DESC";
+        try (Connection conn = conn(); PreparedStatement ps = conn.prepareStatement(sql)) {
+            String like = "%" + keyword + "%";
+            ps.setString(1, like);
+            ps.setString(2, like);
+            ps.setString(3, like);
+            ps.setString(4, like);
+            ps.setString(5, like);
+            try { ps.setInt(6, Integer.parseInt(keyword)); } catch (NumberFormatException e) { ps.setInt(6, -1); }
+            try (ResultSet rs = ps.executeQuery()) {
+                while (rs.next()) {
+                    list.add(new ViolationSummary(
+                        rs.getInt("violation_id"), rs.getString("full_name"),
+                        rs.getString("license_number"), rs.getString("plate_number"),
+                        rs.getString("description"), rs.getDouble("fine_amount"),
+                        rs.getTimestamp("violation_date"), rs.getString("violation_location"),
+                        rs.getString("payment_status")
+                    ));
+                }
+            }
+        } catch (SQLException e) { e.printStackTrace(); }
+        return list;
+    }
+
+    @Override
     public boolean save(Violation violation) {
         String sql = "INSERT INTO violations (violator_id, vehicle_id, personnel_id, violation_type_id, "
             + "violation_date, violation_location, description, fine_amount, payment_status) "
-            + "VALUES (?,?,?,?,?,?,?,'UNPAID')";
+            + "VALUES (?,?,?,?,?,?,?,?,'UNPAID')";
         try (Connection conn = conn(); PreparedStatement ps = conn.prepareStatement(sql, PreparedStatement.RETURN_GENERATED_KEYS)) {
             ps.setInt(1, violation.getViolatorId());
             if (violation.getVehicleId() != null) ps.setInt(2, violation.getVehicleId());
@@ -77,6 +175,7 @@ public class ViolationDaoImpl extends GenericDao<Violation, Integer> implements 
                 ? violation.getViolationDate() : Timestamp.valueOf(LocalDateTime.now()));
             ps.setString(6, violation.getViolationLocation());
             ps.setString(7, violation.getDescription());
+            ps.setDouble(8, violation.getFineAmount());
             int rows = ps.executeUpdate();
             if (rows > 0) {
                 try (ResultSet keys = ps.getGeneratedKeys()) {

@@ -70,4 +70,15 @@
     nbproject/build-impl.xml file. 
 
     -->
+    <!-- Run unit tests (offline, no JAR dependencies beyond the app classpath). -->
+    <target name="test" depends="compile" description="Compile and run unit tests">
+        <mkdir dir="build/test"/>
+        <javac srcdir="test" destdir="build/test" classpathref="build.classpath" includeAntRuntime="false"/>
+        <java classname="PasswordHasherTest" classpath="build;build/test" failonerror="true">
+            <jvmarg value="-ea"/>
+        </java>
+        <java classname="ViolationServiceImplTest" classpath="build;build/test" failonerror="true">
+            <jvmarg value="-ea"/>
+        </java>
+    </target>
 </project>

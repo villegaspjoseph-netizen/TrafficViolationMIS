@@ -11,4 +11,9 @@ public interface TopPermitDao {
     List<TopPermit> findAll();
     List<TopPermit> search(String keyword);
     boolean update(TopPermit permit);
+    boolean delete(Integer id);
+    boolean saveViolations(int topPermitId, List<String> violationCodes);
+    boolean deleteViolations(int topPermitId);
+    List<Object[]> listViolationTypes();
+    List<Object[]> listViolations(int topPermitId);
 }

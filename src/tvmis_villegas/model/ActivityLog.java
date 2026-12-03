@@ -12,6 +12,8 @@ public class ActivityLog {
     private String oldValues;
     private String newValues;
     private Timestamp createdAt;
+    private String personnelName;
+    private String officeBranch;
 
     public ActivityLog() {}
 
@@ -44,4 +46,14 @@ public class ActivityLog {
 
     public Timestamp getCreatedAt() { return createdAt; }
     public void setCreatedAt(Timestamp createdAt) { this.createdAt = createdAt; }
+
+    public String getPersonnelName() { return personnelName; }
+    public void setPersonnelName(String personnelName) {
+        this.personnelName = personnelName == null ? "—" : personnelName.trim();
+    }
+
+    public String getOfficeBranch() { return officeBranch; }
+    public void setOfficeBranch(String officeBranch) {
+        this.officeBranch = officeBranch == null ? "—" : officeBranch.trim();
+    }
 }

@@ -31,13 +31,13 @@ import tvmis_villegas.service.ServiceFactory;
 import tvmis_villegas.images.Images;
 
 /**
- * Homepage / dashboard for TVMIS — restyled to match the HTML reference design.
+ * Homepage / dashboard for TVMIS — executive government overview.
  *
  * <ul>
- *   <li>Slate-100 page background with white cards.</li>
- *   <li>Six KPI stat cards across the top.</li>
- *   <li>Quick action banner with primary buttons.</li>
- *   <li>Two tables (Recent Violations, Recent T.O.P. Documents) with HTML table styling.</li>
+ *   <li>Welcome hero with agency branding, personnel greeting, and session clock.</li>
+ *   <li>KPI stat cards across the top with trend hints.</li>
+ *   <li>Quick action banner with primary buttons for common tasks.</li>
+ *   <li>Two recent-activity tables with status badges.</li>
  * </ul>
  */
 public class DashboardPanel extends JPanel {
@@ -54,8 +54,8 @@ public class DashboardPanel extends JPanel {
 
     public DashboardPanel() {
         setBackground(UiKit.SLATE_100);
-        setLayout(new BorderLayout(0, 16));
-        setBorder(new EmptyBorder(12, 12, 12, 12));
+        setLayout(new BorderLayout(0, 20));
+        setBorder(new EmptyBorder(16, 16, 16, 16));
         buildUi();
     }
 
@@ -66,7 +66,7 @@ public class DashboardPanel extends JPanel {
     private void buildUi() {
         removeAll();
 
-        // North: hero banner + welcome
+        // North: welcome hero
         JPanel northStack = new JPanel();
         northStack.setLayout(new BoxLayout(northStack, BoxLayout.Y_AXIS));
         northStack.setOpaque(false);
@@ -75,12 +75,12 @@ public class DashboardPanel extends JPanel {
         hero.setAlignmentX(Component.LEFT_ALIGNMENT);
         hero.setMaximumSize(new Dimension(Integer.MAX_VALUE, hero.getPreferredSize().height));
         northStack.add(hero);
-        northStack.add(Box.createRigidArea(new Dimension(0, 12)));
+        northStack.add(Box.createRigidArea(new Dimension(0, 16)));
 
         add(northStack, BorderLayout.NORTH);
 
         // Body: stats + tables + quick actions
-        JPanel body = new JPanel(new BorderLayout(0, 16));
+        JPanel body = new JPanel(new BorderLayout(0, 20));
         body.setOpaque(false);
         body.add(buildStats(), BorderLayout.NORTH);
         body.add(buildTables(), BorderLayout.CENTER);
@@ -94,10 +94,10 @@ public class DashboardPanel extends JPanel {
 
     private JPanel buildHero() {
         JPanel hero = UiKit.card();
-        hero.setLayout(new BorderLayout(16, 0));
+        hero.setLayout(new BorderLayout(20, 0));
 
-        // Brand
-        JPanel brand = new JPanel(new FlowLayout(FlowLayout.LEFT, 14, 0));
+        // Brand (west): LTO badge + agency / portal text
+        JPanel brand = new JPanel(new FlowLayout(FlowLayout.LEFT, 16, 0));
         brand.setOpaque(false);
         brand.add(new JLabel(ltoBadge(48)));
 
@@ -111,29 +111,49 @@ public class DashboardPanel extends JPanel {
         portal.setFont(UiKit.F_TITLE);
         portal.setForeground(UiKit.SLATE_900);
         brandText.add(portal);
+
         brand.add(brandText);
 
-        // Title column
+        // Title column (center): page title + subtitle
         JPanel titleCol = new JPanel();
         titleCol.setLayout(new BoxLayout(titleCol, BoxLayout.Y_AXIS));
         titleCol.setOpaque(false);
-        JLabel title = new JLabel("Traffic Violation Management Information System");
+        JLabel title = new JLabel("Executive Dashboard");
         title.setFont(UiKit.F_TITLE);
         title.setForeground(UiKit.SLATE_900);
         titleCol.add(title);
         titleCol.add(Box.createRigidArea(new Dimension(0, 4)));
-        JLabel sub = new JLabel("Dashboard  •  LTO Violation Management  •  Region XI – Davao Region");
-        sub.setFont(UiKit.F_FIELD.deriveFont(Font.PLAIN, 11f));
+        JLabel sub = new JLabel("LTO Violation Management  •  Region XI – Davao Region");
+        sub.setFont(UiKit.F_PAGE_SUB);
         sub.setForeground(UiKit.SLATE_500);
         titleCol.add(sub);
 
-        // Clock
+        // Right: user greeting + clock
         JPanel right = new JPanel(new FlowLayout(FlowLayout.RIGHT, 0, 0));
         right.setOpaque(false);
+
+        JPanel greeting = new JPanel();
+        greeting.setLayout(new BoxLayout(greeting, BoxLayout.Y_AXIS));
+        greeting.setOpaque(false);
+        JLabel userName = new JLabel("Welcome, " + Session.getInstance().getFullName());
+        userName.setFont(UiKit.F_LABEL);
+        userName.setForeground(UiKit.SLATE_700);
+        userName.setAlignmentX(Component.RIGHT_ALIGNMENT);
+        JLabel userRole = new JLabel(Session.getInstance().getRoleName());
+        userRole.setFont(UiKit.F_LABEL.deriveFont(Font.PLAIN, 10f));
+        userRole.setForeground(UiKit.SLATE_500);
+        userRole.setAlignmentX(Component.RIGHT_ALIGNMENT);
+        greeting.add(userName);
+        greeting.add(Box.createRigidArea(new Dimension(0, 1)));
+        greeting.add(userRole);
+
         clockLabel = new JLabel("");
         clockLabel.setFont(UiKit.F_FIELD.deriveFont(Font.BOLD, 11f));
         clockLabel.setForeground(UiKit.SLATE_700);
         clockLabel.setHorizontalAlignment(SwingConstants.RIGHT);
+
+        right.add(greeting);
+        right.add(Box.createRigidArea(new Dimension(0, 12)));
         right.add(clockLabel);
 
         hero.add(brand, BorderLayout.WEST);
@@ -143,7 +163,7 @@ public class DashboardPanel extends JPanel {
     }
 
     private JPanel buildStats() {
-        JPanel stats = new JPanel(new GridLayout(2, 3, 14, 14));
+        JPanel stats = new JPanel(new GridLayout(2, 4, 12, 12));
         stats.setOpaque(false);
 
         addStatCard(stats, "Total Registered Violators",
@@ -163,6 +183,11 @@ public class DashboardPanel extends JPanel {
                 UiKit.LTO_RED, "awaiting settlement");
         addStatCard(stats, "Paid Violations",
                 countPaid(), UiKit.GREEN_TEXT, "settled citations");
+        addStatCard(stats, "Total Fines Collected",
+                "₱" + String.format("%.2f", totalCollected()), UiKit.AMBER, "government revenue");
+        addStatCard(stats, "Pending T.O.P. Permits",
+                count(() -> ServiceFactory.getTopPermitService().findAll().size(), 0),
+                UiKit.AMBER, "awaiting issuance");
         return stats;
     }
 
@@ -175,6 +200,18 @@ public class DashboardPanel extends JPanel {
             return String.valueOf(paid);
         } catch (Exception e) {
             return "0";
+        }
+    }
+
+    private double totalCollected() {
+        try {
+            double total = 0;
+            for (Violation v : ServiceFactory.getViolationService().findAll()) {
+                if ("PAID".equalsIgnoreCase(v.getPaymentStatus())) total += v.getFineAmount();
+            }
+            return total;
+        } catch (Exception e) {
+            return 0.0;
         }
     }
 
@@ -192,21 +229,21 @@ public class DashboardPanel extends JPanel {
 
     private JPanel buildQuickActions() {
         JPanel card = UiKit.bannerCard();
-        card.setLayout(new BorderLayout(12, 0));
+        card.setLayout(new BorderLayout(16, 0));
 
-        JPanel left = new JPanel(new FlowLayout(FlowLayout.LEFT, 10, 0));
+        JPanel left = new JPanel(new FlowLayout(FlowLayout.LEFT, 12, 0));
         left.setOpaque(false);
         left.add(UiKit.sectionTitle("Quick actions"));
         left.add(quickButton("Register Violator & Vehicle", "unifiedviolators", Icons.Kind.APPREHENSION));
         left.add(quickButton("Record Violation", "violations", Icons.Kind.VIOLATION));
         left.add(quickButton("Generate Digital T.O.P.", "digitop", Icons.Kind.TOP_PERMIT));
 
-        JPanel right = new JPanel(new FlowLayout(FlowLayout.RIGHT, 10, 0));
+        JPanel right = new JPanel(new FlowLayout(FlowLayout.RIGHT, 12, 0));
         right.setOpaque(false);
         JButton refresh = UiKit.ghostButton("Refresh", Icons.get(Icons.Kind.REFRESH, 16, UiKit.SLATE_500));
         refresh.addActionListener(e -> buildUi());
         right.add(refresh);
-        right.add(UiKit.ghostButton("Export", Icons.get(Icons.Kind.PDF, 16, UiKit.SLATE_500)));
+        right.add(UiKit.ghostButton("Export Report", Icons.get(Icons.Kind.PDF, 16, UiKit.SLATE_500)));
 
         card.add(left, BorderLayout.WEST);
         card.add(right, BorderLayout.EAST);
@@ -220,10 +257,10 @@ public class DashboardPanel extends JPanel {
     private JPanel recentViolationsPanel() {
         JPanel panel = UiKit.sectionPanel("Recent Violations");
         JPanel body = UiKit.sectionBodyOf(panel);
-        body.setLayout(new BorderLayout(0, 8));
+        body.setLayout(new BorderLayout(0, 10));
 
-        JLabel hint = new JLabel("Latest 8 records");
-        hint.setFont(UiKit.F_FIELD.deriveFont(Font.PLAIN, 11f));
+        JLabel hint = new JLabel("Latest 8 citation records");
+        hint.setFont(UiKit.F_LABEL.deriveFont(Font.PLAIN, 11f));
         hint.setForeground(UiKit.SLATE_500);
         hint.setHorizontalAlignment(SwingConstants.RIGHT);
         body.add(hint, BorderLayout.NORTH);
@@ -250,7 +287,7 @@ public class DashboardPanel extends JPanel {
         } catch (Exception ignored) {
         }
         UiKit.styleTable(table);
-        table.getColumnModel().getColumn(4).setCellRenderer(new StatusRenderer());
+        table.getColumnModel().getColumn(4).setCellRenderer(new StatusBadgeRenderer());
 
         JScrollPane sp = new JScrollPane(table);
         UiKit.styleScroll(sp);
@@ -261,10 +298,10 @@ public class DashboardPanel extends JPanel {
     private JPanel recentTopsPanel() {
         JPanel panel = UiKit.sectionPanel("Recent T.O.P. Documents");
         JPanel body = UiKit.sectionBodyOf(panel);
-        body.setLayout(new BorderLayout(0, 8));
+        body.setLayout(new BorderLayout(0, 10));
 
-        JLabel hint = new JLabel("Latest 8 permits");
-        hint.setFont(UiKit.F_FIELD.deriveFont(Font.PLAIN, 11f));
+        JLabel hint = new JLabel("Latest 8 permit records");
+        hint.setFont(UiKit.F_LABEL.deriveFont(Font.PLAIN, 11f));
         hint.setForeground(UiKit.SLATE_500);
         hint.setHorizontalAlignment(SwingConstants.RIGHT);
         body.add(hint, BorderLayout.NORTH);
@@ -291,7 +328,7 @@ public class DashboardPanel extends JPanel {
         } catch (Exception ignored) {
         }
         UiKit.styleTable(table);
-        table.getColumnModel().getColumn(4).setCellRenderer(new StatusRenderer());
+        table.getColumnModel().getColumn(4).setCellRenderer(new StatusBadgeRenderer());
 
         JScrollPane sp = new JScrollPane(table);
         UiKit.styleScroll(sp);
@@ -314,33 +351,28 @@ public class DashboardPanel extends JPanel {
         return b;
     }
 
-    private static class StatusRenderer extends DefaultTableCellRenderer {
+    /**
+     * Table cell renderer that draws status values as pill badges instead of
+     * plain colored text.
+     */
+    private static class StatusBadgeRenderer extends DefaultTableCellRenderer {
 
         private static final long serialVersionUID = 1L;
 
         @Override
         public Component getTableCellRendererComponent(JTable table, Object value, boolean selected,
                 boolean focused, int row, int column) {
-            Component c = super.getTableCellRendererComponent(table, value, selected, focused, row, column);
-            if (!selected) {
-                c.setBackground(row % 2 == 0 ? UiKit.WHITE : UiKit.SLATE_50);
-                c.setForeground(UiKit.SLATE_900);
-                String s = value == null ? "" : value.toString();
-                if ("PAID".equalsIgnoreCase(s)) {
-                    c.setForeground(UiKit.EMERALD_700);
-                } else if ("UNPAID".equalsIgnoreCase(s)) {
-                    c.setForeground(UiKit.AMBER_800);
-                } else if ("PARTIAL".equalsIgnoreCase(s)) {
-                    c.setForeground(UiKit.RED_800);
-                } else {
-                    c.setForeground(UiKit.SLATE_500);
-                }
-                c.setFont(UiKit.F_BTN);
+            String s = value == null ? "" : value.toString().toUpperCase();
+            JLabel badge = UiKit.statusBadge(s);
+            badge.setHorizontalAlignment(SwingConstants.CENTER);
+            if (selected) {
+                badge.setBackground(new Color(235, 245, 255));
+                badge.setOpaque(true);
+            } else {
+                badge.setOpaque(true);
             }
-            if (c instanceof javax.swing.JComponent jc) {
-                jc.setBorder(new EmptyBorder(0, 10, 0, 10));
-            }
-            return c;
+            badge.setBorder(new EmptyBorder(4, 10, 4, 10));
+            return badge;
         }
     }
 

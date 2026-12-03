@@ -41,13 +41,25 @@ public class VehiclePanel extends JPanel {
 
     public VehiclePanel() {
         setBackground(UiKit.SLATE_100);
-        setLayout(new BorderLayout(10, 10));
-        setBorder(new EmptyBorder(10, 10, 10, 10));
+        setLayout(new BorderLayout(16, 16));
+        setBorder(new EmptyBorder(16, 16, 16, 16));
 
+        // Header: title
+        JPanel header = new JPanel(new BorderLayout(0, 8));
+        header.setBackground(UiKit.SLATE_100);
         JLabel title = new JLabel("Vehicle Management");
         title.setFont(UiKit.F_TITLE);
-        title.setForeground(UiKit.TEXT_DARK);
-        title.setBorder(new EmptyBorder(0, 0, 10, 0));
+        title.setForeground(UiKit.SLATE_900);
+        JLabel subtitle = new JLabel("Register and manage government vehicle records");
+        subtitle.setFont(UiKit.F_PAGE_SUB);
+        subtitle.setForeground(UiKit.SLATE_500);
+        header.add(title, BorderLayout.NORTH);
+        header.add(subtitle, BorderLayout.SOUTH);
+        add(header, BorderLayout.NORTH);
+
+        // Content area: form card + search at top, table below
+        JPanel content = new JPanel(new BorderLayout(0, 16));
+        content.setBackground(UiKit.SLATE_100);
 
         // Form card — section header + labeled fields
         JPanel section = UiKit.sectionPanel("Vehicle Details");
@@ -69,7 +81,7 @@ public class VehiclePanel extends JPanel {
 
         cmbViolator = new javax.swing.JComboBox<>();
         loadViolators();
-        cmbViolator.setPreferredSize(new Dimension(300, 34));
+        cmbViolator.setPreferredSize(new Dimension(340, 36));
         UiKit.setFieldHeight(cmbViolator);
 
         JButton btnSave = UiKit.primaryButton("Save Vehicle");
@@ -77,40 +89,40 @@ public class VehiclePanel extends JPanel {
         JButton btnDel = UiKit.dangerButton("Deactivate");
 
         // Row 1 — owner / plate / type
-        JPanel row1 = new JPanel(new FlowLayout(FlowLayout.LEFT, 12, 0));
+        JPanel row1 = new JPanel(new FlowLayout(FlowLayout.LEFT, 16, 0));
         row1.setOpaque(false);
-        row1.add(UiKit.labeled("Owner:", cmbViolator));
-        row1.add(UiKit.labeled("Plate Number:", txtPlate));
-        row1.add(UiKit.labeled("Vehicle Type:", txtType));
+        row1.add(UiKit.labeled("Owner", cmbViolator, true));
+        row1.add(UiKit.labeled("Plate Number", txtPlate, true));
+        row1.add(UiKit.labeled("Vehicle Type", txtType, true));
         body.add(row1);
 
         // Row 2 — brand / model / color
-        JPanel row2 = new JPanel(new FlowLayout(FlowLayout.LEFT, 12, 0));
+        JPanel row2 = new JPanel(new FlowLayout(FlowLayout.LEFT, 16, 0));
         row2.setOpaque(false);
-        row2.add(UiKit.labeled("Brand:", txtBrand));
-        row2.add(UiKit.labeled("Model:", txtModel));
-        row2.add(UiKit.labeled("Color:", txtColor));
+        row2.add(UiKit.labeled("Brand", txtBrand));
+        row2.add(UiKit.labeled("Model", txtModel));
+        row2.add(UiKit.labeled("Color", txtColor));
         body.add(row2);
 
         // Row 3 — body type / year model / engine no
-        JPanel row3 = new JPanel(new FlowLayout(FlowLayout.LEFT, 12, 0));
+        JPanel row3 = new JPanel(new FlowLayout(FlowLayout.LEFT, 16, 0));
         row3.setOpaque(false);
-        row3.add(UiKit.labeled("Body Type:", txtBodyType));
-        row3.add(UiKit.labeled("Year Model:", txtYearModel));
-        row3.add(UiKit.labeled("Engine No:", txtEngineNo));
+        row3.add(UiKit.labeled("Body Type", txtBodyType));
+        row3.add(UiKit.labeled("Year Model", txtYearModel));
+        row3.add(UiKit.labeled("Engine No", txtEngineNo));
         body.add(row3);
 
         // Row 4 — chassis no / mv file no / fuel type / classification
-        JPanel row4 = new JPanel(new FlowLayout(FlowLayout.LEFT, 12, 0));
+        JPanel row4 = new JPanel(new FlowLayout(FlowLayout.LEFT, 16, 0));
         row4.setOpaque(false);
-        row4.add(UiKit.labeled("Chassis No:", txtChassisNo));
-        row4.add(UiKit.labeled("MV File No:", txtMvFileNo));
-        row4.add(UiKit.labeled("Fuel Type:", txtFuelType));
-        row4.add(UiKit.labeled("Classification:", txtClassification));
+        row4.add(UiKit.labeled("Chassis No", txtChassisNo));
+        row4.add(UiKit.labeled("MV File No", txtMvFileNo));
+        row4.add(UiKit.labeled("Fuel Type", txtFuelType));
+        row4.add(UiKit.labeled("Classification", txtClassification));
         body.add(row4);
 
         // Row 5 — actions
-        JPanel actions = new JPanel(new FlowLayout(FlowLayout.LEFT, 8, 0));
+        JPanel actions = new JPanel(new FlowLayout(FlowLayout.LEFT, 10, 0));
         actions.setOpaque(false);
         actions.setBorder(new EmptyBorder(8, 0, 0, 0));
         actions.add(btnSave);
@@ -134,16 +146,14 @@ public class VehiclePanel extends JPanel {
         search.add(btnSearch);
         search.add(btnShowAll);
 
-        // Stack title + form + search vertically at NORTH; table absorbs remaining height in CENTER
+        // Stack form + search vertically at NORTH; table absorbs remaining height in CENTER
         JPanel top = new JPanel();
         top.setLayout(new BoxLayout(top, BoxLayout.Y_AXIS));
         top.setBackground(UiKit.SLATE_100);
-        top.add(title);
-        top.add(Box.createVerticalStrut(10));
         top.add(section);
-        top.add(Box.createVerticalStrut(10));
+        top.add(Box.createVerticalStrut(12));
         top.add(search);
-        add(top, BorderLayout.NORTH);
+        content.add(top, BorderLayout.NORTH);
 
         String[] cols = {"ID", "Plate No.", "Type", "Brand", "Model", "Color", "Owner", "Status"};
         model = new DefaultTableModel(cols, 0) {
@@ -151,7 +161,9 @@ public class VehiclePanel extends JPanel {
         };
         table = new JTable(model);
         UiKit.styleTable(table);
-        add(new JScrollPane(table), BorderLayout.CENTER);
+        content.add(new JScrollPane(table), BorderLayout.CENTER);
+
+        add(content, BorderLayout.CENTER);
 
         loadTable();
 

@@ -22,84 +22,86 @@ import javax.swing.JPanel;
 import javax.swing.JTextField;
 import javax.swing.border.EmptyBorder;
 import javax.swing.border.LineBorder;
+import javax.swing.border.MatteBorder;
 
 /**
  * Shared UI toolkit for all TVMIS panels. Restyled to match the official HTML
  * reference design (LTO Region XI — Traffic Violation Management Information
- * System).
+ * System) with professional government-system styling: elevated cards, clear
+ * typographic hierarchy, status badges, and consistent spacing.
  *
- * <p>Color palette follows the HTML Tailwind config:</p>
+ * <p>Color palette follows the LTO design system:</p>
  * <ul>
- *   <li>Navy-950 #07101E — sidebar background</li>
- *   <li>Navy-900 #0B192C — section header bars</li>
+ *   <li>Sidebar bg: #0B1B2B — deep navy</li>
+ *   <li>Section headers: #164E9A — professional blue</li>
  *   <li>LTO Blue #0038A8 — primary buttons / links</li>
- *   <li>LTO Red #CE1126 — danger buttons / fine amounts / T.O.P. reference</li>
- *   <li>Slate-100 #F1F5F9 — page background</li>
- *   <li>Slate-50 #F8FAFC — table headers / form backgrounds</li>
- *   <li>Slate-200 #E2E8F0 — borders / dividers</li>
- *   <li>Slate-900 #1E293B — heading text</li>
- *   <li>Slate-500 #64748B — muted text</li>
+ *   <li>LTO Red #CE1126 — danger / fine amounts</li>
+ *   <li>Page background #F1F5F9 — light slate</li>
+ *   <li>Card white #FFFFFF — clean surfaces</li>
+ *   <li>Borders #E2E8F0 / #CBD5E1 — subtle dividers</li>
  * </ul>
  *
- * <p>Constraint: login.java and SignUp.java backgrounds are intentionally left
- * unchanged per user request.</p>
+ * <p>Constraint: {@link login.java} and {@link SignUp.java} backgrounds are
+ * intentionally left unchanged per user request.</p>
  */
 public final class UiKit {
 
     private UiKit() {}
 
     // ============================================================
-    // Palette — LTO Region XI HTML reference design
+    // Palette — LTO Region XI government design system
     // ============================================================
 
-    /** Sidebar / deep background: #07101E */
-    public static final Color NAVY_950   = new Color(7, 16, 30);
-    /** Section headers / deep cards: #0B192C */
-    public static final Color NAVY_900   = new Color(11, 25, 44);
-    /** Sidebar borders / panel borders: #0F2342 */
-    public static final Color NAVY_850   = new Color(15, 35, 66);
+    /** Sidebar / deep background: #0B1B2B */
+    public static final Color SIDEBAR_BG   = new Color(11, 27, 43);
+    /** Sidebar border / divider: #24384B */
+    public static final Color SIDEBAR_LINE = new Color(36, 56, 75);
+    /** Section header bg: #164E9A */
+    public static final Color SECTION_BG   = new Color(22, 78, 154);
     /** Primary LTO blue: #0038A8 */
-    public static final Color LTO_BLUE   = new Color(0, 56, 168);
-    /** LTO blue lighter hover: #002d87 */
-    public static final Color LTO_BLUE_H = new Color(0, 45, 135);
+    public static final Color LTO_BLUE     = new Color(0, 56, 168);
+    /** LTO blue hover: #002d87 */
+    public static final Color LTO_BLUE_H   = new Color(0, 45, 135);
     /** LTO red: #CE1126 */
-    public static final Color LTO_RED    = new Color(206, 17, 38);
+    public static final Color LTO_RED      = new Color(206, 17, 38);
     /** LTO gold: #FCD116 */
-    public static final Color LTO_GOLD   = new Color(252, 209, 22);
+    public static final Color LTO_GOLD     = new Color(252, 209, 22);
 
     /** Page background: #F1F5F9 */
-    public static final Color SLATE_100  = new Color(241, 245, 249);
+    public static final Color SLATE_100    = new Color(241, 245, 249);
     /** Table headers / muted surfaces: #F8FAFC */
-    public static final Color SLATE_50   = new Color(248, 250, 252);
+    public static final Color SLATE_50     = new Color(248, 250, 252);
     /** Borders / dividers: #E2E8F0 */
-    public static final Color SLATE_200  = new Color(226, 232, 240);
+    public static final Color SLATE_200    = new Color(226, 232, 240);
+    /** Stronger border: #CBD5E1 */
+    public static final Color SLATE_300    = new Color(203, 213, 225);
     /** Heading text: #1E293B */
-    public static final Color SLATE_900  = new Color(30, 41, 59);
+    public static final Color SLATE_900    = new Color(30, 41, 59);
     /** Body text: #334155 */
-    public static final Color SLATE_700  = new Color(51, 65, 85);
+    public static final Color SLATE_700    = new Color(51, 65, 85);
     /** Muted text: #64748B */
-    public static final Color SLATE_500  = new Color(100, 116, 139);
+    public static final Color SLATE_500    = new Color(100, 116, 139);
     /** Placeholder / helper text: #94A3B8 */
-    public static final Color SLATE_400  = new Color(148, 163, 184);
+    public static final Color SLATE_400    = new Color(148, 163, 184);
     /** White surface */
-    public static final Color WHITE      = Color.WHITE;
+    public static final Color WHITE        = Color.WHITE;
 
     /** Success badge bg #D1FAE5 */
-    public static final Color EMERALD_100 = new Color(209, 250, 229);
+    public static final Color EMERALD_100  = new Color(209, 250, 229);
     /** Success badge text #047857 */
-    public static final Color EMERALD_700 = new Color(4, 120, 87);
+    public static final Color EMERALD_700  = new Color(4, 120, 87);
     /** Warning badge bg #FEF3C7 */
-    public static final Color AMBER_100   = new Color(254, 243, 199);
+    public static final Color AMBER_100    = new Color(254, 243, 199);
     /** Warning badge text #B45309 */
-    public static final Color AMBER_800   = new Color(180, 83, 9);
+    public static final Color AMBER_800    = new Color(180, 83, 9);
     /** Danger badge bg #FEE2E2 */
-    public static final Color RED_100     = new Color(254, 226, 226);
+    public static final Color RED_100      = new Color(254, 226, 226);
     /** Danger badge text #B91C1C */
-    public static final Color RED_800     = new Color(185, 28, 28);
+    public static final Color RED_800      = new Color(185, 28, 28);
 
     // Backward-compatible aliases for existing panel code (to be migrated)
-    public static final Color NAVY       = NAVY_900;
-    public static final Color NAVY_DARK  = NAVY_950;
+    public static final Color NAVY       = SECTION_BG;
+    public static final Color NAVY_DARK  = SIDEBAR_BG;
     public static final Color ROYAL      = LTO_BLUE;
     public static final Color ROYAL_HOVER = LTO_BLUE_H;
     public static final Color GRAY_BG    = SLATE_100;
@@ -143,14 +145,17 @@ public final class UiKit {
     }
 
     // Typography — mapped from HTML Inter sizes
-    public static final Font F_TITLE   = BASE.deriveFont(Font.BOLD, 16f);   // text-lg / text-xl
-    public static final Font F_STAT    = BASE.deriveFont(Font.BOLD, 20f);   // text-2xl font-mono
-    public static final Font F_SECTION = BASE.deriveFont(Font.BOLD, 11f);   // text-xs font-bold uppercase
-    public static final Font F_LABEL   = BASE.deriveFont(Font.BOLD, 11f);   // text-xs font-semibold
-    public static final Font F_FIELD   = BASE.deriveFont(Font.PLAIN, 13f);  // text-sm / text-base
-    public static final Font F_BTN     = BASE.deriveFont(Font.BOLD, 11f);   // text-xs font-bold
-    public static final Font F_TABLE   = BASE.deriveFont(Font.PLAIN, 11f);  // text-xs
-    public static final Font F_TABLE_H = BASE.deriveFont(Font.BOLD, 10f);   // text-[11px] font-bold uppercase
+    public static final Font F_TITLE   = BASE.deriveFont(Font.BOLD, 20f);   // page title
+    public static final Font F_PAGE_SUB  = BASE.deriveFont(Font.PLAIN, 13f); // page subtitle
+    public static final Font F_SECTION = BASE.deriveFont(Font.BOLD, 11f);   // section header uppercase
+    public static final Font F_LABEL   = BASE.deriveFont(Font.BOLD, 12f);   // form labels
+    public static final Font F_FIELD   = BASE.deriveFont(Font.PLAIN, 13f);  // input text
+    public static final Font F_BTN     = BASE.deriveFont(Font.BOLD, 12f);   // buttons
+    public static final Font F_TABLE   = BASE.deriveFont(Font.PLAIN, 12f);  // table body
+    public static final Font F_TABLE_H = BASE.deriveFont(Font.BOLD, 11f);   // table header
+    public static final Font F_STAT    = BASE.deriveFont(Font.BOLD, 24f);   // KPI values
+    public static final Font F_STAT_LABEL = BASE.deriveFont(Font.BOLD, 11f); // KPI labels
+    public static final Font F_BADGE   = BASE.deriveFont(Font.BOLD, 10f);   // status badges
     public static final Font F_MONO    = new Font("Consolas", Font.PLAIN, 11);
     public static final Font F_MONO_B  = new Font("Consolas", Font.BOLD, 11);
 
@@ -159,74 +164,62 @@ public final class UiKit {
         return BASE.deriveFont(style, size);
     }
 
-    // Button metrics — HTML px-5 py-3 / px-3.5 py-2.5 rounded-xl
-    public static final int    BTN_HEIGHT = 36;
-    public static final int    BTN_SMALL_HEIGHT = 30;
-    public static final Insets BTN_INSETS = new Insets(8, 16, 8, 16);
-    public static final Insets BTN_SMALL_INSETS = new Insets(6, 12, 6, 12);
+    // Button metrics — HTML px-5 py-3 / px-3.5 py-2.5 rounded
+    public static final int    BTN_HEIGHT = 38;
+    public static final int    BTN_SMALL_HEIGHT = 32;
+    public static final Insets BTN_INSETS = new Insets(10, 20, 10, 20);
+    public static final Insets BTN_SMALL_INSETS = new Insets(6, 14, 6, 14);
 
     // ============================================================
-    // Cards & containers — HTML: bg-white rounded-2xl border border-slate-200/80 shadow-xs
+    // Elevated cards — double border simulates subtle shadow
     // ============================================================
     public static JPanel card() {
         JPanel p = new JPanel();
         p.setBackground(WHITE);
+        p.setBorder(new MatteBorder(1, 1, 1, 1, SLATE_200));
         p.setBorder(BorderFactory.createCompoundBorder(
-            new LineBorder(SLATE_200, 1),
-            new EmptyBorder(16, 20, 16, 20)));
+            new MatteBorder(1, 1, 1, 1, new Color(226, 232, 240)),
+            new EmptyBorder(18, 22, 18, 22)));
         return p;
     }
 
-    /** Card with navy-900 section header bar on top (HTML Section 1/2/3 pattern). */
-    public static JPanel sectionCard(String title) {
-        JPanel card = new JPanel(new BorderLayout(0, 0));
-        card.setBackground(WHITE);
-        card.setBorder(BorderFactory.createCompoundBorder(
-            new LineBorder(SLATE_200, 1),
-            new EmptyBorder(0, 0, 0, 0)));
-
-        JPanel header = new JPanel();
-        header.setBackground(NAVY_900);
-        header.setBorder(new EmptyBorder(8, 16, 8, 16));
-        header.setLayout(new BorderLayout(0, 0));
-        JLabel t = new JLabel(title);
-        t.setFont(F_SECTION);
-        t.setForeground(WHITE);
-        header.add(t, BorderLayout.WEST);
-
-        card.add(header, BorderLayout.NORTH);
-        JPanel body = new JPanel(new BorderLayout(0, 0));
-        body.setBackground(WHITE);
-        body.setBorder(new EmptyBorder(16, 20, 16, 20));
-        card.add(body, BorderLayout.CENTER);
-        return card;
-    }
-
-    /** Returns the body panel of a sectionCard so callers can add content. */
-    public static JPanel sectionBody(JPanel sectionCard) {
-        return (JPanel) sectionCard.getComponent(1);
-    }
-
-    /** Section panel with a navy-900 header bar and white body area. */
+    /** Section card with a navy header bar and white body. */
     public static JPanel sectionPanel(String title) {
+        return sectionPanel(title, null);
+    }
+
+    /** Section card with title, optional icon, and left accent line. */
+    public static JPanel sectionPanel(String title, Icon icon) {
         JPanel panel = new JPanel(new BorderLayout(0, 0));
         panel.setBackground(WHITE);
         panel.setBorder(BorderFactory.createCompoundBorder(
-            new LineBorder(SLATE_200, 1),
+            new MatteBorder(1, 1, 1, 1, SLATE_200),
             new EmptyBorder(0, 0, 0, 0)));
 
-        JPanel header = new JPanel(new BorderLayout(8, 0));
-        header.setBackground(NAVY_900);
-        header.setBorder(new EmptyBorder(8, 16, 8, 16));
+        // Header bar with left accent
+        JPanel header = new JPanel(new BorderLayout(10, 0));
+        header.setBackground(SECTION_BG);
+        header.setBorder(new EmptyBorder(9, 18, 9, 18));
+        if (icon != null) {
+            JLabel ic = new JLabel(icon);
+            ic.setForeground(new Color(174, 194, 216));
+            header.add(ic, BorderLayout.WEST);
+        }
         JLabel t = new JLabel(title);
         t.setFont(F_SECTION);
         t.setForeground(WHITE);
-        header.add(t, BorderLayout.WEST);
+        header.add(t, BorderLayout.CENTER);
+
+        // Left accent strip
+        JPanel accent = new JPanel(new BorderLayout());
+        accent.setBackground(LTO_BLUE);
+        accent.setPreferredSize(new Dimension(3, 0));
+        header.add(accent, BorderLayout.WEST);
 
         panel.add(header, BorderLayout.NORTH);
         JPanel body = new JPanel(new BorderLayout(0, 0));
         body.setBackground(WHITE);
-        body.setBorder(new EmptyBorder(16, 20, 16, 20));
+        body.setBorder(new EmptyBorder(18, 22, 18, 22));
         panel.add(body, BorderLayout.CENTER);
         return panel;
     }
@@ -236,36 +229,35 @@ public final class UiKit {
         return (JPanel) sectionPanel.getComponent(1);
     }
 
-    /** KPI stat card — HTML: bg-white p-5 rounded-2xl border border-slate-200/80 shadow-xs */
+    /** KPI stat card — clean white card with accent strip, label, value, hint. */
     public static JPanel statCard(String labelText, String value, Color accent, String hint) {
-        JPanel card = new JPanel(new BorderLayout(0, 6));
+        JPanel card = new JPanel(new BorderLayout(0, 8));
         card.setBackground(WHITE);
-        card.setBorder(BorderFactory.createCompoundBorder(
-            new LineBorder(SLATE_200, 1),
-            new EmptyBorder(14, 16, 14, 16)));
+        card.setBorder(new MatteBorder(1, 1, 1, 1, SLATE_200));
+
+        // Left accent strip
+        JPanel strip = new JPanel();
+        strip.setBackground(accent);
+        strip.setPreferredSize(new Dimension(4, 0));
 
         JPanel top = new JPanel(new BorderLayout(0, 0));
         top.setBackground(WHITE);
         JLabel lab = new JLabel(labelText.toUpperCase());
-        lab.setFont(F_SECTION);
+        lab.setFont(F_STAT_LABEL);
         lab.setForeground(SLATE_500);
-        JLabel accentChip = new JLabel();
-        accentChip.setPreferredSize(new Dimension(8, 8));
-        accentChip.setOpaque(true);
-        accentChip.setBackground(accent);
         top.add(lab, BorderLayout.WEST);
-        top.add(accentChip, BorderLayout.EAST);
 
         JLabel val = new JLabel(value);
         val.setFont(F_STAT);
         val.setForeground(SLATE_900);
-        val.setBorder(new EmptyBorder(4, 0, 0, 0));
+        val.setBorder(new EmptyBorder(2, 0, 0, 0));
 
         JLabel h = new JLabel(hint);
         h.setFont(F_LABEL.deriveFont(Font.PLAIN, 10f));
         h.setForeground(SLATE_500);
         h.setBorder(new EmptyBorder(2, 0, 0, 0));
 
+        card.add(strip, BorderLayout.WEST);
         card.add(top, BorderLayout.NORTH);
         card.add(val, BorderLayout.CENTER);
         card.add(h, BorderLayout.SOUTH);
@@ -274,72 +266,87 @@ public final class UiKit {
 
     /** KPI stat card that also returns its value label so callers can refresh it later. */
     public static Object[] statCardWithValue(String labelText, String value, Color accent) {
-        JPanel card = new JPanel(new BorderLayout(0, 6));
+        JPanel card = new JPanel(new BorderLayout(0, 8));
         card.setBackground(WHITE);
-        card.setBorder(BorderFactory.createCompoundBorder(
-            new LineBorder(SLATE_200, 1),
-            new EmptyBorder(14, 16, 14, 16)));
+        card.setBorder(new MatteBorder(1, 1, 1, 1, SLATE_200));
+
+        JPanel strip = new JPanel();
+        strip.setBackground(accent);
+        strip.setPreferredSize(new Dimension(4, 0));
 
         JPanel top = new JPanel(new BorderLayout(0, 0));
         top.setBackground(WHITE);
         JLabel lab = new JLabel(labelText.toUpperCase());
-        lab.setFont(F_SECTION);
+        lab.setFont(F_STAT_LABEL);
         lab.setForeground(SLATE_500);
-        JLabel accentChip = new JLabel();
-        accentChip.setPreferredSize(new Dimension(8, 8));
-        accentChip.setOpaque(true);
-        accentChip.setBackground(accent);
         top.add(lab, BorderLayout.WEST);
-        top.add(accentChip, BorderLayout.EAST);
 
         JLabel val = new JLabel(value);
         val.setFont(F_STAT);
         val.setForeground(SLATE_900);
-        val.setBorder(new EmptyBorder(4, 0, 0, 0));
+        val.setBorder(new EmptyBorder(2, 0, 0, 0));
 
         JLabel h = new JLabel("");
         h.setFont(F_LABEL.deriveFont(Font.PLAIN, 10f));
         h.setForeground(SLATE_500);
         h.setBorder(new EmptyBorder(2, 0, 0, 0));
 
+        card.add(strip, BorderLayout.WEST);
         card.add(top, BorderLayout.NORTH);
         card.add(val, BorderLayout.CENTER);
         card.add(h, BorderLayout.SOUTH);
         return new Object[]{card, val};
     }
 
-    /** Pill-shaped status badge — HTML: px-2.5 py-1 rounded-full text-[10px] font-bold */
+    /** Pill-shaped status badge — px-2.5 py-1 rounded-full text-[10px] font-bold */
     public static JLabel statusBadge(String text, Color bgColor, Color textColor) {
         JLabel chip = new JLabel(text);
-        chip.setFont(F_SECTION);
+        chip.setFont(F_BADGE);
         chip.setForeground(textColor);
         chip.setBackground(bgColor);
         chip.setOpaque(true);
-        chip.setBorder(new EmptyBorder(4, 10, 4, 10));
+        chip.setBorder(new EmptyBorder(3, 10, 3, 10));
         return chip;
     }
 
+    /** Status badge preset for common government statuses. */
+    public static JLabel statusBadge(String status) {
+        String s = status == null ? "" : status.toUpperCase();
+        switch (s) {
+            case "PAID":        return statusBadge("PAID", EMERALD_100, EMERALD_700);
+            case "UNPAID":      return statusBadge("UNPAID", AMBER_100, AMBER_800);
+            case "PARTIAL":     return statusBadge("PARTIAL", RED_100, RED_800);
+            case "ACTIVE":      return statusBadge("ACTIVE", EMERALD_100, EMERALD_700);
+            case "INACTIVE":    return statusBadge("INACTIVE", SLATE_50, SLATE_500);
+            case "ARCHIVED":    return statusBadge("ARCHIVED", SLATE_50, SLATE_500);
+            case "PENDING":     return statusBadge("PENDING", AMBER_100, AMBER_800);
+            case "APPROVED":    return statusBadge("APPROVED", EMERALD_100, EMERALD_700);
+            case "REJECTED":    return statusBadge("REJECTED", RED_100, RED_800);
+            default:            return statusBadge(s, SLATE_50, SLATE_500);
+        }
+    }
+
     // ============================================================
-    // Form fields — HTML: px-3.5 py-2.5 rounded-xl border border-slate-300 focus:border-blue-600
+    // Form fields — label above input, consistent heights
     // ============================================================
     public static PlaceholderTextField field(String placeholder) {
         PlaceholderTextField f = new PlaceholderTextField(placeholder);
         f.setFont(F_FIELD);
-        f.setPreferredSize(new Dimension(0, 34));
-        f.setMinimumSize(new Dimension(100, 34));
+        f.setPreferredSize(new Dimension(0, 36));
+        f.setMinimumSize(new Dimension(100, 36));
         f.setBorder(BorderFactory.createCompoundBorder(
             new LineBorder(SLATE_200, 1),
-            new EmptyBorder(7, 10, 7, 10)));
+            new EmptyBorder(8, 12, 8, 12)));
         f.addFocusListener(new FocusAdapter() {
             @Override public void focusGained(FocusEvent e) {
                 f.setBorder(BorderFactory.createCompoundBorder(
                     new LineBorder(LTO_BLUE, 2),
-                    new EmptyBorder(6, 9, 6, 9)));
+                    new EmptyBorder(7, 11, 7, 11)));
             }
             @Override public void focusLost(FocusEvent e) {
                 f.setBorder(BorderFactory.createCompoundBorder(
                     new LineBorder(SLATE_200, 1),
-                    new EmptyBorder(7, 10, 7, 10)));
+                    new EmptyBorder(8, 12, 8, 12)));
             }
         });
         return f;
@@ -350,12 +357,12 @@ public final class UiKit {
         PlaceholderTextField f = new PlaceholderTextField(value);
         f.setFont(F_MONO);
         f.setEditable(false);
-        f.setPreferredSize(new Dimension(0, 34));
-        f.setMinimumSize(new Dimension(100, 34));
+        f.setPreferredSize(new Dimension(0, 36));
+        f.setMinimumSize(new Dimension(100, 36));
         f.setBackground(SLATE_50);
         f.setBorder(BorderFactory.createCompoundBorder(
             new LineBorder(SLATE_200, 1),
-            new EmptyBorder(7, 10, 7, 10)));
+            new EmptyBorder(8, 12, 8, 12)));
         f.setForeground(SLATE_900);
         return f;
     }
@@ -363,24 +370,24 @@ public final class UiKit {
     /** Sets consistent height on combo boxes and text areas. */
     public static void setFieldHeight(Component c) {
         if (c instanceof javax.swing.JComboBox<?> cb) {
-            cb.setPreferredSize(new Dimension(0, 34));
-            cb.setMinimumSize(new Dimension(100, 34));
-            cb.setMaximumSize(new Dimension(Integer.MAX_VALUE, 34));
+            cb.setPreferredSize(new Dimension(0, 36));
+            cb.setMinimumSize(new Dimension(100, 36));
+            cb.setMaximumSize(new Dimension(Integer.MAX_VALUE, 36));
             cb.setBorder(BorderFactory.createCompoundBorder(
                 new LineBorder(SLATE_200, 1),
-                new EmptyBorder(7, 10, 7, 10)));
+                new EmptyBorder(8, 12, 8, 12)));
         } else if (c instanceof javax.swing.JTextArea ta) {
-            ta.setPreferredSize(new Dimension(0, 72));
-            ta.setMinimumSize(new Dimension(100, 72));
+            ta.setPreferredSize(new Dimension(0, 80));
+            ta.setMinimumSize(new Dimension(100, 80));
             ta.setBorder(BorderFactory.createCompoundBorder(
                 new LineBorder(SLATE_200, 1),
-                new EmptyBorder(7, 10, 7, 10)));
+                new EmptyBorder(8, 12, 8, 12)));
         } else if (c instanceof javax.swing.JTextField tf) {
-            tf.setPreferredSize(new Dimension(0, 34));
-            tf.setMinimumSize(new Dimension(100, 34));
+            tf.setPreferredSize(new Dimension(0, 36));
+            tf.setMinimumSize(new Dimension(100, 36));
             tf.setBorder(BorderFactory.createCompoundBorder(
                 new LineBorder(SLATE_200, 1),
-                new EmptyBorder(7, 10, 7, 10)));
+                new EmptyBorder(8, 12, 8, 12)));
         }
     }
 
@@ -391,10 +398,22 @@ public final class UiKit {
         return l;
     }
 
+    /** Label with required asterisk. */
+    public static JLabel label(String text, boolean required) {
+        JLabel l = new JLabel(text + (required ? " *" : ""));
+        l.setFont(F_LABEL);
+        l.setForeground(SLATE_700);
+        return l;
+    }
+
     public static JPanel labeled(String labelText, Component field) {
-        JPanel p = new JPanel(new BorderLayout(2, 2));
+        return labeled(labelText, field, false);
+    }
+
+    public static JPanel labeled(String labelText, Component field, boolean required) {
+        JPanel p = new JPanel(new BorderLayout(4, 4));
         p.setBackground(WHITE);
-        JLabel l = label(labelText);
+        JLabel l = label(labelText, required);
         p.add(l, BorderLayout.NORTH);
         p.add(field, BorderLayout.CENTER);
         return p;
@@ -406,7 +425,7 @@ public final class UiKit {
     }
 
     // ============================================================
-    // Buttons — HTML variants
+    // Buttons — government system variants
     // ============================================================
     public static JButton primaryButton(String text) {
         return primaryButton(text, null);
@@ -421,8 +440,8 @@ public final class UiKit {
         b.setBorderPainted(false);
         b.setFocusPainted(false);
         b.setMargin(BTN_INSETS);
-        b.setPreferredSize(new Dimension(120, BTN_HEIGHT));
-        b.setMinimumSize(new Dimension(80, BTN_HEIGHT));
+        b.setPreferredSize(new Dimension(0, BTN_HEIGHT));
+        b.setMinimumSize(new Dimension(90, BTN_HEIGHT));
         b.setMaximumSize(new Dimension(Integer.MAX_VALUE, BTN_HEIGHT));
         if (icon != null) {
             b.setHorizontalTextPosition(javax.swing.SwingConstants.RIGHT);
@@ -439,13 +458,13 @@ public final class UiKit {
     public static JButton ghostButton(String text, Icon icon) {
         JButton b = new JButton(text, icon);
         b.setBackground(WHITE);
-        b.setForeground(SLATE_600 != null ? new Color(100, 116, 139) : SLATE_500);
+        b.setForeground(SLATE_700);
         b.setFont(F_BTN);
         b.setCursor(Cursor.getPredefinedCursor(Cursor.HAND_CURSOR));
         b.setBorder(new LineBorder(SLATE_200, 1));
         b.setMargin(BTN_INSETS);
-        b.setPreferredSize(new Dimension(100, BTN_HEIGHT));
-        b.setMinimumSize(new Dimension(80, BTN_HEIGHT));
+        b.setPreferredSize(new Dimension(0, BTN_HEIGHT));
+        b.setMinimumSize(new Dimension(90, BTN_HEIGHT));
         b.setMaximumSize(new Dimension(Integer.MAX_VALUE, BTN_HEIGHT));
         if (icon != null) {
             b.setHorizontalTextPosition(javax.swing.SwingConstants.RIGHT);
@@ -467,8 +486,8 @@ public final class UiKit {
         b.setCursor(Cursor.getPredefinedCursor(Cursor.HAND_CURSOR));
         b.setBorder(new LineBorder(SLATE_200, 1));
         b.setMargin(BTN_INSETS);
-        b.setPreferredSize(new Dimension(100, BTN_HEIGHT));
-        b.setMinimumSize(new Dimension(80, BTN_HEIGHT));
+        b.setPreferredSize(new Dimension(0, BTN_HEIGHT));
+        b.setMinimumSize(new Dimension(90, BTN_HEIGHT));
         b.setMaximumSize(new Dimension(Integer.MAX_VALUE, BTN_HEIGHT));
         if (icon != null) {
             b.setHorizontalTextPosition(javax.swing.SwingConstants.RIGHT);
@@ -491,8 +510,8 @@ public final class UiKit {
         b.setBorderPainted(false);
         b.setFocusPainted(false);
         b.setMargin(BTN_INSETS);
-        b.setPreferredSize(new Dimension(120, BTN_HEIGHT));
-        b.setMinimumSize(new Dimension(80, BTN_HEIGHT));
+        b.setPreferredSize(new Dimension(0, BTN_HEIGHT));
+        b.setMinimumSize(new Dimension(90, BTN_HEIGHT));
         b.setMaximumSize(new Dimension(Integer.MAX_VALUE, BTN_HEIGHT));
         if (icon != null) {
             b.setHorizontalTextPosition(javax.swing.SwingConstants.RIGHT);
@@ -510,7 +529,7 @@ public final class UiKit {
         b.setFont(F_BTN);
         b.setCursor(Cursor.getPredefinedCursor(Cursor.HAND_CURSOR));
         b.setBorder(new LineBorder(SLATE_200, 1));
-        b.setMargin(new Insets(7, 10, 7, 10));
+        b.setMargin(new Insets(8, 12, 8, 12));
         b.setPreferredSize(new Dimension(BTN_HEIGHT, BTN_HEIGHT));
         b.setMinimumSize(new Dimension(BTN_HEIGHT, BTN_HEIGHT));
         b.setMaximumSize(new Dimension(BTN_HEIGHT, BTN_HEIGHT));
@@ -536,12 +555,12 @@ public final class UiKit {
         b.setHorizontalAlignment(javax.swing.SwingConstants.LEFT);
         b.setHorizontalTextPosition(javax.swing.SwingConstants.RIGHT);
         b.setIconTextGap(10);
-        b.setBorder(new EmptyBorder(8, 16, 8, 16));
+        b.setBorder(new EmptyBorder(10, 16, 10, 16));
         b.setAlignmentX(0.0f);
         return b;
     }
 
-    /** Marks a sidebar button as active (HTML: bg-blue-600 text-white shadow-md). */
+    /** Marks a sidebar button as active. */
     public static void setSidebarActive(JButton b, boolean active) {
         if (active) {
             b.setBackground(LTO_BLUE);
@@ -569,11 +588,11 @@ public final class UiKit {
     }
 
     // ============================================================
-    // Table styling — HTML reference
+    // Table styling — government reference
     // ============================================================
     public static void styleTable(javax.swing.JTable table) {
         table.setFont(F_TABLE);
-        table.setRowHeight(30);
+        table.setRowHeight(32);
         table.setBackground(WHITE);
         table.setForeground(SLATE_900);
         table.setGridColor(SLATE_200);
@@ -588,7 +607,7 @@ public final class UiKit {
 
         JTableHeaderStyle headerRenderer = new JTableHeaderStyle();
         table.getTableHeader().setReorderingAllowed(false);
-        table.getTableHeader().setPreferredSize(new Dimension(0, 30));
+        table.getTableHeader().setPreferredSize(new Dimension(0, 34));
         table.getTableHeader().setDefaultRenderer(headerRenderer);
         table.getTableHeader().setBackground(SLATE_50);
         table.getTableHeader().setForeground(SLATE_500);
@@ -607,7 +626,7 @@ public final class UiKit {
                     c.setForeground(SLATE_900);
                 }
                 if (c instanceof javax.swing.JComponent jc) {
-                    jc.setBorder(new EmptyBorder(0, 10, 0, 10));
+                    jc.setBorder(new EmptyBorder(0, 12, 0, 12));
                 }
                 return c;
             }
@@ -623,27 +642,27 @@ public final class UiKit {
             l.setBackground(SLATE_50);
             l.setForeground(SLATE_500);
             l.setFont(F_TABLE_H);
-            l.setBorder(new EmptyBorder(8, 10, 8, 10));
+            l.setBorder(new EmptyBorder(10, 12, 10, 12));
             l.setHorizontalAlignment(javax.swing.SwingConstants.LEFT);
             return l;
         }
     }
 
     public static void styleScroll(javax.swing.JScrollPane sp) {
-        sp.setBorder(BorderFactory.createLineBorder(SLATE_200, 1));
+        sp.setBorder(new LineBorder(SLATE_200, 1));
         sp.getViewport().setBackground(WHITE);
     }
 
     // ============================================================
-    // Section header bar — HTML: bg-navy-900 text-white px-3.5 py-1.5 rounded-t-lg text-xs font-bold uppercase
+    // Section header bar
     // ============================================================
     public static JPanel sectionHeaderBar(String title, Icon icon) {
         JPanel p = new JPanel(new BorderLayout(8, 0));
-        p.setBackground(NAVY_900);
-        p.setBorder(new EmptyBorder(8, 16, 8, 16));
+        p.setBackground(SECTION_BG);
+        p.setBorder(new EmptyBorder(9, 18, 9, 18));
         if (icon != null) {
             JLabel ic = new JLabel(icon);
-            ic.setForeground(new Color(156, 163, 175));
+            ic.setForeground(new Color(174, 194, 216));
             p.add(ic, BorderLayout.WEST);
         }
         JLabel t = new JLabel(title);
@@ -653,7 +672,7 @@ public final class UiKit {
         return p;
     }
 
-    /** Simple section title label (HTML text-xs font-bold uppercase tracking-wider text-slate-900). */
+    /** Simple section title label. */
     public static JLabel sectionTitle(String text) {
         JLabel t = new JLabel(text);
         t.setFont(F_SECTION);
@@ -661,7 +680,7 @@ public final class UiKit {
         return t;
     }
 
-    /** Subtitle / helper label (HTML text-xs text-slate-500). */
+    /** Subtitle / helper label. */
     public static JLabel helperLabel(String text) {
         JLabel l = new JLabel(text);
         l.setFont(F_LABEL.deriveFont(Font.PLAIN, 10f));
@@ -669,23 +688,24 @@ public final class UiKit {
         return l;
     }
 
-    /** Banner card — HTML: bg-white p-4 rounded-xl border border-slate-100 */
+    /** Banner card — clean white surface with subtle border. */
     public static JPanel bannerCard() {
         JPanel p = new JPanel(new BorderLayout(0, 0));
         p.setBackground(WHITE);
+        p.setBorder(new MatteBorder(1, 1, 1, 1, SLATE_200));
         p.setBorder(BorderFactory.createCompoundBorder(
-            new LineBorder(SLATE_200, 1),
-            new EmptyBorder(12, 16, 12, 16)));
+            new MatteBorder(1, 1, 1, 1, SLATE_200),
+            new EmptyBorder(14, 20, 14, 20)));
         return p;
     }
 
-    /** Info banner — a left-aligned message strip with bg/text colors (used by panel footers). */
+    /** Info banner — a left-aligned message strip with bg/text colors. */
     public static JPanel infoBanner(String message, Color bgColor, Color textColor) {
         JPanel p = new JPanel(new BorderLayout(8, 0));
         p.setBackground(bgColor);
-        p.setBorder(new EmptyBorder(8, 12, 8, 12));
+        p.setBorder(new EmptyBorder(10, 16, 10, 16));
         JLabel t = new JLabel(message);
-        t.setFont(F_FIELD.deriveFont(Font.PLAIN, 11f));
+        t.setFont(F_FIELD.deriveFont(Font.PLAIN, 12f));
         t.setForeground(textColor);
         p.add(t, BorderLayout.CENTER);
         return p;
@@ -700,7 +720,6 @@ public final class UiKit {
     }
 
     public static JPanel sectionHeader(String title, Icon icon, String subtitle) {
-        // legacy alias preserved for compatibility
         return sectionHeader(title, icon, subtitle, false);
     }
 
@@ -717,17 +736,17 @@ public final class UiKit {
     private static JPanel sectionHeader(String title, Icon icon, String subtitle, boolean legacy) {
         JPanel p = new JPanel(new BorderLayout(0, 2));
         p.setBackground(WHITE);
-        p.setBorder(new EmptyBorder(0, 0, 10, 0));
+        p.setBorder(new EmptyBorder(0, 0, 12, 0));
         JPanel row = new JPanel(new BorderLayout(8, 0));
         row.setOpaque(false);
         if (icon != null) {
             JLabel ic = new JLabel(icon);
-            ic.setForeground(NAVY_900);
+            ic.setForeground(SECTION_BG);
             row.add(ic, BorderLayout.WEST);
         }
         JLabel t = new JLabel(title);
         t.setFont(F_SECTION);
-        t.setForeground(NAVY_900);
+        t.setForeground(SECTION_BG);
         row.add(t, BorderLayout.CENTER);
         p.add(row, BorderLayout.NORTH);
         if (subtitle != null && !subtitle.isEmpty()) {
@@ -741,11 +760,13 @@ public final class UiKit {
     }
 
     public static JPanel emptyStatePanel(Icon icon, String title, String subtitle) {
-        JPanel panel = new JPanel(new java.awt.BorderLayout(0, 8));
+        JPanel panel = new JPanel(new java.awt.BorderLayout(0, 12));
         panel.setBackground(WHITE);
+        panel.setBorder(new MatteBorder(1, 1, 1, 1, SLATE_200));
         panel.setBorder(BorderFactory.createCompoundBorder(
-            new LineBorder(SLATE_200, 1), new EmptyBorder(24, 24, 24, 24)));
-        panel.setLayout(new java.awt.BorderLayout(0, 12));
+            new MatteBorder(1, 1, 1, 1, SLATE_200),
+            new EmptyBorder(30, 30, 30, 30)));
+        panel.setLayout(new java.awt.BorderLayout(0, 16));
 
         JPanel center = new JPanel(new java.awt.FlowLayout(java.awt.FlowLayout.CENTER, 0, 0));
         center.setOpaque(false);
@@ -796,7 +817,7 @@ public final class UiKit {
     }
 
     public static JPanel buttonRow(JButton... buttons) {
-        JPanel p = new JPanel(new FlowLayout(FlowLayout.LEFT, 8, 0));
+        JPanel p = new JPanel(new FlowLayout(FlowLayout.LEFT, 10, 0));
         p.setOpaque(false);
         for (JButton b : buttons) {
             p.add(b);
@@ -805,9 +826,9 @@ public final class UiKit {
     }
 
     public static JPanel toolbarRow(JButton... buttons) {
-        JPanel p = new JPanel(new FlowLayout(FlowLayout.LEFT, 8, 0));
+        JPanel p = new JPanel(new FlowLayout(FlowLayout.LEFT, 10, 0));
         p.setOpaque(false);
-        p.setBorder(new EmptyBorder(0, 0, 4, 0));
+        p.setBorder(new EmptyBorder(0, 0, 8, 0));
         for (JButton b : buttons) {
             p.add(b);
         }

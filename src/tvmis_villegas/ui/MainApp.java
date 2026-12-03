@@ -2,6 +2,7 @@ package tvmis_villegas.ui;
 
 import java.awt.BorderLayout;
 import java.awt.Color;
+import java.awt.Component;
 import java.awt.Dimension;
 import java.awt.Font;
 import java.awt.event.ActionEvent;
@@ -52,14 +53,14 @@ public class MainApp extends JFrame {
     private JLabel breadcrumbLabel;
     private final Map<String, NavButton> navButtons = new java.util.HashMap<>();
 
-    // Sidebar colors per professional LTO-inspired spec
+    // Sidebar colors per professional navy theme spec
     private static final Color SIDEBAR_BG      = new Color(11, 27, 43);   // #0B1B2B deep navy
-    private static final Color SIDEBAR_BORDER  = new Color(23, 43, 66);   // subtle dark blue-gray divider
-    private static final Color NAV_TEXT        = new Color(230, 237, 245);// #E6EDF5 soft white
-    private static final Color NAV_TEXT_MUTED  = new Color(154, 170, 189);// #9AAABD muted blue-gray
-    private static final Color NAV_ACTIVE_BG   = new Color(22, 78, 154);  // #164E9A professional blue
-    private static final Color NAV_ACTIVE_IND  = new Color(96, 165, 250); // #60A5FA light blue indicator
-    private static final Color NAV_HOVER_BG    = new Color(15, 35, 66);   // slightly lighter navy
+    private static final Color SIDEBAR_BORDER  = new Color(36, 56, 75);   // #24384B divider
+    private static final Color NAV_TEXT        = new Color(241, 245, 249);// #F1F5F9 main text
+    private static final Color NAV_TEXT_MUTED  = new Color(148, 163, 184);// #94A3B8 secondary text
+    private static final Color NAV_ACTIVE_BG   = new Color(22, 78, 154);  // #164E9A active navigation
+    private static final Color NAV_ACTIVE_IND  = new Color(96, 165, 250); // #60A5FA active indicator
+    private static final Color NAV_HOVER_BG    = new Color(15, 35, 66);   // subtle hover navy
 
     private static final Color SLATE_100 = UiKit.SLATE_100;   // #F1F5F9 page bg
     private static final Color SLATE_200 = UiKit.SLATE_200;   // #E2E8F0 borders
@@ -85,22 +86,40 @@ public class MainApp extends JFrame {
         JPanel root = new JPanel(new BorderLayout());
         root.setBackground(SLATE_100);
 
-        // ============ SIDEBAR (professional LTO-inspired design) ============
+        // ============ SIDEBAR (compact three-section layout) ============
         JPanel sidebar = new JPanel();
         sidebar.setLayout(new BoxLayout(sidebar, BoxLayout.Y_AXIS));
         sidebar.setBackground(SIDEBAR_BG);
-        sidebar.setPreferredSize(new Dimension(270, 0));
+        sidebar.setPreferredSize(new Dimension(260, 0));
         sidebar.setBorder(BorderFactory.createMatteBorder(0, 0, 0, 1, SIDEBAR_BORDER));
 
-        // ---- A. Top: System Branding ----
+        // ---- A. TOP: Compact Branding (~110px) ----
         JPanel brandBar = new JPanel(new BorderLayout(10, 0));
         brandBar.setBackground(SIDEBAR_BG);
-        brandBar.setBorder(new EmptyBorder(16, 16, 16, 16));
+        brandBar.setBorder(new EmptyBorder(12, 14, 12, 14));
         brandBar.setAlignmentX(0.0f);
+        brandBar.setPreferredSize(new Dimension(0, 110));
+        brandBar.setMaximumSize(new Dimension(Integer.MAX_VALUE, 110));
 
-        JLabel brandIcon = new JLabel(DashboardPanel.ltoBadge(36));
-        JLabel brandText = new JLabel("<html><div style='font-weight:bold;font-size:15px;color:#ffffff;line-height:1.2'>TVMIS <span style='color:#60a5fa'>XI</span></div><div style='font-size:10px;color:#9aaabd;margin-top:2px'>Region XI Enforcement</div></html>");
-        brandText.setAlignmentX(0.0f);
+        JLabel brandIcon = new JLabel(DashboardPanel.ltoBadge(32));
+        brandIcon.setAlignmentY(Component.CENTER_ALIGNMENT);
+
+        JPanel brandText = new JPanel();
+        brandText.setLayout(new BoxLayout(brandText, BoxLayout.Y_AXIS));
+        brandText.setOpaque(false);
+        brandText.setAlignmentY(Component.CENTER_ALIGNMENT);
+        JLabel sysName = new JLabel("TVMIS XI");
+        sysName.setFont(UiKit.lato(Font.BOLD, 16f));
+        sysName.setForeground(NAV_TEXT);
+        sysName.setAlignmentX(0.0f);
+        JLabel sysSub = new JLabel("Region XI Enforcement");
+        sysSub.setFont(UiKit.lato(Font.PLAIN, 10f));
+        sysSub.setForeground(NAV_TEXT_MUTED);
+        sysSub.setAlignmentX(0.0f);
+        brandText.add(sysName);
+        brandText.add(Box.createRigidArea(new Dimension(0, 2)));
+        brandText.add(sysSub);
+
         brandBar.add(brandIcon, BorderLayout.WEST);
         brandBar.add(brandText, BorderLayout.CENTER);
         sidebar.add(brandBar);
@@ -111,9 +130,9 @@ public class MainApp extends JFrame {
         divider1.setForeground(SIDEBAR_BORDER);
         divider1.setAlignmentX(0.0f);
         sidebar.add(divider1);
-        sidebar.add(Box.createRigidArea(new Dimension(0, 16)));
+        sidebar.add(Box.createRigidArea(new Dimension(0, 8)));
 
-        // ---- B. Middle: Main Navigation ----
+        // ---- B. MIDDLE: Navigation Menu ----
         JPanel navList = new JPanel();
         navList.setLayout(new BoxLayout(navList, BoxLayout.Y_AXIS));
         navList.setOpaque(false);
@@ -139,7 +158,8 @@ public class MainApp extends JFrame {
             Icon navIcon = Icons.get(iconKindFor(target), 16, NAV_TEXT_MUTED);
             JButton btn = navButton(label, target, navIcon);
             btn.setAlignmentX(0.0f);
-            btn.setMaximumSize(new Dimension(Integer.MAX_VALUE, 40));
+            btn.setPreferredSize(new Dimension(0, 44));
+            btn.setMaximumSize(new Dimension(Integer.MAX_VALUE, 44));
             navList.add(btn);
             navList.add(Box.createRigidArea(new Dimension(0, 4)));
         }
@@ -150,6 +170,7 @@ public class MainApp extends JFrame {
         navScroll.setViewportBorder(null);
         navScroll.setOpaque(false);
         navScroll.getViewport().setOpaque(false);
+        navScroll.setAlignmentX(0.0f);
         navScroll.setHorizontalScrollBarPolicy(javax.swing.JScrollPane.HORIZONTAL_SCROLLBAR_NEVER);
         navScroll.setVerticalScrollBarPolicy(javax.swing.JScrollPane.VERTICAL_SCROLLBAR_AS_NEEDED);
         navScroll.getVerticalScrollBar().setUnitIncrement(16);
@@ -190,22 +211,24 @@ public class MainApp extends JFrame {
         divider2.setForeground(SIDEBAR_BORDER);
         divider2.setAlignmentX(0.0f);
         sidebar.add(divider2);
-        sidebar.add(Box.createRigidArea(new Dimension(0, 12)));
+        sidebar.add(Box.createRigidArea(new Dimension(0, 8)));
 
-        // ---- C. Bottom: User Profile and Sign Out ----
+        // ---- C. BOTTOM: Compact Personnel Profile + Sign Out (~90px) ----
         JPanel profileCard = new JPanel(new BorderLayout(10, 0));
         profileCard.setBackground(SIDEBAR_BG);
-        profileCard.setBorder(new EmptyBorder(12, 16, 12, 16));
+        profileCard.setBorder(new EmptyBorder(10, 14, 10, 14));
         profileCard.setAlignmentX(0.0f);
+        profileCard.setPreferredSize(new Dimension(0, 90));
+        profileCard.setMaximumSize(new Dimension(Integer.MAX_VALUE, 90));
 
         JLabel avatar = new JLabel();
-        avatar.setFont(UiKit.lato(Font.BOLD, 16f));
+        avatar.setFont(UiKit.lato(Font.BOLD, 14f));
         avatar.setForeground(WHITE);
         avatar.setHorizontalAlignment(SwingConstants.CENTER);
         avatar.setVerticalAlignment(SwingConstants.CENTER);
-        avatar.setPreferredSize(new Dimension(36, 36));
-        avatar.setMinimumSize(new Dimension(36, 36));
-        avatar.setMaximumSize(new Dimension(36, 36));
+        avatar.setPreferredSize(new Dimension(44, 44));
+        avatar.setMinimumSize(new Dimension(44, 44));
+        avatar.setMaximumSize(new Dimension(44, 44));
         avatar.setOpaque(true);
         avatar.setBackground(NAV_ACTIVE_BG);
         avatar.setBorder(BorderFactory.createLineBorder(NAV_ACTIVE_IND, 2));
@@ -215,9 +238,10 @@ public class MainApp extends JFrame {
         JPanel info = new JPanel();
         info.setLayout(new BoxLayout(info, BoxLayout.Y_AXIS));
         info.setOpaque(false);
+        info.setAlignmentY(Component.CENTER_ALIGNMENT);
 
         JLabel userName = new JLabel(Session.getInstance().getFullName());
-        userName.setFont(UiKit.lato(Font.BOLD, 13f));
+        userName.setFont(UiKit.lato(Font.BOLD, 12f));
         userName.setForeground(NAV_TEXT);
         userName.setAlignmentX(0.0f);
 
@@ -230,34 +254,35 @@ public class MainApp extends JFrame {
         personnelId.setFont(UiKit.lato(Font.PLAIN, 10f));
         personnelId.setForeground(NAV_TEXT_MUTED);
         personnelId.setAlignmentX(0.0f);
-        personnelId.setBorder(new EmptyBorder(4, 0, 0, 0));
+        personnelId.setBorder(new EmptyBorder(2, 0, 0, 0));
 
         info.add(userName);
-        info.add(Box.createRigidArea(new Dimension(0, 2)));
+        info.add(Box.createRigidArea(new Dimension(0, 1)));
         info.add(userRole);
-        info.add(Box.createRigidArea(new Dimension(0, 2)));
+        info.add(Box.createRigidArea(new Dimension(0, 1)));
         info.add(personnelId);
 
         profileCard.add(avatar, BorderLayout.WEST);
         profileCard.add(info, BorderLayout.CENTER);
 
         sidebar.add(profileCard);
-        sidebar.add(Box.createRigidArea(new Dimension(0, 12)));
+        sidebar.add(Box.createRigidArea(new Dimension(0, 8)));
 
-        // Sign out button
+        // Sign out button (~44px)
         JButton btnLogout = new JButton("Sign out", Icons.get(Icons.Kind.LOGOUT, 16, NAV_TEXT_MUTED));
         btnLogout.setBackground(SIDEBAR_BG);
         btnLogout.setForeground(NAV_TEXT);
-        btnLogout.setFont(FONT_BASE);
+        btnLogout.setFont(UiKit.lato(Font.PLAIN, 12f));
         btnLogout.setCursor(Cursor.getPredefinedCursor(Cursor.HAND_CURSOR));
         btnLogout.setBorderPainted(false);
         btnLogout.setFocusPainted(false);
         btnLogout.setHorizontalAlignment(SwingConstants.LEFT);
         btnLogout.setHorizontalTextPosition(SwingConstants.RIGHT);
         btnLogout.setIconTextGap(8);
-        btnLogout.setBorder(new EmptyBorder(8, 16, 8, 16));
+        btnLogout.setBorder(new EmptyBorder(8, 14, 8, 14));
         btnLogout.setAlignmentX(0.0f);
-        btnLogout.setMaximumSize(new Dimension(Integer.MAX_VALUE, 40));
+        btnLogout.setPreferredSize(new Dimension(0, 44));
+        btnLogout.setMaximumSize(new Dimension(Integer.MAX_VALUE, 44));
         btnLogout.addMouseListener(new java.awt.event.MouseAdapter() {
             @Override
             public void mouseEntered(java.awt.event.MouseEvent e) {
@@ -272,7 +297,7 @@ public class MainApp extends JFrame {
         btnLogout.addActionListener(e -> navigateTo("logout"));
         sidebar.add(btnLogout);
 
-        sidebar.add(Box.createRigidArea(new Dimension(0, 16)));
+        sidebar.add(Box.createRigidArea(new Dimension(0, 12)));
         root.add(sidebar, BorderLayout.WEST);
 
         // ============ HERO STRIP — dashboard-style brand + title (top) ============
@@ -533,7 +558,7 @@ public class MainApp extends JFrame {
             setHorizontalAlignment(SwingConstants.LEFT);
             setHorizontalTextPosition(SwingConstants.RIGHT);
             setIconTextGap(8);
-            setBorder(new EmptyBorder(8, 12, 8, 12));
+            setBorder(new EmptyBorder(10, 12, 10, 12));
             setCursor(Cursor.getPredefinedCursor(Cursor.HAND_CURSOR));
             addMouseListener(new java.awt.event.MouseAdapter() {
                 @Override

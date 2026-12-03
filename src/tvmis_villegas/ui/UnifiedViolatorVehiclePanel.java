@@ -1,8 +1,10 @@
 package tvmis_villegas.ui;
 
 import java.awt.BorderLayout;
+import java.awt.Color;
 import java.awt.Dimension;
 import java.awt.FlowLayout;
+import java.awt.Font;
 import java.awt.GridLayout;
 import java.awt.event.ActionEvent;
 import java.sql.Timestamp;
@@ -29,6 +31,7 @@ import javax.swing.JTextArea;
 import javax.swing.JTextField;
 import javax.swing.SpinnerDateModel;
 import javax.swing.border.EmptyBorder;
+import javax.swing.border.LineBorder;
 import tvmis_villegas.dao.ViolationSummary;
 import tvmis_villegas.model.Session;
 import tvmis_villegas.model.Vehicle;
@@ -166,10 +169,29 @@ public class UnifiedViolatorVehiclePanel extends JPanel {
         JPanel leftCol = new JPanel(new BorderLayout(0, 8));
         leftCol.setBackground(UiKit.SLATE_100);
 
-        JPanel violatorForm = UiKit.sectionHeader("Violator Information",
-            Icons.get(Icons.Kind.ID_CARD, 16, UiKit.NAVY), "Driver and personal details");
-        JPanel vForm = new JPanel(new GridLayout(2, 4, 10, 10));
-        vForm.setBackground(UiKit.WHITE);
+        // Violator section card — navy-900 header bar, white body
+        JPanel violatorCard = new JPanel(new BorderLayout(0, 0));
+        violatorCard.setBackground(UiKit.WHITE);
+        violatorCard.setBorder(BorderFactory.createCompoundBorder(
+            new LineBorder(UiKit.SLATE_200, 1),
+            new EmptyBorder(0, 0, 0, 0)));
+
+        JPanel violatorHeader = UiKit.sectionHeaderBar("VIOLATOR INFORMATION",
+            Icons.get(Icons.Kind.ID_CARD, 16, UiKit.WHITE));
+        violatorHeader.setBorder(new EmptyBorder(8, 16, 8, 16));
+        JLabel violatorSub = new JLabel("Driver and personal details");
+        violatorSub.setFont(UiKit.F_FIELD.deriveFont(Font.PLAIN, 11f));
+        violatorSub.setForeground(new Color(156, 163, 175));
+        violatorSub.setBorder(new EmptyBorder(0, 0, 4, 0));
+        violatorHeader.add(violatorSub, BorderLayout.SOUTH);
+        violatorCard.add(violatorHeader, BorderLayout.NORTH);
+
+        JPanel vBody = new JPanel(new BorderLayout(0, 10));
+        vBody.setBackground(UiKit.WHITE);
+        vBody.setBorder(new EmptyBorder(16, 20, 16, 20));
+
+        JPanel vFields = new JPanel(new GridLayout(2, 4, 10, 10));
+        vFields.setBackground(UiKit.WHITE);
 
         txtViolatorId = new PlaceholderTextField("Violator ID (auto)");
         txtViolatorId.setEditable(false);
@@ -177,6 +199,13 @@ public class UnifiedViolatorVehiclePanel extends JPanel {
         txtLicenseNo = new PlaceholderTextField("Driver's License Number");
         txtViolatorAddress = new PlaceholderTextField("Complete Address");
 
+        vFields.add(UiKit.labeled("Violator ID", txtViolatorId));
+        vFields.add(UiKit.labeled("Full Name", txtViolatorName));
+        vFields.add(UiKit.labeled("License No.", txtLicenseNo));
+        vFields.add(UiKit.labeled("Complete Address", txtViolatorAddress));
+
+        JPanel vBtns = new JPanel(new FlowLayout(FlowLayout.LEFT, 8, 0));
+        vBtns.setBackground(UiKit.WHITE);
         btnViolatorAdd = UiKit.primaryButton("Add Violator",
             Icons.get(Icons.Kind.ADD, 16, UiKit.WHITE));
         btnViolatorUpdate = UiKit.primaryButton("Update Violator",
@@ -187,18 +216,16 @@ public class UnifiedViolatorVehiclePanel extends JPanel {
         btnViolatorDelete.setEnabled(isAdmin);
         btnViolatorClear = UiKit.ghostButton("Clear",
             Icons.get(Icons.Kind.REFRESH, 16, UiKit.TEXT_DARK));
+        vBtns.add(btnViolatorAdd);
+        vBtns.add(btnViolatorUpdate);
+        vBtns.add(btnViolatorDelete);
+        vBtns.add(btnViolatorClear);
 
-        vForm.add(txtViolatorId);
-        vForm.add(txtViolatorName);
-        vForm.add(txtLicenseNo);
-        vForm.add(txtViolatorAddress);
-        vForm.add(btnViolatorAdd);
-        vForm.add(btnViolatorUpdate);
-        vForm.add(btnViolatorDelete);
-        vForm.add(btnViolatorClear);
+        vBody.add(vFields, BorderLayout.NORTH);
+        vBody.add(vBtns, BorderLayout.SOUTH);
+        violatorCard.add(vBody, BorderLayout.CENTER);
 
-        violatorForm.add(vForm, BorderLayout.CENTER);
-        leftCol.add(violatorForm, BorderLayout.NORTH);
+        leftCol.add(violatorCard, BorderLayout.NORTH);
 
         panel.add(leftCol, BorderLayout.WEST);
 
@@ -207,10 +234,28 @@ public class UnifiedViolatorVehiclePanel extends JPanel {
             JPanel rightCol = new JPanel(new BorderLayout(0, 8));
             rightCol.setBackground(UiKit.SLATE_100);
 
-            JPanel vehicleForm = UiKit.sectionHeader("Vehicle Information (LTO CR)",
-            Icons.get(Icons.Kind.VEHICLE, 16, UiKit.NAVY), "CR-style vehicle details");
-            JPanel veForm = new JPanel(new GridLayout(2, 7, 8, 8));
-            veForm.setBackground(UiKit.WHITE);
+            JPanel vehicleCard = new JPanel(new BorderLayout(0, 0));
+            vehicleCard.setBackground(UiKit.WHITE);
+            vehicleCard.setBorder(BorderFactory.createCompoundBorder(
+                new LineBorder(UiKit.SLATE_200, 1),
+                new EmptyBorder(0, 0, 0, 0)));
+
+            JPanel vehicleHeader = UiKit.sectionHeaderBar("VEHICLE INFORMATION (LTO CR)",
+                Icons.get(Icons.Kind.VEHICLE, 16, UiKit.WHITE));
+            vehicleHeader.setBorder(new EmptyBorder(8, 16, 8, 16));
+            JLabel vehicleSub = new JLabel("CR-style vehicle details");
+            vehicleSub.setFont(UiKit.F_FIELD.deriveFont(Font.PLAIN, 11f));
+            vehicleSub.setForeground(new Color(156, 163, 175));
+            vehicleSub.setBorder(new EmptyBorder(0, 0, 4, 0));
+            vehicleHeader.add(vehicleSub, BorderLayout.SOUTH);
+            vehicleCard.add(vehicleHeader, BorderLayout.NORTH);
+
+            JPanel veBody = new JPanel(new BorderLayout(0, 10));
+            veBody.setBackground(UiKit.WHITE);
+            veBody.setBorder(new EmptyBorder(16, 20, 16, 20));
+
+            JPanel veFields = new JPanel(new GridLayout(3, 5, 8, 8));
+            veFields.setBackground(UiKit.WHITE);
 
             txtVehiclePlate = new PlaceholderTextField("Plate Number");
             txtVehicleType = new PlaceholderTextField("Vehicle Type");
@@ -225,6 +270,21 @@ public class UnifiedViolatorVehiclePanel extends JPanel {
             txtVehicleFuelType = new PlaceholderTextField("Fuel Type");
             txtVehicleClassification = new PlaceholderTextField("Classification");
 
+            veFields.add(UiKit.labeled("Plate No.", txtVehiclePlate));
+            veFields.add(UiKit.labeled("Vehicle Type", txtVehicleType));
+            veFields.add(UiKit.labeled("Make / Brand", txtVehicleBrand));
+            veFields.add(UiKit.labeled("Model / Series", txtVehicleModel));
+            veFields.add(UiKit.labeled("Color", txtVehicleColor));
+            veFields.add(UiKit.labeled("Body Type", txtVehicleBodyType));
+            veFields.add(UiKit.labeled("Year Model", txtVehicleYearModel));
+            veFields.add(UiKit.labeled("Engine No.", txtVehicleEngineNo));
+            veFields.add(UiKit.labeled("Chassis No.", txtVehicleChassisNo));
+            veFields.add(UiKit.labeled("MV File No.", txtVehicleMvFileNo));
+            veFields.add(UiKit.labeled("Fuel Type", txtVehicleFuelType));
+            veFields.add(UiKit.labeled("Classification", txtVehicleClassification));
+
+            JPanel veBtns = new JPanel(new FlowLayout(FlowLayout.LEFT, 8, 0));
+            veBtns.setBackground(UiKit.WHITE);
             btnVehicleAdd = UiKit.primaryButton("Add Vehicle",
                 Icons.get(Icons.Kind.ADD, 16, UiKit.WHITE));
             btnVehicleUpdate = UiKit.primaryButton("Update Vehicle",
@@ -235,27 +295,16 @@ public class UnifiedViolatorVehiclePanel extends JPanel {
             btnVehicleDelete.setEnabled(false);
             btnVehicleClear = UiKit.ghostButton("Clear",
                 Icons.get(Icons.Kind.REFRESH, 16, UiKit.TEXT_DARK));
+            veBtns.add(btnVehicleAdd);
+            veBtns.add(btnVehicleUpdate);
+            veBtns.add(btnVehicleDelete);
+            veBtns.add(btnVehicleClear);
 
-            veForm.add(txtVehiclePlate);
-            veForm.add(txtVehicleType);
-            veForm.add(txtVehicleBrand);
-            veForm.add(txtVehicleModel);
-            veForm.add(txtVehicleColor);
-            veForm.add(txtVehicleBodyType);
-            veForm.add(txtVehicleYearModel);
-            veForm.add(txtVehicleEngineNo);
-            veForm.add(txtVehicleChassisNo);
-            veForm.add(txtVehicleMvFileNo);
-            veForm.add(txtVehicleFuelType);
-            veForm.add(txtVehicleClassification);
-            veForm.add(btnVehicleAdd);
-            veForm.add(btnVehicleUpdate);
-            veForm.add(btnVehicleDelete);
-            veForm.add(btnVehicleClear);
-            veForm.add(new JLabel()); // grid spacer
+            veBody.add(veFields, BorderLayout.NORTH);
+            veBody.add(veBtns, BorderLayout.SOUTH);
+            vehicleCard.add(veBody, BorderLayout.CENTER);
 
-            vehicleForm.add(veForm, BorderLayout.CENTER);
-            rightCol.add(vehicleForm, BorderLayout.NORTH);
+            rightCol.add(vehicleCard, BorderLayout.NORTH);
 
             panel.add(rightCol, BorderLayout.CENTER);
         }
@@ -269,8 +318,26 @@ public class UnifiedViolatorVehiclePanel extends JPanel {
         panel.setLayout(new BorderLayout(10, 10));
         panel.setBackground(UiKit.SLATE_100);
 
-        JPanel top = new JPanel(new BorderLayout(0, 8));
-        top.setBackground(UiKit.SLATE_100);
+        // Section card — navy-900 header bar, white body
+        JPanel card = new JPanel(new BorderLayout(0, 0));
+        card.setBackground(UiKit.WHITE);
+        card.setBorder(BorderFactory.createCompoundBorder(
+            new LineBorder(UiKit.SLATE_200, 1),
+            new EmptyBorder(0, 0, 0, 0)));
+
+        JPanel header = UiKit.sectionHeaderBar("VIOLATION INFORMATION",
+            Icons.get(Icons.Kind.APPREHENSION, 16, UiKit.WHITE));
+        header.setBorder(new EmptyBorder(8, 16, 8, 16));
+        JLabel sub = new JLabel("Record violation with fine and apprehension details");
+        sub.setFont(UiKit.F_FIELD.deriveFont(Font.PLAIN, 11f));
+        sub.setForeground(new Color(156, 163, 175));
+        sub.setBorder(new EmptyBorder(0, 0, 4, 0));
+        header.add(sub, BorderLayout.SOUTH);
+        card.add(header, BorderLayout.NORTH);
+
+        JPanel body = new JPanel(new BorderLayout(0, 10));
+        body.setBackground(UiKit.WHITE);
+        body.setBorder(new EmptyBorder(16, 20, 16, 20));
 
         // Row 1: Violator / Vehicle selection
         JPanel row1 = new JPanel(new FlowLayout(FlowLayout.LEFT, 8, 6));
@@ -281,19 +348,22 @@ public class UnifiedViolatorVehiclePanel extends JPanel {
         row1.add(new JLabel("Violator:"));
         cmbViolationViolator = new JComboBox<>();
         cmbViolationViolator.setPreferredSize(new Dimension(220, 30));
+        UiKit.setFieldHeight(cmbViolationViolator);
         row1.add(cmbViolationViolator);
 
         row1.add(new JLabel("  Vehicle:"));
         cmbViolationVehicle = new JComboBox<>();
         cmbViolationVehicle.setPreferredSize(new Dimension(200, 30));
+        UiKit.setFieldHeight(cmbViolationVehicle);
         row1.add(cmbViolationVehicle);
 
         row1.add(new JLabel("  Violation Type:"));
         cmbViolationType = new JComboBox<>();
         cmbViolationType.setPreferredSize(new Dimension(240, 30));
+        UiKit.setFieldHeight(cmbViolationType);
         row1.add(cmbViolationType);
 
-        top.add(row1, BorderLayout.NORTH);
+        body.add(row1, BorderLayout.NORTH);
 
         // Row 2: Fine, Date, Time, Location
         JPanel row2 = new JPanel(new FlowLayout(FlowLayout.LEFT, 8, 6));
@@ -324,7 +394,7 @@ public class UnifiedViolatorVehiclePanel extends JPanel {
         txtLocation.setPreferredSize(new Dimension(200, 30));
         row2.add(txtLocation);
 
-        top.add(row2, BorderLayout.CENTER);
+        body.add(row2, BorderLayout.CENTER);
 
         // Row 3: Remarks
         JPanel row3 = new JPanel(new BorderLayout(0, 6));
@@ -340,7 +410,10 @@ public class UnifiedViolatorVehiclePanel extends JPanel {
             BorderFactory.createLineBorder(UiKit.SLATE_200, 1), new EmptyBorder(4, 6, 4, 6)));
         row3.add(txtRemarks, BorderLayout.CENTER);
 
-        top.add(row3, BorderLayout.SOUTH);
+        body.add(row3, BorderLayout.SOUTH);
+
+        card.add(body, BorderLayout.CENTER);
+        panel.add(card, BorderLayout.NORTH);
 
         // Action buttons
         JPanel btnRow = new JPanel(new FlowLayout(FlowLayout.LEFT, 8, 8));
@@ -360,8 +433,6 @@ public class UnifiedViolatorVehiclePanel extends JPanel {
         btnViolationDelete.setEnabled(isAdmin);
         btnRow.add(btnViolationDelete);
         btnRow.add(btnViolationClear);
-
-        panel.add(top, BorderLayout.NORTH);
         panel.add(btnRow, BorderLayout.SOUTH);
         return panel;
     }

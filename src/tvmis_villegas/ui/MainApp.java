@@ -393,7 +393,7 @@ public class MainApp extends JFrame {
         // Wire T.O.P. generation to refresh the records table
         digitopPanel.setOnTopGenerated(() -> digitopRecords.loadTable());
         content.add(new RecordsManagementPanel(), "recordsmanagement");
-        content.add(new PersonnelApprovalPanel(), "personnelapproval");
+        content.add(new PersonnelApprovalFrame(), "personnelapproval");
         content.add(new PersonnelManagementPanel(), "personnelmanagement");
         content.add(new ViolationFineManagementPanel(), "violationfine");
         auditLogsPanel = new AuditLogsPanel();

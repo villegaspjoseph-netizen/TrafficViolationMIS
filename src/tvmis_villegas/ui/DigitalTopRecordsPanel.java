@@ -139,9 +139,7 @@ public class DigitalTopRecordsPanel extends JPanel {
         table.setRowSorter(sorter);
 
         JScrollPane scroll = new JScrollPane(table);
-        scroll.setBorder(BorderFactory.createCompoundBorder(
-            BorderFactory.createLineBorder(UiKit.SLATE_200, 1),
-            new EmptyBorder(2, 2, 2, 2)));
+        UiKit.styleScroll(scroll);
         scroll.getVerticalScrollBar().setUnitIncrement(16);
         add(scroll, BorderLayout.CENTER);
 

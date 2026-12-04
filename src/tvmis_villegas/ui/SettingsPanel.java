@@ -122,7 +122,9 @@ public class SettingsPanel extends JPanel {
         };
         pendingTable = new JTable(pendingModel);
         UiKit.styleTable(pendingTable);
-        card.add(new JScrollPane(pendingTable), BorderLayout.CENTER);
+        JScrollPane pscroll = new JScrollPane(pendingTable);
+        UiKit.styleScroll(pscroll);
+        card.add(pscroll, BorderLayout.CENTER);
 
         JPanel actions = new JPanel(new FlowLayout(FlowLayout.RIGHT, 8, 0));
         actions.setOpaque(false);

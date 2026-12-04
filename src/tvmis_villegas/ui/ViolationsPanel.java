@@ -338,7 +338,9 @@ public class ViolationsPanel extends JPanel {
         table.setRowSorter(sorter);
         UiKit.styleTable(table);
         table.getColumnModel().getColumn(7).setCellRenderer(new StatusBadgeRenderer());
-        body.add(new JScrollPane(table), BorderLayout.CENTER);
+        JScrollPane scroll = new JScrollPane(table);
+        UiKit.styleScroll(scroll);
+        body.add(scroll, BorderLayout.CENTER);
 
         // Row selection -> populate edit form
         table.getSelectionModel().addListSelectionListener(e -> {

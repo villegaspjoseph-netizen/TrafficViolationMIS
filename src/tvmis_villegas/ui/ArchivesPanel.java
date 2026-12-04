@@ -48,7 +48,9 @@ public class ArchivesPanel extends JPanel {
         };
         table = new JTable(model);
         UiKit.styleTable(table);
-        add(new JScrollPane(table), BorderLayout.CENTER);
+        JScrollPane scroll = new JScrollPane(table);
+        UiKit.styleScroll(scroll);
+        add(scroll, BorderLayout.CENTER);
 
         JPanel btns = new JPanel(new java.awt.FlowLayout(java.awt.FlowLayout.RIGHT, 8, 0));
         btns.setBackground(UiKit.GRAY_BG);

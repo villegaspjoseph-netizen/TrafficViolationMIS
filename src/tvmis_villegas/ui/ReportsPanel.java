@@ -76,7 +76,9 @@ public class ReportsPanel extends JPanel {
         } catch (Exception e) { ErrorReporter.unexpected("UI", e); }
 
         JPanel subPanel = UiKit.sectionPanel("Most Frequent Violation Types");
-        subPanel.add(new JScrollPane(table), BorderLayout.CENTER);
+        JScrollPane scroll = new JScrollPane(table);
+        UiKit.styleScroll(scroll);
+        subPanel.add(scroll, BorderLayout.CENTER);
 
         // Recent activity log
         String[] acols = {"Personnel", "Action", "Table", "Record", "Date"};
@@ -99,7 +101,9 @@ public class ReportsPanel extends JPanel {
         } catch (Exception e) { ErrorReporter.unexpected("UI", e); }
 
         JPanel actPanel = UiKit.sectionPanel("Recent Personnel Activity");
-        actPanel.add(new JScrollPane(atable), BorderLayout.CENTER);
+        JScrollPane ascroll = new JScrollPane(atable);
+        UiKit.styleScroll(ascroll);
+        actPanel.add(ascroll, BorderLayout.CENTER);
 
         JPanel bottom = new JPanel(new java.awt.BorderLayout(0, 10));
         bottom.setBackground(UiKit.GRAY_BG);

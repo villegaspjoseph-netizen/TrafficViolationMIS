@@ -108,7 +108,7 @@ public class DigitalTopGenerator extends JPanel {
         // Right panel (A4 preview, scrollable)
         JPanel rightPanel = buildRightPanel();
         JScrollPane scroll = new JScrollPane(rightPanel);
-        scroll.setBorder(BorderFactory.createEmptyBorder());
+        UiKit.styleScroll(scroll);
         scroll.getViewport().setBackground(UiKit.SLATE_100);
         scroll.setHorizontalScrollBarPolicy(JScrollPane.HORIZONTAL_SCROLLBAR_NEVER);
         scroll.setVerticalScrollBarPolicy(JScrollPane.VERTICAL_SCROLLBAR_AS_NEEDED);

@@ -1,7 +1,10 @@
 package tvmis_villegas.ui;
 
 import java.awt.BorderLayout;
+import java.awt.Dimension;
+import javax.swing.BoxLayout;
 import java.util.List;
+import javax.swing.Box;
 import javax.swing.JButton;
 import javax.swing.JComboBox;
 import javax.swing.JLabel;
@@ -51,7 +54,8 @@ public class PersonnelPanel extends JPanel {
         add(title, BorderLayout.NORTH);
 
         JPanel form = UiKit.card();
-        form.setLayout(new java.awt.GridLayout(2, 6, 8, 8));
+        form.setLayout(new BoxLayout(form, BoxLayout.Y_AXIS));
+        form.setBorder(new EmptyBorder(12, 18, 12, 18));
 
         txtName = UiKit.field("Full Name");
         txtContact = UiKit.field("Contact Number");
@@ -74,19 +78,23 @@ public class PersonnelPanel extends JPanel {
         JButton btnToggle = UiKit.dangerButton("Deactivate");
         JButton btnReset = UiKit.ghostButton("Reset Password");
 
-        form.add(txtName);
-        form.add(txtContact);
-        form.add(txtAddress);
-        form.add(txtPosition);
-        form.add(txtUsername);
-        form.add(txtPassword);
-        form.add(UiKit.label("Role:"));
-        form.add(cmbRole);
-        form.add(btnSave);
-        form.add(btnClear);
-        form.add(btnToggle);
-        form.add(btnReset);
-        form.add(new JLabel()); form.add(new JLabel());
+        form.add(UiKit.labeled("Full Name *", txtName, true));
+        form.add(Box.createRigidArea(new Dimension(0, 8)));
+        form.add(UiKit.labeled("Contact Number", txtContact));
+        form.add(Box.createRigidArea(new Dimension(0, 8)));
+        form.add(UiKit.labeled("Address", txtAddress));
+        form.add(Box.createRigidArea(new Dimension(0, 8)));
+        form.add(UiKit.labeled("Position", txtPosition));
+        form.add(Box.createRigidArea(new Dimension(0, 8)));
+        form.add(UiKit.labeled("Username *", txtUsername, true));
+        form.add(Box.createRigidArea(new Dimension(0, 8)));
+        form.add(UiKit.labeled("Password", txtPassword));
+        form.add(Box.createRigidArea(new Dimension(0, 8)));
+        form.add(UiKit.labeled("Role *", cmbRole, true));
+        form.add(Box.createRigidArea(new Dimension(0, 16)));
+
+        JPanel actions = UiKit.buttonRow(btnSave, btnClear, btnToggle, btnReset);
+        form.add(actions);
 
         add(form, BorderLayout.NORTH);
 
@@ -96,7 +104,9 @@ public class PersonnelPanel extends JPanel {
         };
         table = new JTable(model);
         UiKit.styleTable(table);
-        add(new JScrollPane(table), BorderLayout.SOUTH);
+        JScrollPane scroll = new JScrollPane(table);
+        UiKit.styleScroll(scroll);
+        add(scroll, BorderLayout.SOUTH);
 
         loadTable();
 

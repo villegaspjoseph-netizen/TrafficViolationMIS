@@ -18,6 +18,8 @@ public interface ViolationDao {
     boolean setPaymentStatus(int violationId, String status);
     boolean isPaid(int violationId);
     boolean delete(Integer id);
+    boolean setArchivedStatus(int violationId, String status);
+    int getArchivedViolationsCount();
     void logActivity(int personnelId, String action, String tableName, int recordId,
                      String oldValues, String newValues);
 }

@@ -74,4 +74,10 @@ public class ViolationServiceImpl implements ViolationService {
     @Override public Double getApplicableFine(int violationTypeId, int offenseNumber) {
         return dao.getApplicableFine(violationTypeId, offenseNumber);
     }
+    @Override public boolean setArchivedStatus(int violationId, String status) {
+        return dao.setArchivedStatus(violationId, status);
+    }
+    @Override public int getArchivedViolationsCount() {
+        return dao.getArchivedViolationsCount();
+    }
 }

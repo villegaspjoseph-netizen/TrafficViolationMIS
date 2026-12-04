@@ -264,6 +264,26 @@ public class ViolationDaoImpl extends GenericDao<Violation, Integer> implements 
     }
 
     @Override
+    public boolean setArchivedStatus(int violationId, String status) {
+        String sql = "UPDATE violations SET payment_status = ? WHERE violation_id = ?";
+        try (Connection conn = conn(); PreparedStatement ps = conn.prepareStatement(sql)) {
+            ps.setString(1, status);
+            ps.setInt(2, violationId);
+            return ps.executeUpdate() > 0;
+        } catch (SQLException e) { ErrorReporter.sql("DAO", e); return false; }
+    }
+
+    @Override
+    public int getArchivedViolationsCount() {
+        String sql = "SELECT COUNT(*) FROM violations WHERE payment_status = 'ARCHIVED'";
+        try (Connection conn = conn(); PreparedStatement ps = conn.prepareStatement(sql);
+             ResultSet rs = ps.executeQuery()) {
+            if (rs.next()) return rs.getInt(1);
+        } catch (SQLException e) { ErrorReporter.sql("DAO", e); }
+        return 0;
+    }
+
+    @Override
     public void logActivity(int personnelId, String action, String tableName, int recordId,
                             String oldValues, String newValues) {
         String sql = "INSERT INTO activity_logs (personnel_id, action, table_name, record_id, old_values, new_values) "

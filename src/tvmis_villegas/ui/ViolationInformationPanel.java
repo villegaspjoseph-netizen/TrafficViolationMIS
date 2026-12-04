@@ -44,6 +44,7 @@ import tvmis_villegas.model.ViolationType;
 import tvmis_villegas.model.Violator;
 import tvmis_villegas.service.ServiceFactory;
 import tvmis_villegas.service.VehicleService;
+import tvmis_villegas.service.ActivityLogService;
 import tvmis_villegas.service.ViolationService;
 import tvmis_villegas.service.ViolationTypeService;
 import tvmis_villegas.service.ViolatorService;
@@ -83,6 +84,7 @@ public class ViolationInformationPanel extends JPanel {
     private PlaceholderTextField txtAssignedOffice;
     private JTextArea txtRemarks;
     private JButton btnViolationSave, btnViolationUpdate, btnViolationClear;
+    private JButton btnViolationArchive, btnViolationRestore;
     private int selectedViolatorId = -1;
     private int selectedVehicleId = -1;
     private int editingViolationId = -1;
@@ -222,13 +224,11 @@ public class ViolationInformationPanel extends JPanel {
         txtApprehensionLocation.setPreferredSize(new Dimension(340, 36));
         UiKit.setFieldHeight(txtApprehensionLocation);
 
-        txtApprehendingOfficer = new PlaceholderTextField("e.g. Officer Juan Reyes");
+        txtApprehendingOfficer = UiKit.displayField(Session.getInstance().getFullName());
         txtApprehendingOfficer.setPreferredSize(new Dimension(340, 36));
-        UiKit.setFieldHeight(txtApprehendingOfficer);
 
-        txtAssignedOffice = new PlaceholderTextField("e.g. LTO Region XI");
+        txtAssignedOffice = UiKit.displayField(Session.getInstance().getRoleName() + " — LTO Region XI");
         txtAssignedOffice.setPreferredSize(new Dimension(340, 36));
-        UiKit.setFieldHeight(txtAssignedOffice);
 
         txtRemarks = new JTextArea(3, 40);
         txtRemarks.setLineWrap(true);
@@ -265,13 +265,19 @@ public class ViolationInformationPanel extends JPanel {
         btnViolationSave.setPreferredSize(new Dimension(200, 44));
         btnViolationUpdate = UiKit.ghostButton("Update Violation", Icons.get(Icons.Kind.EDIT, 16, UiKit.TEXT_DARK));
         btnViolationClear = UiKit.ghostButton("Clear Form", Icons.get(Icons.Kind.REFRESH, 16, UiKit.TEXT_DARK));
+        btnViolationArchive = UiKit.dangerButton("Archive Violation", Icons.get(Icons.Kind.ARCHIVE, 16, UiKit.WHITE));
+        btnViolationRestore = UiKit.primaryButton("Restore Violation", Icons.get(Icons.Kind.REFRESH, 16, UiKit.WHITE));
         saveRow.add(btnViolationSave);
         saveRow.add(btnViolationUpdate);
         saveRow.add(btnViolationClear);
+        saveRow.add(btnViolationArchive);
+        saveRow.add(btnViolationRestore);
         saveRow.add(Box.createHorizontalGlue());
 
         actionBar.add(saveRow, BorderLayout.NORTH);
         btnViolationUpdate.setEnabled(false);
+        btnViolationArchive.setEnabled(Session.getInstance().isAdministrator());
+        btnViolationRestore.setEnabled(Session.getInstance().isAdministrator());
         body.add(actionBar);
 
         // ---- Violations table ----
@@ -324,6 +330,8 @@ public class ViolationInformationPanel extends JPanel {
         btnViolationSave.addActionListener(e -> saveViolation());
         btnViolationUpdate.addActionListener(e -> updateViolation());
         btnViolationClear.addActionListener(e -> clearViolation());
+        btnViolationArchive.addActionListener(e -> archiveViolation());
+        btnViolationRestore.addActionListener(e -> restoreViolation());
     }
 
     /* ===================== Data ===================== */
@@ -500,7 +508,13 @@ public class ViolationInformationPanel extends JPanel {
     private void onViolationTableSelected() {
         int row = tblViolations.getSelectedRow();
         if (row < 0) return;
-        int id = Integer.parseInt(String.valueOf(violationTableModel.getValueAt(row, 0)));
+        int id;
+        try {
+            id = Integer.parseInt(String.valueOf(violationTableModel.getValueAt(row, 0)));
+        } catch (NumberFormatException ex) {
+            showMsg("Invalid violation record.", false);
+            return;
+        }
         try {
             Violation v = vdao.findById(id);
             if (v != null) {
@@ -642,12 +656,58 @@ public class ViolationInformationPanel extends JPanel {
         txtApprehensionDate.setValue(new Date());
         txtApprehensionTime.setValue(new Date());
         txtApprehensionLocation.setText("");
-        txtApprehendingOfficer.setText("");
-        txtAssignedOffice.setText("");
+        txtApprehendingOfficer.setText(Session.getInstance().getFullName());
+        txtAssignedOffice.setText(Session.getInstance().getRoleName() + " — LTO Region XI");
         txtRemarks.setText("");
         editingViolationId = -1;
         btnViolationSave.setEnabled(true);
         btnViolationUpdate.setEnabled(false);
+    }
+
+    private void archiveViolation() {
+        if (editingViolationId < 0) {
+            showMsg("No violation selected to archive.", false);
+            return;
+        }
+        if (!Session.getInstance().isAdministrator()) {
+            showMsg("Archive is restricted to Administrator.", false);
+            return;
+        }
+        if (JOptionPane.showConfirmDialog(this, "Archive violation #" + editingViolationId + "?") == JOptionPane.YES_OPTION) {
+            int personnelId = Session.getInstance().getPersonnelId();
+            ActivityLogService audit = ServiceFactory.getActivityLogService();
+            audit.log(personnelId, "ARCHIVE_VIOLATION", "violations", editingViolationId, null, "Archived violation");
+            if (vdao.setArchivedStatus(editingViolationId, "ARCHIVED")) {
+                showMsg("Violation archived.", true);
+                loadViolationsTable();
+                clearViolation();
+            } else {
+                showMsg("Archive failed.", false);
+            }
+        }
+    }
+
+    private void restoreViolation() {
+        if (editingViolationId < 0) {
+            showMsg("No violation selected to restore.", false);
+            return;
+        }
+        if (!Session.getInstance().isAdministrator()) {
+            showMsg("Restore is restricted to Administrator.", false);
+            return;
+        }
+        if (JOptionPane.showConfirmDialog(this, "Restore violation #" + editingViolationId + "?") == JOptionPane.YES_OPTION) {
+            int personnelId = Session.getInstance().getPersonnelId();
+            ActivityLogService audit = ServiceFactory.getActivityLogService();
+            audit.log(personnelId, "RESTORE_VIOLATION", "violations", editingViolationId, null, "Restored violation");
+            if (vdao.setArchivedStatus(editingViolationId, "ACTIVE")) {
+                showMsg("Violation restored.", true);
+                loadViolationsTable();
+                clearViolation();
+            } else {
+                showMsg("Restore failed.", false);
+            }
+        }
     }
 
     /* ===================== Helpers ===================== */

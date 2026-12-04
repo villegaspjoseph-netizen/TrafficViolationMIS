@@ -25,6 +25,7 @@ import tvmis_villegas.model.Violation;
 import tvmis_villegas.model.Violator;
 import tvmis_villegas.service.ServiceFactory;
 import tvmis_villegas.service.TopPermitService;
+import tvmis_villegas.service.VehicleService;
 import tvmis_villegas.service.ViolationService;
 import tvmis_villegas.service.ViolatorService;
 import tvmis_villegas.ui.UiKit;
@@ -41,6 +42,7 @@ public class DigitalTopRecordsPanel extends JPanel {
     private static final long serialVersionUID = 1L;
 
     private TopPermitService dao = ServiceFactory.getTopPermitService();
+    private final VehicleService vehDao = ServiceFactory.getVehicleService();
     private final ViolationService vioDao = ServiceFactory.getViolationService();
     private final ViolatorService violDao = ServiceFactory.getViolatorService();
     private SimpleDateFormat sdf = new SimpleDateFormat("yyyy-MM-dd HH:mm");
@@ -86,12 +88,40 @@ public class DigitalTopRecordsPanel extends JPanel {
         searchBar.add(txtSearch, BorderLayout.CENTER);
         searchBar.add(btnRefresh, BorderLayout.EAST);
 
-        // Header + search stack at NORTH; the table absorbs remaining height.
+        // ============ SUMMARY STAT CARDS ============
+        JPanel statsPanel = new JPanel(new java.awt.GridLayout(1, 5, 12, 12));
+        statsPanel.setBackground(UiKit.SLATE_100);
+        statsPanel.setBorder(new EmptyBorder(0, 0, 12, 0));
+
+        Object[] card1 = UiKit.statCardWithValue("Total Registered Violators",
+            String.valueOf(violDao.findAll().size()), UiKit.SLATE_900);
+        Object[] card2 = UiKit.statCardWithValue("Total Registered Vehicles",
+            String.valueOf(vehDao.findAll().size()), UiKit.SLATE_700);
+        Object[] card3 = UiKit.statCardWithValue("Total Recorded Violations",
+            String.valueOf(vioDao.findAll().size()), UiKit.LTO_BLUE);
+        Object[] card4 = UiKit.statCardWithValue("Total Generated T.O.P.s",
+            String.valueOf(dao.findAll().size()), UiKit.EMERALD_700);
+        Object[] card5 = UiKit.statCardWithValue("Archived Records",
+            String.valueOf(vioDao.getArchivedViolationsCount()), UiKit.RED_800);
+
+        statsPanel.add((JPanel) card1[0]);
+        statsPanel.add((JPanel) card2[0]);
+        statsPanel.add((JPanel) card3[0]);
+        statsPanel.add((JPanel) card4[0]);
+        statsPanel.add((JPanel) card5[0]);
+
+        // Header + search stack below stat cards
         JPanel top = new JPanel(new BorderLayout(0, 0));
         top.setBackground(UiKit.SLATE_100);
         top.add(header, BorderLayout.NORTH);
         top.add(searchBar, BorderLayout.CENTER);
-        add(top, BorderLayout.NORTH);
+
+        // Combine stats + header/search into north container
+        JPanel northContainer = new JPanel(new BorderLayout(0, 0));
+        northContainer.setBackground(UiKit.SLATE_100);
+        northContainer.add(statsPanel, BorderLayout.NORTH);
+        northContainer.add(top, BorderLayout.SOUTH);
+        add(northContainer, BorderLayout.NORTH);
 
         // ============ TABLE ============
         String[] cols = {"T.O.P. Reference", "Apprehension ID", "Violator Name", "License Number",

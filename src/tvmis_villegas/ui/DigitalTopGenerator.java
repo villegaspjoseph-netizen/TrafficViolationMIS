@@ -57,6 +57,7 @@ public class DigitalTopGenerator extends JPanel {
     // ---- Selection ----
     private JComboBox<String> cmbSelectRecord;
     private JLabel lblStatusPill;
+    private java.awt.event.ActionListener recordListener;
 
     // ---- Left info card labels (read-only) ----
     private JLabel lblViolatorId, lblViolatorName, lblViolatorLicense, lblViolatorAddress;
@@ -108,8 +109,9 @@ public class DigitalTopGenerator extends JPanel {
         add(buildToolbar(), BorderLayout.SOUTH);
 
         // Init
+        recordListener = e -> onRecordSelected();
         loadRecords();
-        cmbSelectRecord.addActionListener(e -> onRecordSelected());
+        cmbSelectRecord.addActionListener(recordListener);
     }
 
     /* ========================================================================
@@ -566,8 +568,10 @@ public class DigitalTopGenerator extends JPanel {
     }
 
     private void loadRecords() {
+        cmbSelectRecord.removeActionListener(recordListener);
         cmbSelectRecord.removeAllItems();
         cmbSelectRecord.addItem("-- Choose a saved apprehension record --");
+        cmbSelectRecord.addActionListener(recordListener);
         try {
             List<ViolationSummary> all = controller.loadAllApprehensions();
             DefaultComboBoxModel<String> model = new DefaultComboBoxModel<>();
@@ -821,7 +825,9 @@ public class DigitalTopGenerator extends JPanel {
         selectedApprehensionId = -1;
         currentSummary = null;
         currentTop = null;
-        cmbSelectRecord.setSelectedIndex(0);
+        if (cmbSelectRecord.getItemCount() > 0) {
+            cmbSelectRecord.setSelectedIndex(0);
+        }
         lblViolatorId.setText("—"); lblViolatorName.setText("—");
         lblViolatorLicense.setText("—"); lblViolatorAddress.setText("—");
         lblVehicleId.setText("—"); lblVehiclePlate.setText("—");

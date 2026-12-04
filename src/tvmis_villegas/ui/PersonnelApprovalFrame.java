@@ -167,7 +167,7 @@ public class PersonnelApprovalFrame extends JPanel implements PersonnelApprovalV
         north.setLayout(new BoxLayout(north, BoxLayout.Y_AXIS));
         north.setOpaque(false);
         north.add(header);
-        north.add(Box.createRigidArea(new Dimension(0, 12)));
+        north.add(Box.createRigidArea(new Dimension(0, 10)));
         north.add(stats);
         north.add(Box.createRigidArea(new Dimension(0, 10)));
         north.add(toolbar);
@@ -216,17 +216,19 @@ public class PersonnelApprovalFrame extends JPanel implements PersonnelApprovalV
             }
         });
 
+        // Table scroll pane with MAXIMUM height so bottom panel stays visible
         JScrollPane scroll = new JScrollPane(table);
         UiKit.styleScroll(scroll);
-        scroll.setPreferredSize(new Dimension(0, 300));
+        scroll.setPreferredSize(new Dimension(0, 320));
+        scroll.setMaximumSize(new Dimension(Integer.MAX_VALUE, 340));
         add(scroll, BorderLayout.CENTER);
 
         // ================= DETAILS + ACTIONS =================
         JPanel bottom = new JPanel(new BorderLayout(12, 12));
         bottom.setOpaque(false);
         bottom.setBorder(new EmptyBorder(8, 0, 0, 0));
-        bottom.setPreferredSize(new Dimension(0, 220));
-        bottom.setMinimumSize(new Dimension(0, 200));
+        bottom.setPreferredSize(new Dimension(0, 200));
+        bottom.setMaximumSize(new Dimension(Integer.MAX_VALUE, 220));
 
         detailsPanel = new PersonnelDetailsPanel();
         bottom.add(detailsPanel, BorderLayout.CENTER);

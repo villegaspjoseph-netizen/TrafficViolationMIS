@@ -75,7 +75,7 @@ public class ViolationInformationPanel extends JPanel {
 
     private PlaceholderTextField txtViolationId;
     private JComboBox<String> cmbViolationType;
-    private PlaceholderTextField txtOffenseNumber;
+    private JComboBox<String> cmbOffenseNumber;
     private PlaceholderTextField txtFineAmount;
     private JSpinner txtApprehensionDate;
     private JSpinner txtApprehensionTime;
@@ -205,7 +205,12 @@ public class ViolationInformationPanel extends JPanel {
         cmbViolationType.addItem("Select violation type…");
         cmbViolationType.addActionListener(e -> onViolationTypeSelected());
 
-        txtOffenseNumber = UiKit.displayField("Auto-computed");
+        cmbOffenseNumber = new JComboBox<>(new String[]{"Select offense", "1st offense", "2nd offense", "3rd offense"});
+        UiKit.setFieldHeight(cmbOffenseNumber);
+        cmbOffenseNumber.setPreferredSize(new Dimension(200, 36));
+        cmbOffenseNumber.addActionListener(e -> onOffenseNumberSelected());
+
+        txtFineAmount = UiKit.displayField("Auto-computed");
         txtFineAmount = UiKit.displayField("Auto-computed");
 
         txtApprehensionDate = new JSpinner(new SpinnerDateModel());
@@ -239,7 +244,7 @@ public class ViolationInformationPanel extends JPanel {
         body.add(fieldRow(
             UiKit.labeled("Apprehension ID *", txtViolationId, true),
             UiKit.labeled("Violation Type *", cmbViolationType, true),
-            UiKit.labeled("Offense Number", txtOffenseNumber, false),
+            UiKit.labeled("Offense Number *", cmbOffenseNumber, true),
             UiKit.labeled("Fine Amount", txtFineAmount, false)
         ));
         body.add(fieldRow(
@@ -330,6 +335,7 @@ public class ViolationInformationPanel extends JPanel {
         btnViolationSave.addActionListener(e -> saveViolation());
         btnViolationUpdate.addActionListener(e -> updateViolation());
         btnViolationClear.addActionListener(e -> clearViolation());
+        cmbOffenseNumber.addActionListener(e -> onOffenseNumberSelected());
         btnViolationArchive.addActionListener(e -> archiveViolation());
         btnViolationRestore.addActionListener(e -> restoreViolation());
     }
@@ -480,7 +486,7 @@ public class ViolationInformationPanel extends JPanel {
     private void onViolationTypeSelected() {
         Object sel = cmbViolationType.getSelectedItem();
         if (sel == null || sel.toString().startsWith("Select")) {
-            txtOffenseNumber.setText("—");
+            cmbOffenseNumber.setSelectedIndex(0);
             txtFineAmount.setText("—");
             return;
         }
@@ -488,16 +494,56 @@ public class ViolationInformationPanel extends JPanel {
         ViolationType type = violationTypeMap.get(code);
         if (type == null) return;
 
-        // Compute offense number: count prior violations for this violator + type
+        // Auto-suggest offense number: count prior violations for this violator + type
         int offenseNumber = 1;
         if (selectedViolatorId > 0) {
             try {
                 offenseNumber = vdao.countPriorViolations(selectedViolatorId, type.getViolationTypeId()) + 1;
             } catch (Exception ex) { ErrorReporter.unexpected("UI", ex); }
         }
-        txtOffenseNumber.setText(String.valueOf(offenseNumber));
+        // Cap at 3rd offense index
+        int comboIndex = Math.min(Math.max(offenseNumber, 1), 3);
+        cmbOffenseNumber.setSelectedIndex(comboIndex);
+        recomputeFine(type);
+    }
 
-        // Retrieve applicable fine
+    /** Recompute fine from violation type + selected offense number. */
+    private void onOffenseNumberSelected() {
+        Object typeSel = cmbViolationType.getSelectedItem();
+        if (typeSel == null || typeSel.toString().startsWith("Select")) {
+            txtFineAmount.setText("—");
+            return;
+        }
+        Object offenseSel = cmbOffenseNumber.getSelectedItem();
+        if (offenseSel == null || offenseSel.toString().startsWith("Select")) {
+            txtFineAmount.setText("—");
+            return;
+        }
+        String code = typeSel.toString().split(" - ")[0].trim();
+        ViolationType type = violationTypeMap.get(code);
+        if (type == null) return;
+
+        String offenseStr = offenseSel.toString().replace(" offense", "").replace("st", "").replace("nd", "").replace("rd", "").trim();
+        int offenseNumber;
+        try {
+            offenseNumber = Integer.parseInt(offenseStr);
+        } catch (NumberFormatException ex) {
+            offenseNumber = 1;
+        }
+        recomputeFine(type, offenseNumber);
+    }
+
+    private void recomputeFine(ViolationType type) {
+        int offenseNumber = 1;
+        String sel = cmbOffenseNumber.getSelectedItem() == null ? "1st offense" : cmbOffenseNumber.getSelectedItem().toString();
+        String numStr = sel.replace(" offense", "").replace("st", "").replace("nd", "").replace("rd", "").trim();
+        try {
+            offenseNumber = Integer.parseInt(numStr);
+        } catch (NumberFormatException ex) { offenseNumber = 1; }
+        recomputeFine(type, offenseNumber);
+    }
+
+    private void recomputeFine(ViolationType type, int offenseNumber) {
         Double fine = null;
         try {
             fine = vdao.getApplicableFine(type.getViolationTypeId(), offenseNumber);
@@ -534,6 +580,13 @@ public class ViolationInformationPanel extends JPanel {
                 }
                 txtApprehensionLocation.setText(v.getViolationLocation());
                 txtRemarks.setText(v.getDescription());
+                // Set offense number combo from table
+                int offenseNum = 1;
+                try {
+                    offenseNum = Integer.parseInt(String.valueOf(violationTableModel.getValueAt(row, 6)));
+                } catch (Exception ignored) {}
+                int comboIdx = Math.min(Math.max(offenseNum, 1), 3);
+                cmbOffenseNumber.setSelectedIndex(comboIdx);
                 btnViolationSave.setEnabled(false);
                 btnViolationUpdate.setEnabled(Session.getInstance().isAdministrator());
             }
@@ -567,6 +620,20 @@ public class ViolationInformationPanel extends JPanel {
         String remarks = txtRemarks.getText().trim();
         if (location.isEmpty()) {
             showMsg("Apprehension Location is required.", false);
+            return;
+        }
+
+        Object offenseSel = cmbOffenseNumber.getSelectedItem();
+        if (offenseSel == null || offenseSel.toString().startsWith("Select")) {
+            showMsg("Please select an offense number (1st/2nd/3rd).", false);
+            return;
+        }
+        String offenseStr = offenseSel.toString().replace(" offense", "").replace("st", "").replace("nd", "").replace("rd", "").trim();
+        int offenseNumber;
+        try {
+            offenseNumber = Integer.parseInt(offenseStr);
+        } catch (NumberFormatException ex) {
+            showMsg("Invalid offense number.", false);
             return;
         }
 
@@ -619,6 +686,20 @@ public class ViolationInformationPanel extends JPanel {
             return;
         }
 
+        Object offenseSel = cmbOffenseNumber.getSelectedItem();
+        if (offenseSel == null || offenseSel.toString().startsWith("Select")) {
+            showMsg("Please select an offense number (1st/2nd/3rd).", false);
+            return;
+        }
+        String offenseStr = offenseSel.toString().replace(" offense", "").replace("st", "").replace("nd", "").replace("rd", "").trim();
+        int offenseNumber;
+        try {
+            offenseNumber = Integer.parseInt(offenseStr);
+        } catch (NumberFormatException ex) {
+            showMsg("Invalid offense number.", false);
+            return;
+        }
+
         Date date = combineDateTime((Date) txtApprehensionDate.getValue(), (Date) txtApprehensionTime.getValue());
 
         double fine = 0;
@@ -651,7 +732,7 @@ public class ViolationInformationPanel extends JPanel {
     private void clearViolation() {
         txtViolationId.setText("");
         cmbViolationType.setSelectedIndex(0);
-        txtOffenseNumber.setText("—");
+        cmbOffenseNumber.setSelectedIndex(0);
         txtFineAmount.setText("—");
         txtApprehensionDate.setValue(new Date());
         txtApprehensionTime.setValue(new Date());

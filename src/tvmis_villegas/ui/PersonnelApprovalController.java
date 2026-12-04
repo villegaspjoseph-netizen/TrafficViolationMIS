@@ -22,6 +22,11 @@ public class PersonnelApprovalController {
     private int selectedRequestId = -1;
     private String selectedStatus = "";
 
+    // Pagination state
+    private int currentPage = 1;
+    private int pageSize = 10;
+    private int totalRecords = 0;
+
     public PersonnelApprovalController(PersonnelApprovalView view) {
         this.view = view;
         this.service = new PersonnelApprovalServiceImpl();
@@ -76,8 +81,33 @@ public class PersonnelApprovalController {
                 || (r.getLtoOffice() != null && r.getLtoOffice().equalsIgnoreCase(officeFilter)))
             .toList();
 
-        view.setTableData(list);
-        view.showEmptyState(list.isEmpty());
+        totalRecords = list.size();
+
+        // Reset to page 1 when filters change (called by view on filter change)
+        if (currentPage > 1 && totalRecords > 0) {
+            int totalPages = (int) Math.ceil((double) totalRecords / pageSize);
+            if (currentPage > totalPages) {
+                currentPage = totalPages;
+            }
+        }
+
+        // Compute sublist for current page
+        int fromIndex = (currentPage - 1) * pageSize;
+        int toIndex = Math.min(fromIndex + pageSize, totalRecords);
+        List<PersonnelRegistration> pageList;
+        if (totalRecords == 0) {
+            pageList = java.util.Collections.emptyList();
+        } else {
+            pageList = list.subList(fromIndex, toIndex);
+        }
+
+        view.setTableData(pageList);
+        view.showEmptyState(pageList.isEmpty());
+
+        int totalPages = Math.max(1, (int) Math.ceil((double) totalRecords / pageSize));
+        int showingFrom = totalRecords == 0 ? 0 : fromIndex + 1;
+        int showingTo = toIndex;
+        view.setPaginationInfo(currentPage, totalPages, showingFrom, showingTo, totalRecords);
     }
 
     /* ================= Selection ================= */
@@ -274,6 +304,80 @@ public class PersonnelApprovalController {
         loadTable();
     }
 
+    /* ================= Pagination ================= */
+
+    public int getCurrentPage() {
+        return currentPage;
+    }
+
+    public int getTotalPages() {
+        return Math.max(1, (int) Math.ceil((double) totalRecords / pageSize));
+    }
+
+    public int getPageSize() {
+        return pageSize;
+    }
+
+    public void setPageSize(int pageSize) {
+        this.pageSize = Math.max(1, pageSize);
+        this.currentPage = 1;
+        loadTable();
+    }
+
+    public void previousPage() {
+        if (currentPage > 1) {
+            currentPage--;
+            loadTable();
+        }
+    }
+
+    public void nextPage() {
+        int totalPages = getTotalPages();
+        if (currentPage < totalPages) {
+            currentPage++;
+            loadTable();
+        }
+    }
+
+    /** Exports the currently displayed table rows to a CSV file. */
+    public void exportToCsv(java.io.File file) {
+        List<PersonnelRegistration> rows = view.getTableData();
+        if (rows == null || rows.isEmpty()) {
+            view.showMessage("No records to export.", "Export", JOptionPane.WARNING_MESSAGE);
+            return;
+        }
+        try (java.io.PrintWriter writer = new java.io.PrintWriter(
+                new java.io.OutputStreamWriter(new java.io.FileOutputStream(file), java.nio.charset.StandardCharsets.UTF_8))) {
+            // Header
+            writer.println("Request ID,Employee ID,Full Name,Position,LTO Office,Official Email,Contact Number,Username,Registration Date,Account Status");
+            // Rows
+            for (PersonnelRegistration r : rows) {
+                writer.println(escapeCsv(String.valueOf(r.getRequestId())) + ","
+                    + escapeCsv(String.valueOf(r.getEmployeeId())) + ","
+                    + escapeCsv(r.getFullName() == null ? "" : r.getFullName()) + ","
+                    + escapeCsv(r.getPosition() == null ? "" : r.getPosition()) + ","
+                    + escapeCsv(r.getLtoOffice() == null ? "" : r.getLtoOffice()) + ","
+                    + escapeCsv(r.getOfficialEmail() == null ? "" : r.getOfficialEmail()) + ","
+                    + escapeCsv(r.getContactNumber() == null ? "" : r.getContactNumber()) + ","
+                    + escapeCsv(r.getUsername() == null ? "" : r.getUsername()) + ","
+                    + escapeCsv(r.getRegistrationDate() == null ? "" : r.getRegistrationDate().toString()) + ","
+                    + escapeCsv(r.getAccountStatus() == null ? "" : r.getAccountStatus()));
+            }
+            view.showMessage("Exported " + rows.size() + " record(s) to " + file.getName(), "Export", JOptionPane.INFORMATION_MESSAGE);
+        } catch (Exception e) {
+            view.showMessage("Export failed: " + e.getMessage(), "Export Error", JOptionPane.ERROR_MESSAGE);
+            tvmis_villegas.util.ErrorReporter.unexpected("PersonnelApprovalController.exportToCsv", e);
+        }
+    }
+
+    private static String escapeCsv(String value) {
+        if (value == null) return "";
+        if (value.contains(",") || value.contains("\"") || value.contains("\n")) {
+            return "\"" + value.replace("\"", "\"\"") + "\"";
+        }
+        return value;
+    }
+
     /* ================= Rejection dialog (nested for controller use) ================= */
 
     public static class RejectionDialog extends javax.swing.JDialog {
@@ -395,6 +499,8 @@ interface PersonnelApprovalView {
     String getPositionFilter();
     String getOfficeFilter();
     void setTableData(List<PersonnelRegistration> data);
+    List<PersonnelRegistration> getTableData();
+    void setPaginationInfo(int currentPage, int totalPages, int showingFrom, int showingTo, int totalRecords);
     void showEmptyState(boolean empty);
     void showDetails(PersonnelRegistration registration);
     void showEmptyDetails();

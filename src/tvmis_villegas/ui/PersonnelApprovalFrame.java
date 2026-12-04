@@ -82,7 +82,13 @@ public class PersonnelApprovalFrame extends JPanel implements PersonnelApprovalV
     private JButton btnReactivate;
     private JButton btnDelete;
     private JButton btnViewRejectionReason;
+    private JButton btnViewFullProfile;
     private JButton btnRefresh;
+
+    // Pagination
+    private JButton btnPrevPage;
+    private JButton btnNextPage;
+    private JLabel lblPageInfo;
 
     public PersonnelApprovalFrame() {
         this.controller = new PersonnelApprovalController(this);
@@ -155,12 +161,16 @@ public class PersonnelApprovalFrame extends JPanel implements PersonnelApprovalV
         UiKit.setFieldHeight(cmbOfficeFilter);
 
         btnRefresh = UiKit.ghostButton("Refresh", Icons.get(Icons.Kind.REFRESH, 16, UiKit.SLATE_700));
+        JButton btnResetFilters = UiKit.ghostButton("Reset Filters", Icons.get(Icons.Kind.FILTER, 16, UiKit.SLATE_700));
 
         toolbar.add(txtSearch);
         toolbar.add(cmbStatusFilter);
         toolbar.add(cmbPositionFilter);
         toolbar.add(cmbOfficeFilter);
         toolbar.add(btnRefresh);
+        toolbar.add(btnResetFilters);
+        JButton btnExport = UiKit.ghostButton("Export", Icons.get(Icons.Kind.DOCUMENT, 16, UiKit.SLATE_700));
+        toolbar.add(btnExport);
 
         // North wrapper: header + stats + toolbar stacked vertically
         JPanel north = new JPanel();
@@ -223,6 +233,26 @@ public class PersonnelApprovalFrame extends JPanel implements PersonnelApprovalV
         scroll.setMaximumSize(new Dimension(Integer.MAX_VALUE, 280));
         add(scroll, BorderLayout.CENTER);
 
+        // ================= PAGINATION =================
+        JPanel paginationPanel = new JPanel(new java.awt.FlowLayout(java.awt.FlowLayout.CENTER, 8, 4));
+        paginationPanel.setOpaque(false);
+        paginationPanel.setBorder(new EmptyBorder(4, 0, 4, 0));
+
+        btnPrevPage = UiKit.ghostButton("Previous", Icons.get(Icons.Kind.CHEVRON_DOWN, 14, UiKit.SLATE_700));
+        btnNextPage = UiKit.ghostButton("Next", Icons.get(Icons.Kind.CHEVRON_DOWN, 14, UiKit.SLATE_700));
+        JComboBox<Integer> cmbPageSize = new JComboBox<>(new Integer[]{10, 25, 50, 100});
+        cmbPageSize.setSelectedItem(10);
+        UiKit.setFieldHeight(cmbPageSize);
+        lblPageInfo = new JLabel("Page 1 of 1");
+        lblPageInfo.setFont(UiKit.lato(Font.PLAIN, 11f));
+        lblPageInfo.setForeground(UiKit.SLATE_700);
+
+        paginationPanel.add(btnPrevPage);
+        paginationPanel.add(btnNextPage);
+        paginationPanel.add(new JLabel("Rows per page:"));
+        paginationPanel.add(cmbPageSize);
+        paginationPanel.add(lblPageInfo);
+
         // ================= DETAILS + ACTIONS =================
         JPanel bottom = new JPanel(new BorderLayout(12, 12));
         bottom.setOpaque(false);
@@ -261,13 +291,46 @@ public class PersonnelApprovalFrame extends JPanel implements PersonnelApprovalV
         actions.add(btnReactivate);
         actions.add(btnDelete);
         actions.add(btnViewRejectionReason);
+        btnViewFullProfile = UiKit.ghostButton("View Full Profile", Icons.get(Icons.Kind.ID_CARD, 16, UiKit.SLATE_700));
+        actions.add(btnViewFullProfile);
 
         bottom.add(actions, BorderLayout.SOUTH);
 
-        add(bottom, BorderLayout.SOUTH);
+        // South wrapper: pagination above details/actions
+        JPanel southWrapper = new JPanel(new BorderLayout(0, 0));
+        southWrapper.setOpaque(false);
+        southWrapper.add(paginationPanel, BorderLayout.NORTH);
+        southWrapper.add(bottom, BorderLayout.CENTER);
+
+        add(southWrapper, BorderLayout.SOUTH);
 
         // ================= BUTTON ACTIONS =================
         btnRefresh.addActionListener(e -> controller.refresh());
+        btnResetFilters.addActionListener(e -> {
+            txtSearch.setText("");
+            cmbStatusFilter.setSelectedIndex(0);
+            cmbPositionFilter.setSelectedIndex(0);
+            cmbOfficeFilter.setSelectedIndex(0);
+            controller.loadTable();
+        });
+        btnExport.addActionListener(e -> {
+            javax.swing.JFileChooser chooser = new javax.swing.JFileChooser();
+            chooser.setDialogTitle("Export Personnel Approval Records to CSV");
+            chooser.setSelectedFile(new java.io.File("personnel_approval_records.csv"));
+            int result = chooser.showSaveDialog(this);
+            if (result == javax.swing.JFileChooser.APPROVE_OPTION) {
+                java.io.File file = chooser.getSelectedFile();
+                controller.exportToCsv(file);
+            }
+        });
+
+        btnPrevPage.addActionListener(e -> controller.previousPage());
+        btnNextPage.addActionListener(e -> controller.nextPage());
+        cmbPageSize.addActionListener(e -> {
+            Integer size = (Integer) cmbPageSize.getSelectedItem();
+            if (size != null) controller.setPageSize(size);
+        });
+
         txtSearch.addActionListener(e -> controller.loadTable());
         cmbStatusFilter.addActionListener(e -> controller.loadTable());
         cmbPositionFilter.addActionListener(e -> controller.loadTable());
@@ -295,6 +358,19 @@ public class PersonnelApprovalFrame extends JPanel implements PersonnelApprovalV
             JOptionPane.showMessageDialog(this,
                 "Rejection Reason for " + reg.getFullName() + ":\n\n" + reason,
                 "Rejection Reason", JOptionPane.INFORMATION_MESSAGE);
+        });
+
+        btnViewFullProfile.addActionListener(e -> {
+            int viewRow = table.getSelectedRow();
+            if (viewRow < 0) {
+                JOptionPane.showMessageDialog(this,
+                    "Select a requester from the table first.", "No Selection",
+                    JOptionPane.WARNING_MESSAGE);
+                return;
+            }
+            int modelRow = table.convertRowIndexToModel(viewRow);
+            PersonnelRegistration reg = tableModel.getRow(modelRow);
+            new FullProfileDialog(reg).setVisible(true);
         });
 
         // Initially disable all action buttons
@@ -405,6 +481,19 @@ public class PersonnelApprovalFrame extends JPanel implements PersonnelApprovalV
     }
 
     @Override
+    public List<PersonnelRegistration> getTableData() {
+        return tableModel.getAllRows();
+    }
+
+    @Override
+    public void setPaginationInfo(int currentPage, int totalPages, int showingFrom, int showingTo, int totalRecords) {
+        lblPageInfo.setText(String.format("Page %d of %d   |   Showing %d–%d of %d records",
+                currentPage, totalPages, showingFrom, showingTo, totalRecords));
+        btnPrevPage.setEnabled(currentPage > 1);
+        btnNextPage.setEnabled(currentPage < totalPages);
+    }
+
+    @Override
     public void showEmptyState(boolean empty) {
         // The details panel handles its own empty state
         detailsPanel.setVisible(!empty || table.getSelectedRow() >= 0);
@@ -504,6 +593,80 @@ public class PersonnelApprovalFrame extends JPanel implements PersonnelApprovalV
             }
             l.setBorder(new EmptyBorder(2, 8, 2, 8));
             return l;
+        }
+    }
+
+    /* ================= Full Profile Dialog ================= */
+
+    private class FullProfileDialog extends javax.swing.JDialog {
+        private static final long serialVersionUID = 1L;
+
+        FullProfileDialog(PersonnelRegistration reg) {
+            super((java.awt.Frame) javax.swing.SwingUtilities.getWindowAncestor(PersonnelApprovalFrame.this),
+                "Full Profile — " + (reg.getFullName() == null ? "Personnel" : reg.getFullName()), true);
+            setSize(600, 500);
+            setLocationRelativeTo(PersonnelApprovalFrame.this);
+            setDefaultCloseOperation(javax.swing.WindowConstants.DISPOSE_ON_CLOSE);
+
+            JPanel root = new JPanel(new BorderLayout(0, 0));
+            root.setOpaque(false);
+            root.setBorder(new EmptyBorder(12, 12, 12, 12));
+
+            JLabel title = new JLabel("Personnel Registration — Full Profile");
+            title.setFont(UiKit.lato(Font.BOLD, 16f));
+            title.setForeground(NAVY);
+            root.add(title, BorderLayout.NORTH);
+
+            JPanel fields = new JPanel(new GridLayout(0, 2, 12, 8));
+            fields.setOpaque(false);
+
+            java.text.SimpleDateFormat sdf = new java.text.SimpleDateFormat("yyyy-MM-dd HH:mm");
+
+            addField(fields, "Request ID", String.valueOf(reg.getRequestId()));
+            addField(fields, "Employee ID", String.valueOf(reg.getEmployeeId()));
+            addField(fields, "Full Name", reg.getFullName() == null ? "—" : reg.getFullName());
+            addField(fields, "Position", reg.getPosition() == null ? "—" : reg.getPosition());
+            addField(fields, "LTO Office", reg.getLtoOffice() == null ? "—" : reg.getLtoOffice());
+            addField(fields, "Office Address", reg.getOfficeAddress() == null ? "—" : reg.getOfficeAddress());
+            addField(fields, "Official Email", reg.getOfficialEmail() == null ? "—" : reg.getOfficialEmail());
+            addField(fields, "Contact Number", reg.getContactNumber() == null ? "—" : reg.getContactNumber());
+            addField(fields, "Username", reg.getUsername() == null ? "—" : reg.getUsername());
+            addField(fields, "Account Status", reg.getAccountStatus() == null ? "—" : reg.getAccountStatus());
+            addField(fields, "Registration Date",
+                reg.getRegistrationDate() == null ? "—" : sdf.format(reg.getRegistrationDate()));
+            addField(fields, "Approval Date",
+                reg.getApprovalDate() == null ? "—" : sdf.format(reg.getApprovalDate()));
+            addField(fields, "Approved By", reg.getApprovedBy() == null ? "—" : reg.getApprovedBy());
+            addField(fields, "Registration Type", "New Personnel Registration");
+            addField(fields, "Rejection Reason",
+                reg.getRejectionReason() == null || reg.getRejectionReason().isEmpty()
+                    ? "(no reason recorded)" : reg.getRejectionReason());
+
+            JScrollPane scroll = new JScrollPane(fields);
+            scroll.setBorder(BorderFactory.createEmptyBorder());
+            scroll.getVerticalScrollBar().setUnitIncrement(16);
+            root.add(scroll, BorderLayout.CENTER);
+
+            JPanel btnBar = new JPanel(new FlowLayout(FlowLayout.RIGHT));
+            btnBar.setOpaque(false);
+            JButton btnClose = UiKit.ghostButton("Close");
+            btnClose.addActionListener(ae -> dispose());
+            btnBar.add(btnClose);
+            root.add(btnBar, BorderLayout.SOUTH);
+
+            setContentPane(root);
+        }
+
+        private void addField(JPanel panel, String label, String value) {
+            JLabel lab = new JLabel(label);
+            lab.setFont(UiKit.lato(Font.BOLD, 11f));
+            lab.setForeground(UiKit.SLATE_700);
+            JLabel val = new JLabel(value);
+            val.setFont(UiKit.F_MONO);
+            val.setForeground(UiKit.SLATE_900);
+            val.setBorder(new EmptyBorder(2, 4, 2, 4));
+            panel.add(lab);
+            panel.add(val);
         }
     }
 }

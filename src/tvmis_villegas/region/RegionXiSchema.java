@@ -298,12 +298,11 @@ public final class RegionXiSchema {
 
     private static void seedRoles(Connection conn) throws SQLException {
         String[] roles = {"Administrator", "LTO Field Officer", "LTO Traffic Enforcer", "LTO REGIONAL PERSONNEL"};
-        String sql = "INSERT INTO roles (role_name, role_description) VALUES (?, ?) "
-                + "ON DUPLICATE KEY UPDATE role_description = VALUES(role_description)";
+        String sql = "INSERT INTO roles (role_name) VALUES (?) "
+                + "ON DUPLICATE KEY UPDATE role_name = VALUES(role_name)";
         try (PreparedStatement ps = conn.prepareStatement(sql)) {
             for (String role : roles) {
                 ps.setString(1, role);
-                ps.setString(2, role + " role for LTO Region XI");
                 ps.addBatch();
             }
             ps.executeBatch();

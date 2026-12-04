@@ -102,6 +102,10 @@ public class ViolationTypeDaoImpl extends GenericDao<ViolationType, Integer> imp
         vt.setViolationCode(rs.getString("violation_code"));
         vt.setDescription(rs.getString("description"));
         vt.setFineAmount(rs.getDouble("fine_amount"));
+        try {
+            vt.setLegalReference(rs.getString("legal_reference"));
+            vt.setEffectiveDate(rs.getDate("effective_date"));
+        } catch (SQLException ignored) {}
         vt.setActive(rs.getInt("is_active") == 1);
         return vt;
     }

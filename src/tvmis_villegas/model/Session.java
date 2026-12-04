@@ -2,7 +2,7 @@ package tvmis_villegas.model;
 
 /**
  * Holds the currently logged-in personnel session.
- * Role-based access throughout the UI reads Session.getInstance().
+ * Stores identity, role, position, LTO office, and Region XI assignment.
  */
 public class Session {
 
@@ -13,6 +13,12 @@ public class Session {
     private String username;
     private String fullName;
     private String roleName;
+    private String position;
+    private String employeeNumber;
+    private int officeId;
+    private String officeName;
+    private String district;
+    private String region;
 
     /** Last recorded user-activity timestamp (millis). Zero when not logged in. */
     private long lastActivity;
@@ -39,11 +45,24 @@ public class Session {
     }
 
     public void login(int userId, int personnelId, String username, String fullName, String roleName) {
+        login(userId, personnelId, username, fullName, roleName, roleName, "", 0,
+              "LTO Region XI", "Davao Region", "REGION XI – DAVAO REGION");
+    }
+
+    public void login(int userId, int personnelId, String username, String fullName, String roleName,
+                      String position, String employeeNumber, int officeId,
+                      String officeName, String district, String region) {
         this.userId = userId;
         this.personnelId = personnelId;
         this.username = username;
         this.fullName = fullName;
         this.roleName = roleName;
+        this.position = (position == null || position.isBlank()) ? roleName : position.trim();
+        this.employeeNumber = employeeNumber == null ? "" : employeeNumber.trim();
+        this.officeId = officeId;
+        this.officeName = (officeName == null || officeName.isBlank()) ? "LTO Region XI" : officeName.trim();
+        this.district = (district == null || district.isBlank()) ? "Davao Region" : district.trim();
+        this.region = (region == null || region.isBlank()) ? "REGION XI – DAVAO REGION" : region.trim();
         this.lastActivity = System.currentTimeMillis();
     }
 
@@ -56,6 +75,12 @@ public class Session {
     public String getUsername() { return username; }
     public String getFullName() { return fullName; }
     public String getRoleName() { return roleName; }
+    public String getPosition() { return position != null ? position : roleName; }
+    public String getEmployeeNumber() { return employeeNumber != null ? employeeNumber : ""; }
+    public int getOfficeId() { return officeId; }
+    public String getOfficeName() { return officeName != null && !officeName.isEmpty() ? officeName : "LTO Region XI"; }
+    public String getDistrict() { return district != null && !district.isEmpty() ? district : "Davao Region"; }
+    public String getRegion() { return region != null && !region.isEmpty() ? region : "REGION XI – DAVAO REGION"; }
 
     /** Call on any user-initiated action so the inactivity clock resets. */
     public void touch() {
@@ -86,8 +111,6 @@ public class Session {
     }
 
     public boolean isEnforcer() {
-        // The canonical schema uses "LTO Traffic Enforcer"; some live databases
-        // store the shorter "LTO Enforcer", so accept both.
         return "LTO Traffic Enforcer".equalsIgnoreCase(roleName)
                 || "LTO Enforcer".equalsIgnoreCase(roleName);
     }
@@ -100,5 +123,10 @@ public class Session {
     /** Regional personnel role — can view records per assigned permissions. */
     public boolean isRegionalPersonnel() {
         return "LTO REGIONAL PERSONNEL".equalsIgnoreCase(roleName);
+    }
+
+    /** Any authorized non-admin LTO Region XI personnel. */
+    public boolean isRegularPersonnel() {
+        return !isAdministrator() && (isFieldOfficer() || isEnforcer() || isRegionalPersonnel());
     }
 }

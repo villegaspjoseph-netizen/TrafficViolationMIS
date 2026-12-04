@@ -3,8 +3,8 @@ package tvmis_villegas.dao;
 import java.sql.Timestamp;
 
 /**
- * Lightweight projection of a violation with its related violator/vehicle
- * details, loaded in a single JOIN query to avoid N+1 reads in the records table.
+ * Enriched projection of a violation/apprehension with violator, vehicle,
+ * violation type, T.O.P., personnel, and LTO office details.
  */
 public class ViolationSummary {
 
@@ -12,15 +12,25 @@ public class ViolationSummary {
     public int violatorId;
     public String violatorName;
     public String licenseNumber;
+    public String violatorAddress;
     public int vehicleId;
     public String plateNumber;
     public String vehicleType;
+    public String vehicleMakeModel;
+    public String violationCode;
     public String typeDescription;
     public int offenseNumber;
     public double fineAmount;
     public Timestamp violationDate;
     public String location;
     public String paymentStatus;
+    public String recordStatus;
+    public int personnelId;
+    public String officerName;
+    public String officerPosition;
+    public String officeBranch;
+    public String topNumber;
+    public String remarks;
 
     public ViolationSummary(int violationId, int violatorId, String violatorName, String licenseNumber,
                             int vehicleId, String plateNumber, String vehicleType,
@@ -39,5 +49,6 @@ public class ViolationSummary {
         this.violationDate = violationDate;
         this.location = location;
         this.paymentStatus = paymentStatus;
+        this.recordStatus = "PAID".equalsIgnoreCase(paymentStatus) ? "SETTLED" : "ACTIVE";
     }
 }

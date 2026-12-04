@@ -59,6 +59,7 @@ public class DatabaseConnection {
         // Ensure the exclusive LTO Region XI tables and database guards exist
         // before any login or registration work starts.
         tvmis_villegas.region.RegionXiSchema.ensure(conn);
+        tvmis_villegas.region.SystemPromptMigration.ensure(conn);
         java.util.List<String> usernames = new java.util.ArrayList<>();
         try (java.sql.Statement st = conn.createStatement();
              java.sql.ResultSet rs = st.executeQuery("SELECT username FROM users")) {

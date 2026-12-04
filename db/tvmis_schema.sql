@@ -11,11 +11,14 @@ USE lto_system;
 
 SET FOREIGN_KEY_CHECKS = 0;
 
+DROP TABLE IF EXISTS fine_schedule_history;
+DROP TABLE IF EXISTS violation_fines;
+DROP TABLE IF EXISTS settlement_verifications;
+DROP TABLE IF EXISTS top_records;
 DROP TABLE IF EXISTS top_violations;
 DROP TABLE IF EXISTS top_permits;
 DROP TABLE IF EXISTS activity_logs;
 DROP TABLE IF EXISTS archives;
-DROP TABLE IF EXISTS payments;
 DROP TABLE IF EXISTS violations;
 DROP TABLE IF EXISTS violation_types;
 DROP TABLE IF EXISTS vehicles;
@@ -92,6 +95,9 @@ CREATE TABLE lto_offices (
     office_id         INT AUTO_INCREMENT PRIMARY KEY,
     region_id         INT          NOT NULL,
     office_name       VARCHAR(100) NOT NULL UNIQUE,
+    office_code       VARCHAR(20)  NULL,
+    district          VARCHAR(100) NULL,
+    office_address    VARCHAR(255) NULL,
     province          VARCHAR(100) NOT NULL,
     city_municipality VARCHAR(100) NOT NULL,
     is_active         TINYINT(1)   NOT NULL DEFAULT 1,
@@ -205,6 +211,8 @@ CREATE TABLE violation_types (
     violation_code    VARCHAR(20) NOT NULL UNIQUE,
     description       VARCHAR(255) NOT NULL,
     fine_amount       DECIMAL(10,2) NOT NULL,
+    legal_reference   VARCHAR(150) NULL,
+    effective_date    DATE NULL,
     is_active         TINYINT(1) DEFAULT 1,
     created_at        DATETIME DEFAULT CURRENT_TIMESTAMP
 ) ENGINE=InnoDB;
@@ -218,11 +226,14 @@ CREATE TABLE violations (
     vehicle_id         INT,
     personnel_id       INT NOT NULL,
     violation_type_id  INT NOT NULL,
+    office_id          INT NULL,
+    offense_number     INT NOT NULL DEFAULT 1,
     violation_date     DATETIME NOT NULL,
     violation_location VARCHAR(255),
     description        TEXT,
     fine_amount        DECIMAL(10,2) NOT NULL,
     payment_status     ENUM('UNPAID','PAID','PARTIAL') DEFAULT 'UNPAID',
+    record_status      ENUM('ACTIVE','SETTLED','ARCHIVED','CANCELLED') NOT NULL DEFAULT 'ACTIVE',
     office_branch      VARCHAR(100),
     district           VARCHAR(100),
     created_at         DATETIME DEFAULT CURRENT_TIMESTAMP,
@@ -230,36 +241,22 @@ CREATE TABLE violations (
     CONSTRAINT fk_violations_violator     FOREIGN KEY (violator_id)      REFERENCES violators(violator_id),
     CONSTRAINT fk_violations_vehicle      FOREIGN KEY (vehicle_id)       REFERENCES vehicles(vehicle_id) ON DELETE SET NULL,
     CONSTRAINT fk_violations_personnel    FOREIGN KEY (personnel_id)     REFERENCES personnel(personnel_id),
-    CONSTRAINT fk_violations_violation_type FOREIGN KEY (violation_type_id) REFERENCES violation_types(violation_type_id)
+    CONSTRAINT fk_violations_violation_type FOREIGN KEY (violation_type_id) REFERENCES violation_types(violation_type_id),
+    CONSTRAINT fk_violations_office       FOREIGN KEY (office_id)        REFERENCES lto_offices(office_id)
 ) ENGINE=InnoDB;
 
 -- ----------------------------------------------------------------------------
--- 8. payments  (one-to-one with violations; DB transactions used in Java)
--- ----------------------------------------------------------------------------
-CREATE TABLE payments (
-    payment_id       INT AUTO_INCREMENT PRIMARY KEY,
-    violation_id     INT          NOT NULL UNIQUE,
-    payment_date     DATETIME     NOT NULL,
-    amount_paid      DECIMAL(10,2) NOT NULL,
-    payment_method   VARCHAR(50),
-    receipt_number   VARCHAR(50)  NOT NULL UNIQUE,
-    payment_status   VARCHAR(20)  DEFAULT 'PAID',
-    created_at       DATETIME     DEFAULT CURRENT_TIMESTAMP,
-    CONSTRAINT fk_payments_violation FOREIGN KEY (violation_id)
-        REFERENCES violations(violation_id) ON DELETE CASCADE
-) ENGINE=InnoDB;
-
--- ----------------------------------------------------------------------------
--- 9. archives  (historical preservation, no permanent deletion of payments)
+-- 8. archives  (historical preservation, administrator-managed archiving)
 -- ----------------------------------------------------------------------------
 CREATE TABLE archives (
-    archive_id    INT AUTO_INCREMENT PRIMARY KEY,
-    violation_id  INT          NOT NULL UNIQUE,
-    archived_at   DATETIME     DEFAULT CURRENT_TIMESTAMP,
-    archived_by   INT,
-    reason        VARCHAR(255),
-    restored_at   DATETIME     NULL,
-    restored_by   INT          NULL,
+    archive_id     INT AUTO_INCREMENT PRIMARY KEY,
+    violation_id   INT          NOT NULL UNIQUE,
+    archived_at    DATETIME     DEFAULT CURRENT_TIMESTAMP,
+    archived_by    INT,
+    reason         VARCHAR(255),
+    archive_status ENUM('ARCHIVED','RESTORED') NOT NULL DEFAULT 'ARCHIVED',
+    restored_at    DATETIME     NULL,
+    restored_by    INT          NULL,
     CONSTRAINT fk_archives_violation   FOREIGN KEY (violation_id)   REFERENCES violations(violation_id),
     CONSTRAINT fk_archives_archived_by FOREIGN KEY (archived_by)    REFERENCES personnel(personnel_id),
     CONSTRAINT fk_archives_restored_by FOREIGN KEY (restored_by)    REFERENCES personnel(personnel_id)
@@ -298,8 +295,8 @@ CREATE INDEX idx_violations_personnel  ON violations(personnel_id);
 CREATE INDEX idx_violations_type       ON violations(violation_type_id);
 CREATE INDEX idx_violations_date       ON violations(violation_date);
 CREATE INDEX idx_violations_status     ON violations(payment_status);
-CREATE INDEX idx_payments_receipt      ON payments(receipt_number);
-CREATE INDEX idx_payments_violation    ON payments(violation_id);
+CREATE INDEX idx_violations_rec_status ON violations(record_status);
+CREATE INDEX idx_violations_office     ON violations(office_id);
 CREATE INDEX idx_activity_logs_personnel ON activity_logs(personnel_id);
 CREATE INDEX idx_activity_logs_date    ON activity_logs(created_at);
 CREATE INDEX idx_activity_logs_action  ON activity_logs(action);
@@ -413,12 +410,15 @@ CREATE INDEX idx_top_violations_permit ON top_violations(top_permit_id);
 CREATE TABLE top_records (
     top_record_id     INT AUTO_INCREMENT PRIMARY KEY,
     top_reference     VARCHAR(30)  NOT NULL UNIQUE,
-    violation_id      INT          NOT NULL,
+    top_permit_id     INT          NULL,
+    violation_id      INT          NOT NULL UNIQUE,
     violator_id       INT          NOT NULL,
     vehicle_id        INT,
     issuing_office    VARCHAR(100) NOT NULL,
     date_issued       DATETIME     NOT NULL DEFAULT CURRENT_TIMESTAMP,
     generated_by      INT          NOT NULL,
+    document_path     VARCHAR(255) NULL,
+    top_status        ENUM('ISSUED','SETTLED','ARCHIVED','CANCELLED','VOIDED') NOT NULL DEFAULT 'ISSUED',
     sample_flag       TINYINT(1)   NOT NULL DEFAULT 1,
     created_at        DATETIME     DEFAULT CURRENT_TIMESTAMP,
     CONSTRAINT fk_top_records_violation FOREIGN KEY (violation_id)
@@ -438,15 +438,32 @@ CREATE INDEX idx_top_records_violation ON top_records(violation_id);
 -- violation_fines  (offense-level fine schedule: First/Second/Third or Fixed)
 -- ----------------------------------------------------------------------------
 CREATE TABLE violation_fines (
-    fine_id           INT AUTO_INCREMENT PRIMARY KEY,
-    violation_type_id INT NOT NULL UNIQUE,
+    fine_id             INT AUTO_INCREMENT PRIMARY KEY,
+    violation_type_id   INT NOT NULL UNIQUE,
     first_offense_fine  DECIMAL(10,2) NULL,
     second_offense_fine DECIMAL(10,2) NULL,
     third_offense_fine  DECIMAL(10,2) NULL,
     fixed_fine          DECIMAL(10,2) NULL,
+    legal_reference     VARCHAR(150) NULL,
+    repeat_period_months INT NOT NULL DEFAULT 12,
     effective_date      DATE NOT NULL,
     is_active           TINYINT(1) DEFAULT 1,
     CONSTRAINT fk_violation_fines_type FOREIGN KEY (violation_type_id)
+        REFERENCES violation_types(violation_type_id)
+) ENGINE=InnoDB;
+
+CREATE TABLE fine_schedule_history (
+    history_id          INT AUTO_INCREMENT PRIMARY KEY,
+    violation_type_id   INT NOT NULL,
+    first_offense_fine  DECIMAL(10,2) NULL,
+    second_offense_fine DECIMAL(10,2) NULL,
+    third_offense_fine  DECIMAL(10,2) NULL,
+    fixed_fine          DECIMAL(10,2) NULL,
+    legal_reference     VARCHAR(150) NULL,
+    effective_date      DATE NOT NULL,
+    changed_by          INT NULL,
+    changed_at          DATETIME DEFAULT CURRENT_TIMESTAMP,
+    CONSTRAINT fk_fine_history_type FOREIGN KEY (violation_type_id)
         REFERENCES violation_types(violation_type_id)
 ) ENGINE=InnoDB;
 

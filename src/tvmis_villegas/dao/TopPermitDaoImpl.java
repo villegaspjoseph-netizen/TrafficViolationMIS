@@ -5,12 +5,11 @@ import java.sql.PreparedStatement;
 import java.sql.ResultSet;
 import java.sql.SQLException;
 import java.sql.Statement;
-import java.sql.Timestamp;
 import java.util.ArrayList;
 import java.util.List;
 import tvmis_villegas.model.TopPermit;
-
 import tvmis_villegas.util.ErrorReporter;
+
 public class TopPermitDaoImpl extends GenericDao<TopPermit, Integer> implements TopPermitDao {
 
     @Override
@@ -52,12 +51,14 @@ public class TopPermitDaoImpl extends GenericDao<TopPermit, Integer> implements 
     public List<TopPermit> search(String keyword) {
         List<TopPermit> list = new ArrayList<>();
         String sql = "SELECT * FROM top_permits WHERE permit_number LIKE ? OR last_name LIKE ? "
-            + "OR first_name LIKE ? OR plate_no LIKE ? ORDER BY created_at DESC";
+            + "OR first_name LIKE ? OR plate_no LIKE ? OR license_number LIKE ? ORDER BY created_at DESC";
         try (Connection conn = conn(); PreparedStatement ps = conn.prepareStatement(sql)) {
-            ps.setString(1, "%" + keyword + "%");
-            ps.setString(2, "%" + keyword + "%");
-            ps.setString(3, "%" + keyword + "%");
-            ps.setString(4, "%" + keyword + "%");
+            String like = "%" + (keyword == null ? "" : keyword.trim()) + "%";
+            ps.setString(1, like);
+            ps.setString(2, like);
+            ps.setString(3, like);
+            ps.setString(4, like);
+            ps.setString(5, like);
             try (ResultSet rs = ps.executeQuery()) {
                 while (rs.next()) list.add(map(rs));
             }
@@ -71,7 +72,7 @@ public class TopPermitDaoImpl extends GenericDao<TopPermit, Integer> implements 
             + "license_type, license_number, license_other, plate_no, file_no, make_and_type, engine_no, "
             + "chassis_no, registered_owner, owner_address, place_apprehension, apprehension_date, "
             + "apprehension_time, confiscated_items, redemption_office, notes_remarks, "
-            + "officer_name, dep_id_no, unit_station, payment_reference, payment_status, created_by) "
+            + "officer_name, dep_id_no, unit_station, payment_reference, payment_status, settlement_status, created_by) "
             + "VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)";
         try (Connection conn = conn(); PreparedStatement ps = conn.prepareStatement(sql, PreparedStatement.RETURN_GENERATED_KEYS)) {
             ps.setString(1, permit.getPermitNumber());
@@ -100,7 +101,8 @@ public class TopPermitDaoImpl extends GenericDao<TopPermit, Integer> implements 
             ps.setString(24, permit.getUnitStation());
             ps.setString(25, permit.getPaymentReference());
             ps.setString(26, permit.getPaymentStatus());
-            ps.setInt(27, permit.getCreatedBy());
+            ps.setString(27, "ISSUED");
+            ps.setInt(28, permit.getCreatedBy() != null ? permit.getCreatedBy() : 1);
             int rows = ps.executeUpdate();
             if (rows > 0) {
                 try (ResultSet keys = ps.getGeneratedKeys()) {
@@ -153,11 +155,34 @@ public class TopPermitDaoImpl extends GenericDao<TopPermit, Integer> implements 
 
     @Override
     public boolean delete(Integer id) {
-        String sql = "DELETE FROM top_permits WHERE top_permit_id = ?";
-        try (Connection conn = conn(); PreparedStatement ps = conn.prepareStatement(sql)) {
-            ps.setInt(1, id);
-            return ps.executeUpdate() > 0;
-        } catch (SQLException e) { ErrorReporter.sql("DAO", e); return false; }
+        Connection conn = null;
+        try {
+            conn = conn();
+            conn.setAutoCommit(false);
+            try (PreparedStatement p1 = conn.prepareStatement("DELETE FROM top_records WHERE top_permit_id = ?")) {
+                p1.setInt(1, id);
+                p1.executeUpdate();
+            }
+            try (PreparedStatement p2 = conn.prepareStatement("DELETE FROM top_violations WHERE top_permit_id = ?")) {
+                p2.setInt(1, id);
+                p2.executeUpdate();
+            }
+            int rows;
+            try (PreparedStatement p3 = conn.prepareStatement("DELETE FROM top_permits WHERE top_permit_id = ?")) {
+                p3.setInt(1, id);
+                rows = p3.executeUpdate();
+            }
+            conn.commit();
+            return rows > 0;
+        } catch (SQLException e) {
+            try { if (conn != null) conn.rollback(); } catch (SQLException ignored) {}
+            ErrorReporter.sql("DAO", e);
+            return false;
+        } finally {
+            if (conn != null) {
+                try { conn.setAutoCommit(true); conn.close(); } catch (SQLException ignored) {}
+            }
+        }
     }
 
     @Override
@@ -165,7 +190,7 @@ public class TopPermitDaoImpl extends GenericDao<TopPermit, Integer> implements 
         if (violationCodes == null || violationCodes.isEmpty()) {
             return true;
         }
-        String sql = "INSERT INTO top_violations (top_id, violation_code, violation_text) VALUES (?, ?, ?)";
+        String sql = "INSERT INTO top_violations (top_permit_id, violation_code, violation_desc) VALUES (?, ?, ?)";
         try (Connection conn = conn(); PreparedStatement ps = conn.prepareStatement(sql)) {
             for (String code : violationCodes) {
                 ps.setInt(1, topPermitId);
@@ -175,9 +200,7 @@ public class TopPermitDaoImpl extends GenericDao<TopPermit, Integer> implements 
             }
             int[] results = ps.executeBatch();
             for (int r : results) {
-                if (r == Statement.EXECUTE_FAILED) {
-                    return false;
-                }
+                if (r == Statement.EXECUTE_FAILED) return false;
             }
             return true;
         } catch (SQLException e) { ErrorReporter.sql("DAO", e); return false; }
@@ -185,7 +208,7 @@ public class TopPermitDaoImpl extends GenericDao<TopPermit, Integer> implements 
 
     @Override
     public boolean deleteViolations(int topPermitId) {
-        String sql = "DELETE FROM top_violations WHERE top_id = ?";
+        String sql = "DELETE FROM top_violations WHERE top_permit_id = ?";
         try (Connection conn = conn(); PreparedStatement ps = conn.prepareStatement(sql)) {
             ps.setInt(1, topPermitId);
             return ps.executeUpdate() >= 0;
@@ -206,18 +229,24 @@ public class TopPermitDaoImpl extends GenericDao<TopPermit, Integer> implements 
         return list;
     }
 
+    /**
+     * Returns [violationId, violationDescription, fineAmount, violationCode]
+     * joined via top_records + violations + violation_types (or top_violations fallback).
+     */
     @Override
     public List<Object[]> listViolations(int topPermitId) {
         List<Object[]> list = new ArrayList<>();
-        String sql = "SELECT tv.violation_code, vt.description, vt.fine_amount "
-            + "FROM top_violations tv LEFT JOIN violation_types vt "
-            + "ON vt.violation_code COLLATE utf8mb4_0900_ai_ci = tv.violation_code COLLATE utf8mb4_0900_ai_ci "
-            + "WHERE tv.top_id = ? ORDER BY tv.violation_code";
+        String sql = "SELECT v.violation_id, vt.description, v.fine_amount, vt.violation_code "
+            + "FROM top_records tr "
+            + "JOIN top_permits tp ON tp.permit_number = tr.top_reference "
+            + "JOIN violations v ON v.violation_id = tr.violation_id "
+            + "JOIN violation_types vt ON vt.violation_type_id = v.violation_type_id "
+            + "WHERE tp.top_permit_id = ?";
         try (Connection conn = conn(); PreparedStatement ps = conn.prepareStatement(sql)) {
             ps.setInt(1, topPermitId);
             try (ResultSet rs = ps.executeQuery()) {
                 while (rs.next()) {
-                    list.add(new Object[]{rs.getString(1), rs.getString(2), rs.getBigDecimal(3)});
+                    list.add(new Object[]{rs.getInt(1), rs.getString(2), rs.getBigDecimal(3), rs.getString(4)});
                 }
             }
         } catch (SQLException e) { ErrorReporter.sql("DAO", e); }

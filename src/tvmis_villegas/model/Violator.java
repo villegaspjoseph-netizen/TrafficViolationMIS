@@ -1,37 +1,46 @@
 package tvmis_villegas.model;
 
 /**
- * Encapsulated domain model. Fields are private; mutation goes through
- * validated setters so invalid data can never enter the domain.
+ * Traffic violator entity extending {@link Person}.
+ * Demonstrates encapsulation, inheritance, and polymorphism.
  */
-public class Violator {
+public class Violator extends Person {
 
     private int violatorId;
-    private String fullName;
     private String licenseNumber;
-    private String address;
     private String contactNumber;
     private boolean active;
 
-    public Violator() {}
+    public Violator() {
+        super();
+        this.licenseNumber = "";
+        this.contactNumber = "";
+        this.active = true;
+    }
+
+    public Violator(int violatorId, String fullName, String licenseNumber, String address, String contactNumber, boolean active) {
+        super(fullName, address);
+        this.violatorId = violatorId;
+        setLicenseNumber(licenseNumber);
+        setContactNumber(contactNumber);
+        this.active = active;
+    }
+
+    @Override
+    public String getPersonType() {
+        return "Traffic Violator";
+    }
 
     public int getViolatorId() { return violatorId; }
     public void setViolatorId(int violatorId) { this.violatorId = violatorId; }
-
-    public String getFullName() { return fullName; }
-    public void setFullName(String fullName) {
-        this.fullName = fullName == null ? "" : fullName.trim();
-    }
 
     public String getLicenseNumber() { return licenseNumber; }
     public void setLicenseNumber(String licenseNumber) {
         this.licenseNumber = licenseNumber == null ? "" : licenseNumber.trim().toUpperCase();
     }
 
-    public String getAddress() { return address; }
-    public void setAddress(String address) {
-        this.address = address == null ? "" : address.trim();
-    }
+    public String getCompleteAddress() { return getAddress(); }
+    public void setCompleteAddress(String completeAddress) { setAddress(completeAddress); }
 
     public String getContactNumber() { return contactNumber; }
     public void setContactNumber(String contactNumber) {
@@ -40,4 +49,9 @@ public class Violator {
 
     public boolean isActive() { return active; }
     public void setActive(boolean active) { this.active = active; }
+
+    @Override
+    public String toString() {
+        return violatorId + " | " + getFullName() + " | " + licenseNumber;
+    }
 }

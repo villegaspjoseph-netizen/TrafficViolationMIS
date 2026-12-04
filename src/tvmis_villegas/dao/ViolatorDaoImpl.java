@@ -7,8 +7,8 @@ import java.sql.SQLException;
 import java.util.ArrayList;
 import java.util.List;
 import tvmis_villegas.model.Violator;
-
 import tvmis_villegas.util.ErrorReporter;
+
 public class ViolatorDaoImpl extends GenericDao<Violator, Integer> implements ViolatorDao {
 
     @Override
@@ -49,10 +49,12 @@ public class ViolatorDaoImpl extends GenericDao<Violator, Integer> implements Vi
     @Override
     public List<Violator> search(String keyword) {
         List<Violator> list = new ArrayList<>();
-        String sql = "SELECT * FROM violators WHERE full_name LIKE ? OR license_number LIKE ? ORDER BY violator_id DESC";
+        String sql = "SELECT * FROM violators WHERE full_name LIKE ? OR license_number LIKE ? OR address LIKE ? ORDER BY violator_id DESC";
         try (Connection conn = conn(); PreparedStatement ps = conn.prepareStatement(sql)) {
-            ps.setString(1, "%" + keyword + "%");
-            ps.setString(2, "%" + keyword + "%");
+            String like = "%" + (keyword == null ? "" : keyword.trim()) + "%";
+            ps.setString(1, like);
+            ps.setString(2, like);
+            ps.setString(3, like);
             try (ResultSet rs = ps.executeQuery()) {
                 while (rs.next()) list.add(map(rs));
             }
@@ -93,7 +95,38 @@ public class ViolatorDaoImpl extends GenericDao<Violator, Integer> implements Vi
     }
 
     @Override
-    public boolean delete(Integer id) { return deactivate(id); }
+    public boolean delete(Integer id) {
+        return deleteHardIfEligible(id);
+    }
+
+    @Override
+    public boolean hasRelatedRecords(int id) {
+        String sql = "SELECT " +
+            "(SELECT COUNT(*) FROM violations WHERE violator_id = ?) + " +
+            "(SELECT COUNT(*) FROM vehicles WHERE violator_id = ?) + " +
+            "(SELECT COUNT(*) FROM top_records WHERE violator_id = ?)";
+        try (Connection conn = conn(); PreparedStatement ps = conn.prepareStatement(sql)) {
+            ps.setInt(1, id);
+            ps.setInt(2, id);
+            ps.setInt(3, id);
+            try (ResultSet rs = ps.executeQuery()) {
+                if (rs.next()) return rs.getInt(1) > 0;
+            }
+        } catch (SQLException e) { ErrorReporter.sql("DAO", e); }
+        return true;
+    }
+
+    @Override
+    public boolean deleteHardIfEligible(int id) {
+        if (hasRelatedRecords(id)) {
+            return false;
+        }
+        String sql = "DELETE FROM violators WHERE violator_id = ?";
+        try (Connection conn = conn(); PreparedStatement ps = conn.prepareStatement(sql)) {
+            ps.setInt(1, id);
+            return ps.executeUpdate() > 0;
+        } catch (SQLException e) { ErrorReporter.sql("DAO", e); return false; }
+    }
 
     @Override
     public boolean deactivate(int id) {

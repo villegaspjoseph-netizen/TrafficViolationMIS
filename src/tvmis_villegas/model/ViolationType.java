@@ -1,11 +1,15 @@
 package tvmis_villegas.model;
 
+import java.sql.Date;
+
 public class ViolationType {
 
     private int violationTypeId;
     private String violationCode;
     private String description;
     private double fineAmount;
+    private String legalReference;
+    private Date effectiveDate;
     private boolean active;
 
     public ViolationType() {}
@@ -25,6 +29,14 @@ public class ViolationType {
 
     public double getFineAmount() { return fineAmount; }
     public void setFineAmount(double fineAmount) { this.fineAmount = fineAmount; }
+
+    public String getLegalReference() { return legalReference; }
+    public void setLegalReference(String legalReference) {
+        this.legalReference = legalReference == null ? "" : legalReference.trim();
+    }
+
+    public Date getEffectiveDate() { return effectiveDate; }
+    public void setEffectiveDate(Date effectiveDate) { this.effectiveDate = effectiveDate; }
 
     public boolean isActive() { return active; }
     public void setActive(boolean active) { this.active = active; }

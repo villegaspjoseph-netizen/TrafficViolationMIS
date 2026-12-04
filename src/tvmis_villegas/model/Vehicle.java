@@ -1,8 +1,10 @@
 package tvmis_villegas.model;
 
-public class Vehicle {
+/**
+ * Motor vehicle entity linked to a registered {@link Violator}.
+ */
+public class Vehicle extends BaseRecord {
 
-    private int vehicleId;
     private int violatorId;
     private String plateNumber;
     private String vehicleType;
@@ -18,10 +20,18 @@ public class Vehicle {
     private String classification;
     private boolean active;
 
-    public Vehicle() {}
+    public Vehicle() {
+        super();
+        this.active = true;
+    }
 
-    public int getVehicleId() { return vehicleId; }
-    public void setVehicleId(int vehicleId) { this.vehicleId = vehicleId; }
+    @Override
+    public String getRecordCategory() {
+        return "Vehicle Record";
+    }
+
+    public int getVehicleId() { return getId(); }
+    public void setVehicleId(int vehicleId) { setId(vehicleId); }
 
     public int getViolatorId() { return violatorId; }
     public void setViolatorId(int violatorId) { this.violatorId = violatorId; }
@@ -69,5 +79,13 @@ public class Vehicle {
     }
 
     public boolean isActive() { return active; }
-    public void setActive(boolean active) { this.active = active; }
+    public void setActive(boolean active) {
+        this.active = active;
+        setStatus(active ? "ACTIVE" : "INACTIVE");
+    }
+
+    @Override
+    public String toString() {
+        return getId() + " | " + plateNumber + " – " + vehicleType + " – " + brand + " " + model;
+    }
 }

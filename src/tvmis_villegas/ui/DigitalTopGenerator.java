@@ -486,26 +486,38 @@ public class DigitalTopGenerator extends JPanel {
 
         JButton btnLoad = UiKit.primaryButton("LOAD RECORD");
         btnLoad.setFont(UiKit.F_BTN);
+        btnLoad.setMinimumSize(new Dimension(130, UiKit.BTN_HEIGHT));
+        btnLoad.setPreferredSize(new Dimension(150, UiKit.BTN_HEIGHT));
         btnLoad.addActionListener(e -> onLoadRecord());
 
         JButton btnGenerate = UiKit.primaryButton("GENERATE T.O.P.");
         btnGenerate.setFont(UiKit.F_BTN);
+        btnGenerate.setMinimumSize(new Dimension(150, UiKit.BTN_HEIGHT));
+        btnGenerate.setPreferredSize(new Dimension(170, UiKit.BTN_HEIGHT));
         btnGenerate.addActionListener(e -> onGenerateTop());
 
         JButton btnSave = UiKit.successButton("SAVE T.O.P.");
         btnSave.setFont(UiKit.F_BTN);
+        btnSave.setMinimumSize(new Dimension(120, UiKit.BTN_HEIGHT));
+        btnSave.setPreferredSize(new Dimension(140, UiKit.BTN_HEIGHT));
         btnSave.addActionListener(e -> onSaveTop());
 
         JButton btnPrint = UiKit.primaryButton("PRINT T.O.P.");
         btnPrint.setFont(UiKit.F_BTN);
+        btnPrint.setMinimumSize(new Dimension(120, UiKit.BTN_HEIGHT));
+        btnPrint.setPreferredSize(new Dimension(140, UiKit.BTN_HEIGHT));
         btnPrint.addActionListener(e -> onPrintTop());
 
         JButton btnExport = UiKit.successButton("EXPORT PDF");
         btnExport.setFont(UiKit.F_BTN);
+        btnExport.setMinimumSize(new Dimension(120, UiKit.BTN_HEIGHT));
+        btnExport.setPreferredSize(new Dimension(140, UiKit.BTN_HEIGHT));
         btnExport.addActionListener(e -> onExportPdf());
 
         JButton btnClear = UiKit.ghostButton("CLEAR");
         btnClear.setFont(UiKit.F_BTN);
+        btnClear.setMinimumSize(new Dimension(90, UiKit.BTN_HEIGHT));
+        btnClear.setPreferredSize(new Dimension(110, UiKit.BTN_HEIGHT));
         btnClear.addActionListener(e -> onClear());
 
         JComboBox<String> zoomCombo = new JComboBox<>(new String[]{"75%", "100%", "125%"});

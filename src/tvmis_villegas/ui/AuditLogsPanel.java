@@ -238,7 +238,8 @@ public class AuditLogsPanel extends JPanel {
         model.setRowCount(0);
         try {
             List<ActivityLog> list = logDao.listRecent(2000);
-            String keyword = txtSearch.getText().trim().toLowerCase();
+            String raw = txtSearch.getText().trim().toLowerCase();
+            String keyword = raw.equals(((PlaceholderTextField) txtSearch).getPlaceholder()) ? "" : raw;
             String personnel = (String) cmbPersonnel.getSelectedItem();
             String activity = (String) cmbActivityType.getSelectedItem();
             String startDate = txtStartDate.getText().trim();

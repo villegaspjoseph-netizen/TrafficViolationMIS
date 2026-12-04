@@ -225,7 +225,8 @@ public class ViolationFineManagementPanel extends JPanel {
         model.setRowCount(0);
         try {
             List<ViolationType> list = vtypeDao.findAll();
-            String keyword = txtSearch.getText().trim().toLowerCase();
+            String raw = txtSearch.getText().trim().toLowerCase();
+            String keyword = raw.equals(((PlaceholderTextField) txtSearch).getPlaceholder()) ? "" : raw;
 
             for (ViolationType vt : list) {
                 String code = vt.getViolationCode();

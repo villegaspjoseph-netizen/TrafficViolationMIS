@@ -225,7 +225,8 @@ public class PersonnelManagementPanel extends JPanel {
     private void loadTable() {
         model.setRowCount(0);
         try {
-            String keyword = txtSearch.getText().trim();
+            String raw = txtSearch.getText().trim();
+            String keyword = raw.equals(((PlaceholderTextField) txtSearch).getPlaceholder()) ? "" : raw;
             String status = (String) cmbStatusFilter.getSelectedItem();
             if ("All Status".equals(status)) status = null;
 

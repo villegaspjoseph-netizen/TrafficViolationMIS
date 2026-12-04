@@ -168,6 +168,11 @@ public class ViolationFineManagementPanel extends JPanel {
         btnDeactivate.addActionListener(e -> toggleStatus(false));
         btnRefresh.addActionListener(e -> loadTable());
         txtSearch.addActionListener(e -> loadTable());
+        txtSearch.getDocument().addDocumentListener(new javax.swing.event.DocumentListener() {
+            public void insertUpdate(javax.swing.event.DocumentEvent e) { loadTable(); }
+            public void removeUpdate(javax.swing.event.DocumentEvent e) { loadTable(); }
+            public void changedUpdate(javax.swing.event.DocumentEvent e) { loadTable(); }
+        });
         btnClose.addActionListener(e -> {
             // No-op placeholder; panel stays open
         });

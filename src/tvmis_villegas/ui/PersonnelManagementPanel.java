@@ -169,6 +169,11 @@ public class PersonnelManagementPanel extends JPanel {
         btnRefresh.addActionListener(e -> loadTable());
         cmbStatusFilter.addActionListener(e -> loadTable());
         txtSearch.addActionListener(e -> loadTable());
+        txtSearch.getDocument().addDocumentListener(new javax.swing.event.DocumentListener() {
+            public void insertUpdate(javax.swing.event.DocumentEvent e) { loadTable(); }
+            public void removeUpdate(javax.swing.event.DocumentEvent e) { loadTable(); }
+            public void changedUpdate(javax.swing.event.DocumentEvent e) { loadTable(); }
+        });
 
         loadTable();
     }

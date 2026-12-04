@@ -290,7 +290,9 @@ public class DashboardPanel extends JPanel {
             try (java.sql.ResultSet rs = ps.executeQuery()) {
                 if (rs.next()) return String.valueOf(rs.getInt(1));
             }
-        } catch (Exception ignored) {}
+        } catch (Exception ex) {
+            ErrorReporter.unexpected("UI", ex);
+        }
         return "0";
     }
 
@@ -306,7 +308,9 @@ public class DashboardPanel extends JPanel {
             try (java.sql.ResultSet rs = ps.executeQuery()) {
                 if (rs.next()) return String.valueOf(rs.getInt(1));
             }
-        } catch (Exception ignored) {}
+        } catch (Exception ex) {
+            ErrorReporter.unexpected("UI", ex);
+        }
         return "0";
     }
 

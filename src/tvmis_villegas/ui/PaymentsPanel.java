@@ -190,7 +190,9 @@ public class PaymentsPanel extends JPanel {
                 }
                 ViolationType vt = vtdao.findById(v.getViolationTypeId());
                 if (vt != null) type = vt.getDescription();
-            } catch (Exception e) {}
+            } catch (Exception ex) {
+                ErrorReporter.unexpected("UI", ex);
+            }
             lblViolator.setText("Violator: " + violator);
             lblPlate.setText("Plate: " + plate);
             lblType.setText("Type: " + type);

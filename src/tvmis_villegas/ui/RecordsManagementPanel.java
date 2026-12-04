@@ -24,6 +24,7 @@ import tvmis_villegas.model.Violator;
 import tvmis_villegas.service.ServiceFactory;
 import tvmis_villegas.service.VehicleService;
 import tvmis_villegas.service.ViolatorService;
+import tvmis_villegas.util.ErrorReporter;
 
 /**
  * Records Management — Admin-only centralized viewing panel with two tabs:
@@ -244,7 +245,9 @@ public class RecordsManagementPanel extends JPanel {
         try {
             Violator vo = violDao.findById(v.getViolatorId());
             if (vo != null) owner = vo.getFullName();
-        } catch (Exception ignored) {}
+        } catch (Exception ex) {
+            ErrorReporter.unexpected("UI", ex);
+        }
         return new Object[]{
             v.getVehicleId(), v.getPlateNumber(), v.getVehicleType(),
             v.getBrand() + " / " + v.getModel(), v.getColor(), owner,

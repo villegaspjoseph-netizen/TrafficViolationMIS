@@ -19,6 +19,7 @@ import tvmis_villegas.service.PersonnelService;
 import tvmis_villegas.service.RoleService;
 import tvmis_villegas.service.UserService;
 import tvmis_villegas.model.Role;
+import tvmis_villegas.util.ErrorReporter;
 
 public class PersonnelPanel extends JPanel {
 
@@ -63,7 +64,9 @@ public class PersonnelPanel extends JPanel {
         try {
             List<tvmis_villegas.model.Role> roles = rdao.findAll();
             for (tvmis_villegas.model.Role r : roles) cmbRole.addItem(r.getRoleName());
-        } catch (Exception e) {}
+        } catch (Exception e) {
+            ErrorReporter.unexpected("UI", e);
+        }
         UiKit.setFieldHeight(cmbRole);
 
         JButton btnSave = UiKit.primaryButton("Save Personnel");
@@ -117,7 +120,9 @@ public class PersonnelPanel extends JPanel {
                     roleName = udao.getRoleName(userId);
                     active = udao.isActiveByPersonnel(p.getPersonnelId()) ? "Yes" : "No";
                 }
-            } catch (Exception ex) {}
+            } catch (Exception ex) {
+                ErrorReporter.unexpected("UI", ex);
+            }
             model.addRow(new Object[] {
                 p.getPersonnelId(), p.getFullName(), p.getContactNumber(),
                 p.getAddress(), p.getPosition(),

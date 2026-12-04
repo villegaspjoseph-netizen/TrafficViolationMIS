@@ -29,6 +29,7 @@ import tvmis_villegas.model.TopPermit;
 import tvmis_villegas.model.Violation;
 import tvmis_villegas.service.ServiceFactory;
 import tvmis_villegas.images.Images;
+import tvmis_villegas.util.ErrorReporter;
 
 /**
  * Homepage / dashboard for TVMIS — executive government overview.
@@ -363,7 +364,8 @@ public class DashboardPanel extends JPanel {
             for (Object[] r : rows) {
                 ((DefaultTableModel) table.getModel()).addRow(r);
             }
-        } catch (Exception ignored) {
+        } catch (Exception ex) {
+            ErrorReporter.unexpected("UI", ex);
         }
         UiKit.styleTable(table);
         table.getColumnModel().getColumn(4).setCellRenderer(new StatusBadgeRenderer());
@@ -404,7 +406,8 @@ public class DashboardPanel extends JPanel {
             for (Object[] r : rows) {
                 ((DefaultTableModel) table.getModel()).addRow(r);
             }
-        } catch (Exception ignored) {
+        } catch (Exception ex) {
+            ErrorReporter.unexpected("UI", ex);
         }
         UiKit.styleTable(table);
         table.getColumnModel().getColumn(4).setCellRenderer(new StatusBadgeRenderer());

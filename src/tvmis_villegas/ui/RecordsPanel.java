@@ -20,6 +20,7 @@ import tvmis_villegas.service.ViolationService;
 import tvmis_villegas.service.ViolatorService;
 import tvmis_villegas.service.VehicleService;
 import tvmis_villegas.service.ViolationTypeService;
+import tvmis_villegas.util.ErrorReporter;
 
 public class RecordsPanel extends JPanel {
 
@@ -70,6 +71,7 @@ public class RecordsPanel extends JPanel {
         search.add(payFilterWrap);
 
         cmbPaymentFilter.addActionListener(e -> applyFilters());
+        txtSearch.addActionListener(e -> applyFilters());
 
         JPanel top = new JPanel(new BorderLayout());
         top.setBackground(UiKit.GRAY_BG);
@@ -103,7 +105,9 @@ public class RecordsPanel extends JPanel {
             }
             ViolationType vt = vtdao.findById(v.getViolationTypeId());
             if (vt != null) type = vt.getDescription();
-        } catch (Exception e) {}
+        } catch (Exception ex) {
+            ErrorReporter.unexpected("UI", ex);
+        }
         return new String[] {
             String.valueOf(v.getViolationId()), violator, plate, type,
             String.format("₱%.2f", v.getFineAmount()),

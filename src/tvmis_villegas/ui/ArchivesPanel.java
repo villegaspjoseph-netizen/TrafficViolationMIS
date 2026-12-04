@@ -15,6 +15,7 @@ import tvmis_villegas.model.Session;
 import tvmis_villegas.service.ServiceFactory;
 import tvmis_villegas.service.ArchiveService;
 import tvmis_villegas.service.ViolationService;
+import tvmis_villegas.util.ErrorReporter;
 
 public class ArchivesPanel extends JPanel {
 
@@ -69,15 +70,21 @@ public class ArchivesPanel extends JPanel {
 
     private void loadTable() {
         model.setRowCount(0);
-        List<Archive> list = adao.findAll();
-        for (Archive a : list) {
-            model.addRow(new Object[] {
-                a.getArchiveId(), a.getViolationId(),
-                a.getArchivedAt() != null ? a.getArchivedAt().toString() : "-",
-                a.getArchivedBy() != null ? a.getArchivedBy() : "-",
-                a.getReason() != null ? a.getReason() : "-",
-                a.getRestoredAt() != null ? a.getRestoredAt().toString() : "-"
-            });
+        try {
+            List<Archive> list = adao.findAll();
+            if (list != null) {
+                for (Archive a : list) {
+                    model.addRow(new Object[] {
+                        a.getArchiveId(), a.getViolationId(),
+                        a.getArchivedAt() != null ? a.getArchivedAt().toString() : "-",
+                        a.getArchivedBy() != null ? a.getArchivedBy() : "-",
+                        a.getReason() != null ? a.getReason() : "-",
+                        a.getRestoredAt() != null ? a.getRestoredAt().toString() : "-"
+                    });
+                }
+            }
+        } catch (Exception ex) {
+            ErrorReporter.unexpected("UI", ex);
         }
     }
 

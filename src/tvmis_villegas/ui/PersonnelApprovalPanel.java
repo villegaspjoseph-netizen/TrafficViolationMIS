@@ -164,18 +164,18 @@ public class PersonnelApprovalPanel extends JPanel {
         cmbStatusFilter.setPreferredSize(new Dimension(150, 36));
         UiKit.setFieldHeight(cmbStatusFilter);
 
-        JButton btnRefresh = UiKit.ghostButton("Refresh", Icons.get(Icons.Kind.REFRESH, 16, UiKit.SLATE_700));
+        JButton refreshBtn = UiKit.ghostButton("Refresh", Icons.get(Icons.Kind.REFRESH, 16, UiKit.SLATE_700));
         JButton btnViewDetails = UiKit.primaryButton("View Details", Icons.get(Icons.Kind.ID_CARD, 16, UiKit.WHITE));
-        btnApprove = UiKit.successButton("Approve", Icons.get(Icons.Kind.SUCCESS, 16, UiKit.WHITE));
-        btnReject = new JButton("Reject", Icons.get(Icons.Kind.WARNING, 16, UiKit.WHITE));
-        styleDangerButton(btnReject);
+        approveBtn = UiKit.successButton("Approve", Icons.get(Icons.Kind.SUCCESS, 16, UiKit.WHITE));
+        rejectBtn = new JButton("Reject", Icons.get(Icons.Kind.WARNING, 16, UiKit.WHITE));
+        styleDangerButton(rejectBtn);
 
         toolbar.add(txtSearch);
         toolbar.add(cmbStatusFilter);
-        toolbar.add(btnRefresh);
+        toolbar.add(refreshBtn);
         toolbar.add(btnViewDetails);
-        toolbar.add(btnApprove);
-        toolbar.add(btnReject);
+        toolbar.add(approveBtn);
+        toolbar.add(rejectBtn);
 
         add(toolbar, BorderLayout.NORTH);
 
@@ -335,7 +335,7 @@ public class PersonnelApprovalPanel extends JPanel {
         add(bottom, BorderLayout.SOUTH);
 
         // ================= BUTTON ACTIONS =================
-        btnRefresh.addActionListener(e -> loadAll());
+        refreshBtn.addActionListener(e -> loadAll());
         btnViewDetails.addActionListener(e -> {
             if (selectedAccountId < 0) {
                 JOptionPane.showMessageDialog(this,
@@ -346,8 +346,8 @@ public class PersonnelApprovalPanel extends JPanel {
             int row = table.getSelectedRow();
             if (row >= 0) showDetails(table.convertRowIndexToModel(row));
         });
-        btnApprove.addActionListener(e -> approveSelected());
-        btnReject.addActionListener(e -> rejectSelected());
+        approveBtn.addActionListener(e -> approveSelected());
+        rejectBtn.addActionListener(e -> rejectSelected());
         txtSearch.addActionListener(e -> loadTable());
         cmbStatusFilter.addActionListener(e -> loadTable());
 
@@ -668,20 +668,20 @@ public class PersonnelApprovalPanel extends JPanel {
 
     private void refreshActionButtons() {
         // The action buttons in the toolbar reflect the selected status
-        btnApproveSetEnabled("PENDING".equalsIgnoreCase(selectedStatus));
-        btnRejectSetEnabled("PENDING".equalsIgnoreCase(selectedStatus));
+        approveBtnSetEnabled("PENDING".equalsIgnoreCase(selectedStatus));
+        rejectBtnSetEnabled("PENDING".equalsIgnoreCase(selectedStatus));
     }
 
     // References to toolbar buttons for enabling/disabling
-    private JButton btnApprove;
-    private JButton btnReject;
+    private JButton approveBtn;
+    private JButton rejectBtn;
 
-    private void btnApproveSetEnabled(boolean enabled) {
-        if (btnApprove != null) btnApprove.setEnabled(enabled);
+    private void approveBtnSetEnabled(boolean enabled) {
+        if (approveBtn != null) approveBtn.setEnabled(enabled);
     }
 
-    private void btnRejectSetEnabled(boolean enabled) {
-        if (btnReject != null) btnReject.setEnabled(enabled);
+    private void rejectBtnSetEnabled(boolean enabled) {
+        if (rejectBtn != null) rejectBtn.setEnabled(enabled);
     }
 
     /* ================= Actions column click handler ================= */

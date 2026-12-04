@@ -528,6 +528,78 @@ public final class RegionXiService {
         return setAccountStatus(accountId, administratorPersonnelId, "ACTIVE");
     }
 
+    /** Permanently deletes a rejected registration request (audit trail preserved via activity log). */
+    public static synchronized RegistrationResult deleteRejected(int accountId,
+            int administratorPersonnelId) {
+        Connection conn = null;
+        boolean autoCommit = true;
+        try {
+            ensureSchema();
+            conn = DatabaseConnection.getConnection();
+            autoCommit = conn.getAutoCommit();
+            conn.setAutoCommit(false);
+
+            int employeeId;
+            String username;
+            String sql = "SELECT employee_id, username, account_status FROM user_accounts "
+                    + "WHERE account_id = ?";
+            try (PreparedStatement ps = conn.prepareStatement(sql)) {
+                ps.setInt(1, accountId);
+                try (ResultSet rs = ps.executeQuery()) {
+                    if (!rs.next()) {
+                        conn.rollback();
+                        return RegistrationResult.fail(
+                            "This account no longer exists. Refresh the list.");
+                    }
+                    employeeId = rs.getInt(1);
+                    username = rs.getString(2);
+                    if (!"REJECTED".equalsIgnoreCase(rs.getString(3))) {
+                        conn.rollback();
+                        return RegistrationResult.fail(
+                            "Only rejected requests can be deleted.");
+                    }
+                }
+            }
+
+            if (!employeeIsRegionXi(conn, employeeId)) {
+                conn.rollback();
+                return RegistrationResult.fail(
+                    "This account is outside LTO Region XI and cannot be deleted.");
+            }
+
+            try (PreparedStatement ps = conn.prepareStatement(
+                    "DELETE FROM user_accounts WHERE account_id = ?")) {
+                ps.setInt(1, accountId);
+                ps.executeUpdate();
+            }
+
+            conn.commit();
+
+            // Audit log
+            try {
+                tvmis_villegas.service.ServiceFactory.getActivityLogService().log(
+                    administratorPersonnelId,
+                    "DELETE_REGISTRATION",
+                    "user_accounts", accountId, null,
+                    "Deleted REJECTED registration for personnel " + username);
+            } catch (Exception ignored) {
+            }
+
+            return RegistrationResult.ok(
+                "Rejected registration request deleted.");
+        } catch (SQLException e) {
+            rollbackQuietly(conn);
+            return RegistrationResult.fail(friendly(e));
+        } finally {
+            if (conn != null) {
+                try {
+                    conn.setAutoCommit(autoCommit);
+                } catch (SQLException ignored) {
+                }
+            }
+        }
+    }
+
     private static RegistrationResult setAccountStatus(int accountId,
             int administratorPersonnelId, String newStatus) {
         Connection conn = null;

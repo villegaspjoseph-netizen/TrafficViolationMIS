@@ -345,7 +345,13 @@ public class ViolationsPanel extends JPanel {
             if (e.getValueIsAdjusting()) return;
             int row = table.getSelectedRow();
             if (row < 0) return;
-            int id = Integer.parseInt(model.getValueAt(row, 0).toString());
+            int id;
+            try {
+                id = Integer.parseInt(model.getValueAt(row, 0).toString());
+            } catch (NumberFormatException ex) {
+                showMsg("Invalid violation record.", false);
+                return;
+            }
             loadViolationForEdit(id);
         });
 

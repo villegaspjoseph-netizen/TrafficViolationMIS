@@ -228,7 +228,13 @@ public class ViolatorInformationPanel extends JPanel {
     private void onTableRowSelected() {
         int row = tblViolators.getSelectedRow();
         if (row < 0) return;
-        int id = Integer.parseInt(String.valueOf(tblViolators.getValueAt(row, 0)));
+        int id;
+        try {
+            id = Integer.parseInt(String.valueOf(tblViolators.getValueAt(row, 0)));
+        } catch (NumberFormatException ex) {
+            showMsg("Invalid violator record.", false);
+            return;
+        }
         try {
             Violator v = dao.findById(id);
             if (v != null) {

@@ -405,7 +405,13 @@ public class VehicleInformationPanel extends JPanel {
     private void onVehicleTableSelected() {
         int row = tblVehicles.getSelectedRow();
         if (row < 0) return;
-        int id = Integer.parseInt(String.valueOf(vehicleTableModel.getValueAt(row, 0)));
+        int id;
+        try {
+            id = Integer.parseInt(String.valueOf(vehicleTableModel.getValueAt(row, 0)));
+        } catch (NumberFormatException ex) {
+            clearVehicle();
+            return;
+        }
         for (int i = 0; i < cmbSelectVehicle.getItemCount(); i++) {
             String item = cmbSelectVehicle.getItemAt(i);
             try {

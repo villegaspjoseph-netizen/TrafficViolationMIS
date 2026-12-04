@@ -20,6 +20,7 @@ C:\Users\Dell\Documents\NetBeansProjects\TVMIS_villegas\src\tvmis_villegas\dao\V
 C:\Users\Dell\Documents\NetBeansProjects\TVMIS_villegas\src\tvmis_villegas\dao\VehicleDaoImpl.java
 C:\Users\Dell\Documents\NetBeansProjects\TVMIS_villegas\src\tvmis_villegas\dao\ViolationDao.java
 C:\Users\Dell\Documents\NetBeansProjects\TVMIS_villegas\src\tvmis_villegas\dao\ViolationDaoImpl.java
+C:\Users\Dell\Documents\NetBeansProjects\TVMIS_villegas\src\tvmis_villegas\dao\ViolationSummary.java
 C:\Users\Dell\Documents\NetBeansProjects\TVMIS_villegas\src\tvmis_villegas\dao\ViolationTypeDao.java
 C:\Users\Dell\Documents\NetBeansProjects\TVMIS_villegas\src\tvmis_villegas\dao\ViolationTypeDaoImpl.java
 C:\Users\Dell\Documents\NetBeansProjects\TVMIS_villegas\src\tvmis_villegas\dao\ViolatorDao.java
@@ -43,6 +44,8 @@ C:\Users\Dell\Documents\NetBeansProjects\TVMIS_villegas\src\tvmis_villegas\regio
 C:\Users\Dell\Documents\NetBeansProjects\TVMIS_villegas\src\tvmis_villegas\region\RegionXiSchema.java
 C:\Users\Dell\Documents\NetBeansProjects\TVMIS_villegas\src\tvmis_villegas\region\RegionXiService.java
 C:\Users\Dell\Documents\NetBeansProjects\TVMIS_villegas\src\tvmis_villegas\region\RegistrationResult.java
+C:\Users\Dell\Documents\NetBeansProjects\TVMIS_villegas\src\tvmis_villegas\region\SettlementMigration.java
+C:\Users\Dell\Documents\NetBeansProjects\TVMIS_villegas\src\tvmis_villegas\region\SystemPromptMigration.java
 C:\Users\Dell\Documents\NetBeansProjects\TVMIS_villegas\src\tvmis_villegas\security\PasswordHasher.java
 C:\Users\Dell\Documents\NetBeansProjects\TVMIS_villegas\src\tvmis_villegas\service\ActivityLogService.java
 C:\Users\Dell\Documents\NetBeansProjects\TVMIS_villegas\src\tvmis_villegas\service\ActivityLogServiceImpl.java
@@ -69,11 +72,14 @@ C:\Users\Dell\Documents\NetBeansProjects\TVMIS_villegas\src\tvmis_villegas\servi
 C:\Users\Dell\Documents\NetBeansProjects\TVMIS_villegas\src\tvmis_villegas\service\ViolatorServiceImpl.java
 C:\Users\Dell\Documents\NetBeansProjects\TVMIS_villegas\src\tvmis_villegas\ui\ApprehensionContext.java
 C:\Users\Dell\Documents\NetBeansProjects\TVMIS_villegas\src\tvmis_villegas\ui\ArchivesPanel.java
+C:\Users\Dell\Documents\NetBeansProjects\TVMIS_villegas\src\tvmis_villegas\ui\AuditLogsPanel.java
 C:\Users\Dell\Documents\NetBeansProjects\TVMIS_villegas\src\tvmis_villegas\ui\DashboardPanel.java
 C:\Users\Dell\Documents\NetBeansProjects\TVMIS_villegas\src\tvmis_villegas\ui\DigitalTopPanel.java
 C:\Users\Dell\Documents\NetBeansProjects\TVMIS_villegas\src\tvmis_villegas\ui\DigitalTopRecordsPanel.java
+C:\Users\Dell\Documents\NetBeansProjects\TVMIS_villegas\src\tvmis_villegas\ui\Icons.java
 C:\Users\Dell\Documents\NetBeansProjects\TVMIS_villegas\src\tvmis_villegas\ui\MainApp.java
 C:\Users\Dell\Documents\NetBeansProjects\TVMIS_villegas\src\tvmis_villegas\ui\PaymentsPanel.java
+C:\Users\Dell\Documents\NetBeansProjects\TVMIS_villegas\src\tvmis_villegas\ui\PersonnelManagementPanel.java
 C:\Users\Dell\Documents\NetBeansProjects\TVMIS_villegas\src\tvmis_villegas\ui\PersonnelPanel.java
 C:\Users\Dell\Documents\NetBeansProjects\TVMIS_villegas\src\tvmis_villegas\ui\PlaceholderTextField.java
 C:\Users\Dell\Documents\NetBeansProjects\TVMIS_villegas\src\tvmis_villegas\ui\RecordsManagementPanel.java
@@ -84,5 +90,7 @@ C:\Users\Dell\Documents\NetBeansProjects\TVMIS_villegas\src\tvmis_villegas\ui\Ui
 C:\Users\Dell\Documents\NetBeansProjects\TVMIS_villegas\src\tvmis_villegas\ui\UnifiedViolatorVehiclePanel.java
 C:\Users\Dell\Documents\NetBeansProjects\TVMIS_villegas\src\tvmis_villegas\ui\VehiclePanel.java
 C:\Users\Dell\Documents\NetBeansProjects\TVMIS_villegas\src\tvmis_villegas\ui\ViolationContext.java
+C:\Users\Dell\Documents\NetBeansProjects\TVMIS_villegas\src\tvmis_villegas\ui\ViolationFineManagementPanel.java
 C:\Users\Dell\Documents\NetBeansProjects\TVMIS_villegas\src\tvmis_villegas\ui\ViolationsPanel.java
 C:\Users\Dell\Documents\NetBeansProjects\TVMIS_villegas\src\tvmis_villegas\ui\ViolatorsPanel.java
+C:\Users\Dell\Documents\NetBeansProjects\TVMIS_villegas\src\tvmis_villegas\util\ErrorReporter.java

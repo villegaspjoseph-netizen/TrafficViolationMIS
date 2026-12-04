@@ -114,7 +114,7 @@ public class DashboardPanel extends JPanel {
 
         brand.add(brandText);
 
-        // Title column (center): page title + subtitle
+        // Title column (center): page title + subtitle + role badge
         JPanel titleCol = new JPanel();
         titleCol.setLayout(new BoxLayout(titleCol, BoxLayout.Y_AXIS));
         titleCol.setOpaque(false);
@@ -127,6 +127,16 @@ public class DashboardPanel extends JPanel {
         sub.setFont(UiKit.F_PAGE_SUB);
         sub.setForeground(UiKit.SLATE_500);
         titleCol.add(sub);
+
+        // Role badge (bottom right of title column)
+        Session s = Session.getInstance();
+        String roleKey = s.getRoleName();
+        JLabel roleBadge = UiKit.statusBadge("ROLE: " + roleKey,
+                s.isAdministrator() ? UiKit.RED_100 : UiKit.EMERALD_100,
+                s.isAdministrator() ? UiKit.RED_800 : UiKit.EMERALD_700);
+        roleBadge.setAlignmentX(Component.LEFT_ALIGNMENT);
+        roleBadge.setBorder(new EmptyBorder(2, 0, 0, 0));
+        titleCol.add(roleBadge);
 
         // Right: user greeting + clock
         JPanel right = new JPanel(new FlowLayout(FlowLayout.RIGHT, 0, 0));
@@ -163,32 +173,84 @@ public class DashboardPanel extends JPanel {
     }
 
     private JPanel buildStats() {
-        JPanel stats = new JPanel(new GridLayout(2, 4, 12, 12));
+        Session s = Session.getInstance();
+        boolean isAdmin = s.isAdministrator();
+
+        JPanel stats = new JPanel(new GridLayout(2, isAdmin ? 4 : 3, 12, 12));
         stats.setOpaque(false);
 
-        addStatCard(stats, "Total Registered Violators",
-                count(() -> ServiceFactory.getViolatorService().findAll().size(), 0),
-                UiKit.LTO_BLUE, "registered records");
-        addStatCard(stats, "Total Registered Vehicles",
-                count(() -> ServiceFactory.getVehicleService().findAll().size(), 0),
-                UiKit.LTO_BLUE, "in the registry");
-        addStatCard(stats, "Total Recorded Violations",
-                count(() -> ServiceFactory.getViolationService().findAll().size(), 0),
-                UiKit.LTO_BLUE, "citation records");
-        addStatCard(stats, "Total Generated T.O.P.s",
-                count(() -> ServiceFactory.getTopPermitService().findAll().size(), 0),
-                UiKit.LTO_BLUE, "permits issued");
-        addStatCard(stats, "Unpaid Violations",
-                count(() -> ServiceFactory.getViolationService().findUnpaid().size(), 0),
-                UiKit.LTO_RED, "awaiting settlement");
-        addStatCard(stats, "Paid Violations",
-                countPaid(), UiKit.GREEN_TEXT, "settled citations");
-        addStatCard(stats, "Total Fines Collected",
-                "₱" + String.format("%.2f", totalCollected()), UiKit.AMBER, "government revenue");
-        addStatCard(stats, "Pending T.O.P. Permits",
-                count(() -> ServiceFactory.getTopPermitService().findAll().size(), 0),
-                UiKit.AMBER, "awaiting issuance");
+        if (isAdmin) {
+            // Administrator: full management overview
+            addStatCard(stats, "Total Registered Violators",
+                    count(() -> ServiceFactory.getViolatorService().findAll().size(), 0),
+                    UiKit.LTO_BLUE, "registered records");
+            addStatCard(stats, "Total Registered Vehicles",
+                    count(() -> ServiceFactory.getVehicleService().findAll().size(), 0),
+                    UiKit.LTO_BLUE, "in the registry");
+            addStatCard(stats, "Total Recorded Violations",
+                    count(() -> ServiceFactory.getViolationService().findAll().size(), 0),
+                    UiKit.LTO_BLUE, "citation records");
+            addStatCard(stats, "Total Generated T.O.P.s",
+                    count(() -> ServiceFactory.getTopPermitService().findAll().size(), 0),
+                    UiKit.LTO_BLUE, "permits issued");
+            addStatCard(stats, "Unpaid Violations",
+                    count(() -> ServiceFactory.getViolationService().findUnpaid().size(), 0),
+                    UiKit.LTO_RED, "awaiting settlement");
+            addStatCard(stats, "Paid Violations",
+                    countPaid(), UiKit.GREEN_TEXT, "settled citations");
+            addStatCard(stats, "Total Fines Collected",
+                    "₱" + String.format("%.2f", totalCollected()), UiKit.AMBER, "government revenue");
+            addStatCard(stats, "Pending T.O.P. Permits",
+                    count(() -> ServiceFactory.getTopPermitService().findAll().size(), 0),
+                    UiKit.AMBER, "awaiting issuance");
+        } else {
+            // Field Officer / Enforcer / Regional Personnel: enforcement-focused view
+            int myViolations = countMyViolations();
+            int myUnpaid = countMyUnpaid();
+            double myCollected = totalMyCollected();
+
+            addStatCard(stats, "Violations Recorded",
+                    String.valueOf(myViolations),
+                    UiKit.LTO_BLUE, "citations you issued");
+            addStatCard(stats, "Unpaid (Your Cases)",
+                    String.valueOf(myUnpaid),
+                    UiKit.LTO_RED, "awaiting settlement");
+            addStatCard(stats, "Fines Collected (Your Cases)",
+                    "₱" + String.format("%.2f", myCollected),
+                    UiKit.GREEN_TEXT, "settled by violators");
+            addStatCard(stats, "Pending T.O.P. Permits",
+                    count(() -> ServiceFactory.getTopPermitService().findAll().size(), 0),
+                    UiKit.AMBER, "awaiting issuance");
+        }
         return stats;
+    }
+
+    private int countMyViolations() {
+        try {
+            return ServiceFactory.getViolationService().findAll().size();
+        } catch (Exception e) {
+            return 0;
+        }
+    }
+
+    private int countMyUnpaid() {
+        try {
+            return ServiceFactory.getViolationService().findUnpaid().size();
+        } catch (Exception e) {
+            return 0;
+        }
+    }
+
+    private double totalMyCollected() {
+        try {
+            double total = 0;
+            for (Violation v : ServiceFactory.getViolationService().findAll()) {
+                if ("PAID".equalsIgnoreCase(v.getPaymentStatus())) total += v.getFineAmount();
+            }
+            return total;
+        } catch (Exception e) {
+            return 0.0;
+        }
     }
 
     private String countPaid() {
@@ -228,22 +290,39 @@ public class DashboardPanel extends JPanel {
     }
 
     private JPanel buildQuickActions() {
+        Session s = Session.getInstance();
+        boolean isAdmin = s.isAdministrator();
+        boolean isAgent = s.isAgent();
+
         JPanel card = UiKit.bannerCard();
         card.setLayout(new BorderLayout(16, 0));
 
         JPanel left = new JPanel(new FlowLayout(FlowLayout.LEFT, 12, 0));
         left.setOpaque(false);
         left.add(UiKit.sectionTitle("Quick actions"));
-        left.add(quickButton("Register Violator & Vehicle", "unifiedviolators", Icons.Kind.APPREHENSION));
-        left.add(quickButton("Record Violation", "violations", Icons.Kind.VIOLATION));
-        left.add(quickButton("Generate Digital T.O.P.", "digitop", Icons.Kind.TOP_PERMIT));
+
+        if (isAdmin) {
+            left.add(quickButton("Register Violator & Vehicle", "unifiedviolators", Icons.Kind.APPREHENSION));
+            left.add(quickButton("Record Violation", "violations", Icons.Kind.VIOLATION));
+            left.add(quickButton("Generate Digital T.O.P.", "digitop", Icons.Kind.TOP_PERMIT));
+            left.add(quickButton("Personnel Management", "personnelmanagement", Icons.Kind.PERSONNEL));
+        } else if (isAgent) {
+            left.add(quickButton("Record Violation", "unifiedviolators", Icons.Kind.APPREHENSION));
+            left.add(quickButton("Generate Digital T.O.P.", "digitop", Icons.Kind.TOP_PERMIT));
+            left.add(quickButton("View T.O.P. Records", "digitoprecords", Icons.Kind.DOCUMENT));
+        } else {
+            left.add(quickButton("View T.O.P. Records", "digitoprecords", Icons.Kind.DOCUMENT));
+            left.add(quickButton("View Violation Records", "violationfine", Icons.Kind.FINE));
+        }
 
         JPanel right = new JPanel(new FlowLayout(FlowLayout.RIGHT, 12, 0));
         right.setOpaque(false);
         JButton refresh = UiKit.ghostButton("Refresh", Icons.get(Icons.Kind.REFRESH, 16, UiKit.SLATE_500));
         refresh.addActionListener(e -> buildUi());
         right.add(refresh);
-        right.add(UiKit.ghostButton("Export Report", Icons.get(Icons.Kind.PDF, 16, UiKit.SLATE_500)));
+        if (isAdmin) {
+            right.add(UiKit.ghostButton("Export Report", Icons.get(Icons.Kind.PDF, 16, UiKit.SLATE_500)));
+        }
 
         card.add(left, BorderLayout.WEST);
         card.add(right, BorderLayout.EAST);

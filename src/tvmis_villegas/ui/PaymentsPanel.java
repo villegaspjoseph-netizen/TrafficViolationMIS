@@ -218,7 +218,13 @@ public class PaymentsPanel extends JPanel {
             showMsg("Please select an unpaid violation.", false);
             return;
         }
-        int violationId = Integer.parseInt(((String) sel).split(" - ")[0]);
+        int violationId;
+        try {
+            violationId = Integer.parseInt(((String) sel).split(" - ")[0]);
+        } catch (Exception e) {
+            showMsg("Please select a valid violation.", false);
+            return;
+        }
 
         try {
             double amount = Double.parseDouble(txtAmount.getText().trim());

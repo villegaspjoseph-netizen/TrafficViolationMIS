@@ -333,6 +333,40 @@ public class UnifiedViolatorVehiclePanel extends JPanel {
         panel.add(sectionB);
         panel.add(Box.createRigidArea(new Dimension(0, 16)));
 
+        // ---- Section C: Violation Information ----
+        JPanel sectionC = sectionCardA(
+            "C. Violation Information",
+            Icons.get(Icons.Kind.APPREHENSION, 16, UiKit.LTO_BLUE),
+            new Object[][]{
+                {"Violation ID", txtViolationId = new PlaceholderTextField("Auto-generated"), true},
+                {"Violator *", cmbViolationViolator = new JComboBox<>(), true},
+                {"Vehicle *", cmbViolationVehicle = new JComboBox<>(), true},
+                {"Violation Type *", cmbViolationType = new JComboBox<>(), true},
+                {"Fine Amount *", txtFineAmount = new PlaceholderTextField("0.00"), true},
+                {"Date *", txtApprehensionDate = new JSpinner(new SpinnerDateModel()), false},
+                {"Time *", txtApprehensionTime = new JSpinner(new SpinnerDateModel()), false},
+                {"Location *", txtLocation = new PlaceholderTextField("Enter location"), true},
+                {"Remarks", txtRemarks = new JTextArea(3, 40), false},
+            });
+        UiKit.setFieldHeight(cmbViolationViolator);
+        UiKit.setFieldHeight(cmbViolationVehicle);
+        UiKit.setFieldHeight(cmbViolationType);
+
+        JPanel violationBtnRow = actionRow(
+            UiKit.primaryButton("+ Save Violation", Icons.get(Icons.Kind.ADD, 16, UiKit.WHITE)),
+            UiKit.ghostButton("Update Violation", Icons.get(Icons.Kind.EDIT, 16, UiKit.TEXT_DARK)),
+            UiKit.dangerButton("Delete Violation", Icons.get(Icons.Kind.DELETE, 16, UiKit.WHITE)),
+            UiKit.ghostButton("Clear Form", Icons.get(Icons.Kind.REFRESH, 16, UiKit.TEXT_DARK)));
+        btnViolationSave = (JButton) violationBtnRow.getComponent(0);
+        btnViolationUpdate = (JButton) violationBtnRow.getComponent(1);
+        btnViolationDelete = (JButton) violationBtnRow.getComponent(2);
+        btnViolationClear = (JButton) violationBtnRow.getComponent(3);
+        btnViolationUpdate.setEnabled(false);
+        btnViolationDelete.setEnabled(false);
+        sectionC.add(violationBtnRow, BorderLayout.SOUTH);
+        panel.add(sectionC);
+        panel.add(Box.createRigidArea(new Dimension(0, 16)));
+
         // ---- Linked vehicles quick strip ----
         JPanel linkedStrip = buildLinkedVehiclesStrip();
         panel.add(linkedStrip);

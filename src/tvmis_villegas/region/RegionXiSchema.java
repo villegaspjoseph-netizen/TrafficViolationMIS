@@ -190,6 +190,7 @@ public final class RegionXiSchema {
         addColumnIfMissing(conn, "users", "is_active", "TINYINT(1) NOT NULL DEFAULT 1");
         addColumnIfMissing(conn, "lto_offices", "is_authorized",
                 "TINYINT(1) NOT NULL DEFAULT 0");
+        addColumnIfMissing(conn, "employees", "rejection_reason", "VARCHAR(500) NULL");
         addUniqueIndexIfMissing(conn, "personnel", "employee_id", "uq_personnel_employee_id");
     }
 

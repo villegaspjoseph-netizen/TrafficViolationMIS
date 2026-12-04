@@ -186,10 +186,23 @@ public class SettingsPanel extends JPanel {
             return;
         }
 
-        RegistrationResult result = approve
-                ? RegionXiService.approve(accountId, Session.getInstance().getPersonnelId())
-                : RegionXiService.reject(accountId, Session.getInstance().getPersonnelId());
-        showMsg(result.getMessage(), result.isSuccess());
+        if (approve) {
+            RegistrationResult result = RegionXiService.approve(
+                accountId, Session.getInstance().getPersonnelId());
+            showMsg(result.getMessage(), result.isSuccess());
+        } else {
+            String reason = JOptionPane.showInputDialog(this,
+                "Enter a rejection reason for \"" + name + "\":",
+                "Reject Registration", JOptionPane.QUESTION_MESSAGE);
+            if (reason == null) return;
+            if (reason.trim().isEmpty()) {
+                showMsg("A rejection reason is required.", false);
+                return;
+            }
+            RegistrationResult result = RegionXiService.reject(
+                accountId, Session.getInstance().getPersonnelId(), reason.trim());
+            showMsg(result.getMessage(), result.isSuccess());
+        }
         loadPending();
     }
 

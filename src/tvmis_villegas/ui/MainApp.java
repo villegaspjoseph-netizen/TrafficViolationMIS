@@ -142,6 +142,7 @@ public class MainApp extends JFrame {
 
         Object[][] navItems = {
             {"Dashboard", "dashboard"},
+            {"Personnel Approval", "personnelapproval"},
             {"Traffic Apprehension", "unifiedviolators"},
             {"Digital T.O.P. Generation", "digitop"},
             {"Digital T.O.P. Records", "digitoprecords"},
@@ -389,6 +390,7 @@ public class MainApp extends JFrame {
         digitopRecords.setNavigator(() -> navigateTo("digitop"));
         content.add(digitopRecords, "digitoprecords");
         content.add(new RecordsManagementPanel(), "recordsmanagement");
+        content.add(new PersonnelApprovalPanel(), "personnelapproval");
         content.add(new PersonnelManagementPanel(), "personnelmanagement");
         content.add(new ViolationFineManagementPanel(), "violationfine");
         auditLogsPanel = new AuditLogsPanel();
@@ -429,6 +431,7 @@ public class MainApp extends JFrame {
             case "unifiedviolators": return Icons.Kind.APPREHENSION;
             case "digitop": return Icons.Kind.TOP_PERMIT;
             case "digitoprecords": return Icons.Kind.DOCUMENT;
+            case "personnelapproval": return Icons.Kind.REGISTER;
             case "personnelmanagement": return Icons.Kind.PERSONNEL;
             case "violationfine": return Icons.Kind.FINE;
             case "auditlogs": return Icons.Kind.ARCHIVE;
@@ -444,6 +447,7 @@ public class MainApp extends JFrame {
             case "digitop": return s.isAdministrator() || s.isFieldOfficer() || s.isEnforcer();
             case "digitoprecords": return s.isAdministrator() || s.isFieldOfficer() || s.isEnforcer() || s.isRegionalPersonnel();
             case "recordsmanagement": return s.isAdministrator();
+            case "personnelapproval": return s.isAdministrator();
             case "personnelmanagement": return s.isAdministrator();
             case "violationfine": return s.isAdministrator();
             case "auditlogs": return s.isAdministrator();
@@ -499,6 +503,7 @@ public class MainApp extends JFrame {
             case "unifiedviolators": return "Traffic Apprehension";
             case "digitop": return "Digital T.O.P. Generation";
             case "digitoprecords": return "Digital T.O.P. Records";
+            case "personnelapproval": return "Personnel Approval";
             case "personnelmanagement": return "Personnel Management";
             case "violationfine": return "Violation & Fine Schedule";
             case "auditlogs": return "Audit Logs";
@@ -512,6 +517,7 @@ public class MainApp extends JFrame {
             case "dashboard": return "Executive Overview & Activity";
             case "unifiedviolators": return "Traffic Apprehension Management";
             case "digitoprecords": return "Issued Digital T.O.P. Registry";
+            case "personnelapproval": return "Personnel Approval — LTO Region XI";
             case "personnelmanagement": return "LTO Region XI Authorized Personnel";
             case "violationfine": return "Violation Types & Fine Schedule";
             case "auditlogs": return "System Security & Activity Audit Trail";

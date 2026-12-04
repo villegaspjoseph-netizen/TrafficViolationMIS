@@ -511,12 +511,18 @@ public final class RegionXiService {
     }
 
     /** Rejects a pending registration without deleting the audit trail. */
-    public static synchronized RegistrationResult reject(int accountId, int administratorPersonnelId) {
-        return decide(accountId, administratorPersonnelId, false);
+    public static synchronized RegistrationResult reject(int accountId,
+            int administratorPersonnelId, String rejectionReason) {
+        return decide(accountId, administratorPersonnelId, false, rejectionReason);
     }
 
     private static RegistrationResult decide(int accountId, int administratorPersonnelId,
             boolean approve) {
+        return decide(accountId, administratorPersonnelId, approve, null);
+    }
+
+    private static RegistrationResult decide(int accountId, int administratorPersonnelId,
+            boolean approve, String rejectionReason) {
         Connection conn = null;
         boolean autoCommit = true;
         try {
@@ -549,16 +555,33 @@ public final class RegionXiService {
             }
 
             String employeeStatus = approve ? "APPROVED" : "REJECTED";
-            try (PreparedStatement ps = conn.prepareStatement(
-                    "UPDATE employees SET approval_status = ?, approved_at = NOW(), "
-                    + "approved_by = ? WHERE employee_id = ? AND approval_status = 'PENDING'")) {
-                ps.setString(1, employeeStatus);
-                ps.setInt(2, administratorPersonnelId);
-                ps.setInt(3, employeeId);
-                if (ps.executeUpdate() == 0) {
-                    conn.rollback();
-                    return RegistrationResult.fail(
-                        "This registration is no longer pending. Refresh the list.");
+            if (approve) {
+                try (PreparedStatement ps = conn.prepareStatement(
+                        "UPDATE employees SET approval_status = ?, approved_at = NOW(), "
+                        + "approved_by = ? WHERE employee_id = ? AND approval_status = 'PENDING'")) {
+                    ps.setString(1, employeeStatus);
+                    ps.setInt(2, administratorPersonnelId);
+                    ps.setInt(3, employeeId);
+                    if (ps.executeUpdate() == 0) {
+                        conn.rollback();
+                        return RegistrationResult.fail(
+                            "This registration is no longer pending. Refresh the list.");
+                    }
+                }
+            } else {
+                try (PreparedStatement ps = conn.prepareStatement(
+                        "UPDATE employees SET approval_status = ?, approved_at = NOW(), "
+                        + "approved_by = ?, rejection_reason = ? "
+                        + "WHERE employee_id = ? AND approval_status = 'PENDING'")) {
+                    ps.setString(1, employeeStatus);
+                    ps.setInt(2, administratorPersonnelId);
+                    ps.setString(3, rejectionReason == null ? "" : rejectionReason);
+                    ps.setInt(4, employeeId);
+                    if (ps.executeUpdate() == 0) {
+                        conn.rollback();
+                        return RegistrationResult.fail(
+                            "This registration is no longer pending. Refresh the list.");
+                    }
                 }
             }
 
@@ -580,6 +603,19 @@ public final class RegionXiService {
             }
 
             conn.commit();
+
+            // Audit log
+            try {
+                tvmis_villegas.service.ServiceFactory.getActivityLogService().log(
+                    administratorPersonnelId,
+                    approve ? "APPROVE_REGISTRATION" : "REJECT_REGISTRATION",
+                    "user_accounts", accountId, null,
+                    (approve ? "PENDING → ACTIVE"
+                        : "PENDING → REJECTED. Reason: " + (rejectionReason == null ? "" : rejectionReason)));
+            } catch (Exception ignored) {
+                // Audit log must not block approval/rejection.
+            }
+
             return RegistrationResult.ok(approve
                 ? "Registration approved. The employee can now sign in."
                 : "Registration rejected. The account remains disabled.");

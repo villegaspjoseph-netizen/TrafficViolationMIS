@@ -414,8 +414,10 @@ public class PersonnelApprovalFrame extends JPanel implements PersonnelApprovalV
         boolean deactivated = "SUSPENDED".equalsIgnoreCase(status);
         boolean hasSelection = !status.isEmpty();
 
-        btnApprove.setEnabled(pending && hasSelection);
-        btnReject.setEnabled(pending && hasSelection);
+        // Approve and Reject are always visible when a requester is selected;
+        // the controller validates PENDING status and shows a helpful message.
+        btnApprove.setEnabled(hasSelection);
+        btnReject.setEnabled(hasSelection);
         btnDeactivate.setEnabled(approved && hasSelection);
         btnReactivate.setEnabled(deactivated && hasSelection);
         btnDelete.setEnabled(rejected && hasSelection);

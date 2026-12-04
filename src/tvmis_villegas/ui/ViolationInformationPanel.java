@@ -128,8 +128,8 @@ public class ViolationInformationPanel extends JPanel {
         JPanel vRow = new JPanel(new FlowLayout(FlowLayout.LEFT, 0, 0));
         vRow.setOpaque(false);
         cmbSelectViolator = new JComboBox<>();
-        cmbSelectViolator.setPreferredSize(new Dimension(420, 36));
         UiKit.setFieldHeight(cmbSelectViolator);
+        cmbSelectViolator.setPreferredSize(new Dimension(420, 36));
         cmbSelectViolator.addActionListener(e -> onViolatorSelected());
         vRow.add(cmbSelectViolator);
         vRow.add(Box.createHorizontalGlue());
@@ -165,8 +165,8 @@ public class ViolationInformationPanel extends JPanel {
         JPanel veRow = new JPanel(new FlowLayout(FlowLayout.LEFT, 0, 0));
         veRow.setOpaque(false);
         cmbSelectVehicle = new JComboBox<>();
-        cmbSelectVehicle.setPreferredSize(new Dimension(420, 36));
         UiKit.setFieldHeight(cmbSelectVehicle);
+        cmbSelectVehicle.setPreferredSize(new Dimension(420, 36));
         cmbSelectVehicle.addActionListener(e -> onVehicleSelected());
         veRow.add(cmbSelectVehicle);
         veRow.add(Box.createHorizontalGlue());

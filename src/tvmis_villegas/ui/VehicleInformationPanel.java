@@ -97,8 +97,8 @@ public class VehicleInformationPanel extends JPanel {
         JPanel vRow = new JPanel(new FlowLayout(FlowLayout.LEFT, 0, 0));
         vRow.setOpaque(false);
         cmbSelectViolator = new JComboBox<>();
-        cmbSelectViolator.setPreferredSize(new Dimension(420, 36));
         UiKit.setFieldHeight(cmbSelectViolator);
+        cmbSelectViolator.setPreferredSize(new Dimension(420, 36));
         cmbSelectViolator.addActionListener(e -> onViolatorSelected());
         vRow.add(cmbSelectViolator);
         vRow.add(Box.createHorizontalGlue());
@@ -134,8 +134,8 @@ public class VehicleInformationPanel extends JPanel {
         JPanel veRow = new JPanel(new FlowLayout(FlowLayout.LEFT, 0, 0));
         veRow.setOpaque(false);
         cmbSelectVehicle = new JComboBox<>();
-        cmbSelectVehicle.setPreferredSize(new Dimension(420, 36));
         UiKit.setFieldHeight(cmbSelectVehicle);
+        cmbSelectVehicle.setPreferredSize(new Dimension(420, 36));
         cmbSelectVehicle.addActionListener(e -> onVehicleSelected());
         veRow.add(cmbSelectVehicle);
         veRow.add(Box.createHorizontalGlue());
@@ -152,6 +152,8 @@ public class VehicleInformationPanel extends JPanel {
         txtVehicleId = UiKit.displayField("Auto-generated");
         txtVehiclePlate = new PlaceholderTextField("e.g. ABC 1234");
         cmbVehicleType = new JComboBox<>(new String[]{"Select vehicle type", "MOTORCYCLE", "CAR", "TRUCK", "BUS", "VAN"});
+        UiKit.setFieldHeight(cmbVehicleType);
+        cmbVehicleType.setPreferredSize(new Dimension(180, 36));
         txtVehicleBrand = new PlaceholderTextField("e.g. Honda");
         txtVehicleModel = new PlaceholderTextField("e.g. Click 125");
         txtVehicleColor = new PlaceholderTextField("e.g. White");
@@ -161,9 +163,10 @@ public class VehicleInformationPanel extends JPanel {
         txtVehicleChassisNo = new PlaceholderTextField("e.g. C987654321");
         txtVehicleMvFileNo = new PlaceholderTextField("e.g. MV123456");
         cmbVehicleFuelType = new JComboBox<>(new String[]{"Select fuel", "GASOLINE", "DIESEL", "ELECTRIC", "HYBRID"});
+        UiKit.setFieldHeight(cmbVehicleFuelType);
+        cmbVehicleFuelType.setPreferredSize(new Dimension(180, 36));
         txtVehicleClassification = new PlaceholderTextField("e.g. Private");
         UiKit.setFieldHeight(txtVehiclePlate);
-        UiKit.setFieldHeight(cmbVehicleType);
         UiKit.setFieldHeight(txtVehicleBrand);
         UiKit.setFieldHeight(txtVehicleModel);
         UiKit.setFieldHeight(txtVehicleColor);
@@ -172,7 +175,6 @@ public class VehicleInformationPanel extends JPanel {
         UiKit.setFieldHeight(txtVehicleEngineNo);
         UiKit.setFieldHeight(txtVehicleChassisNo);
         UiKit.setFieldHeight(txtVehicleMvFileNo);
-        UiKit.setFieldHeight(cmbVehicleFuelType);
         UiKit.setFieldHeight(txtVehicleClassification);
 
         body.add(fieldRow(

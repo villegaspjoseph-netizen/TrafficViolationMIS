@@ -200,8 +200,8 @@ public class ViolationInformationPanel extends JPanel {
         // ---- Violation fields ----
         txtViolationId = UiKit.displayField("Auto-generated");
         cmbViolationType = new JComboBox<>();
-        cmbViolationType.setPreferredSize(new Dimension(340, 36));
         UiKit.setFieldHeight(cmbViolationType);
+        cmbViolationType.setPreferredSize(new Dimension(340, 36));
         cmbViolationType.addItem("Select violation type…");
         cmbViolationType.addActionListener(e -> onViolationTypeSelected());
 

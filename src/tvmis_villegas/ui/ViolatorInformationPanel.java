@@ -78,8 +78,8 @@ public class ViolatorInformationPanel extends JPanel {
         searchLabel.setFont(UiKit.F_LABEL);
         searchLabel.setForeground(UiKit.SLATE_700);
         cmbSearchViolator = new JComboBox<>();
-        cmbSearchViolator.setPreferredSize(new Dimension(340, 36));
         UiKit.setFieldHeight(cmbSearchViolator);
+        cmbSearchViolator.setPreferredSize(new Dimension(340, 36));
         cmbSearchViolator.addActionListener(e -> onSearchViolatorSelected());
         JButton btnRefreshSearch = UiKit.ghostButton("Refresh");
         btnRefreshSearch.addActionListener(e -> loadSearchCombos());

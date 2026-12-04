@@ -571,6 +571,10 @@ public class ViolationInformationPanel extends JPanel {
             showMsg("Violation saved.", true);
             loadViolationsTable();
             clearViolation();
+            // Notify Digital T.O.P. Generator so the new violation appears in its combo box
+            if (container != null) {
+                container.notifyViolationSaved();
+            }
         } else {
             showMsg("Save failed.", false);
         }

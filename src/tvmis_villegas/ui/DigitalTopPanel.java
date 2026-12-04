@@ -686,6 +686,11 @@ public class DigitalTopPanel extends JPanel {
      * Data Loading
      * ======================================================================== */
 
+    /** Public so the Traffic Apprehension panel can refresh this combo after saving a violation. */
+    public void refreshViolationCombo() {
+        loadViolationCombo();
+    }
+
     private void loadViolationCombo() {
         cmbSelectViolator.removeAllItems();
         cmbSelectViolator.addItem("-- Choose a saved apprehension record --");

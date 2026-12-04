@@ -28,7 +28,9 @@ import javax.swing.JTabbedPane;
  *
  * <p>All three panels share the same MySQL database. When Panel 1 saves a
  * violator, it calls {@link #refreshViolatorCombos()} so the dependent combos
- * in Panels 2 and 3 are updated automatically.</p>
+ * in Panels 2 and 3 are updated automatically. When Panel 3 saves a violation,
+ * {@link #notifyViolationSaved()} refreshes the Digital T.O.P. Generator's
+ * combo box so the new violation can be selected for T.O.P. issuance.</p>
  */
 public class ApprehensionManagementPanel extends JPanel {
 
@@ -37,6 +39,7 @@ public class ApprehensionManagementPanel extends JPanel {
     private final ViolatorInformationPanel panelViolator;
     private final VehicleInformationPanel panelVehicle;
     private final ViolationInformationPanel panelViolation;
+    private DigitalTopPanel digitalTopPanel;
 
     public ApprehensionManagementPanel() {
         setBackground(UiKit.SLATE_100);
@@ -95,5 +98,17 @@ public class ApprehensionManagementPanel extends JPanel {
     public void refreshViolatorCombos() {
         panelVehicle.refreshViolatorCombo();
         panelViolation.refreshViolatorCombo();
+    }
+
+    /** Sets the Digital T.O.P. Generator panel so violation saves can refresh its combo box. */
+    public void setDigitalTopPanel(DigitalTopPanel digitalTopPanel) {
+        this.digitalTopPanel = digitalTopPanel;
+    }
+
+    /** Notifies the Digital T.O.P. Generator that a new violation was saved, so its combo box reloads. */
+    public void notifyViolationSaved() {
+        if (digitalTopPanel != null) {
+            digitalTopPanel.refreshViolationCombo();
+        }
     }
 }

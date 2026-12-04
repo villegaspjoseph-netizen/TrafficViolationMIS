@@ -222,10 +222,9 @@ public class ViolationFineManagementPanel extends JPanel {
     private Object[] getFineInfo(int violationTypeId) {
         try (java.sql.Connection c = tvmis_villegas.db.DatabaseConnection.getConnection();
              java.sql.PreparedStatement ps = c.prepareStatement(
-                 "SELECT fine_type_label, first_offense_fine, second_offense_fine, " +
+                 "SELECT first_offense_fine, second_offense_fine, " +
                  "third_offense_fine, fixed_fine, effective_date " +
                  "FROM violation_fines WHERE violation_type_id = ?")) {
-            // Note: fine_type_label is computed below, not in the table
             ps.setInt(1, violationTypeId);
             java.sql.ResultSet rs = ps.executeQuery();
             if (rs.next()) {

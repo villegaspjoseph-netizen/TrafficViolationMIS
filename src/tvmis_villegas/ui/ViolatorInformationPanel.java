@@ -106,12 +106,18 @@ public class ViolatorInformationPanel extends JPanel {
         ));
 
         // ---- Action buttons ----
-        JPanel btnRow = UiKit.buttonRow(
-            btnViolatorAdd = UiKit.primaryButton("+ Save Violator", Icons.get(Icons.Kind.ADD, 16, UiKit.WHITE)),
-            btnViolatorUpdate = UiKit.ghostButton("Update Violator", Icons.get(Icons.Kind.EDIT, 16, UiKit.TEXT_DARK)),
-            btnViolatorDelete = UiKit.dangerButton("Delete Violator", Icons.get(Icons.Kind.DELETE, 16, UiKit.WHITE)),
-            btnViolatorClear = UiKit.ghostButton("Clear Form", Icons.get(Icons.Kind.REFRESH, 16, UiKit.TEXT_DARK))
-        );
+        JPanel btnRow = new JPanel(new FlowLayout(FlowLayout.LEFT, 12, 0));
+        btnRow.setOpaque(false);
+        btnRow.setBorder(new EmptyBorder(12, 0, 0, 0));
+        btnViolatorAdd = UiKit.primaryButton("SAVE VIOLATOR", Icons.get(Icons.Kind.SAVE, 16, UiKit.WHITE));
+        btnViolatorAdd.setFont(UiKit.F_BTN.deriveFont(Font.BOLD, 13f));
+        btnViolatorUpdate = UiKit.ghostButton("Update Violator", Icons.get(Icons.Kind.EDIT, 16, UiKit.TEXT_DARK));
+        btnViolatorDelete = UiKit.dangerButton("Delete Violator", Icons.get(Icons.Kind.DELETE, 16, UiKit.WHITE));
+        btnViolatorClear = UiKit.ghostButton("Clear Form", Icons.get(Icons.Kind.REFRESH, 16, UiKit.TEXT_DARK));
+        btnRow.add(btnViolatorAdd);
+        btnRow.add(btnViolatorUpdate);
+        btnRow.add(btnViolatorDelete);
+        btnRow.add(btnViolatorClear);
         btnViolatorUpdate.setEnabled(false);
         btnViolatorDelete.setEnabled(Session.getInstance().isAdministrator());
         body.add(btnRow);

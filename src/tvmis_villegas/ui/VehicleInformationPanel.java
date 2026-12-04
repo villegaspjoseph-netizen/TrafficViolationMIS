@@ -198,13 +198,21 @@ public class VehicleInformationPanel extends JPanel {
         ));
 
         // ---- Vehicle action buttons ----
-        JPanel btnRow = UiKit.buttonRow(
-            btnVehicleAddNew = UiKit.ghostButton("Add New Vehicle", Icons.get(Icons.Kind.ADD, 16, UiKit.TEXT_DARK)),
-            btnVehicleAdd = UiKit.primaryButton("Save Vehicle", Icons.get(Icons.Kind.SAVE, 16, UiKit.WHITE)),
-            btnVehicleUpdate = UiKit.ghostButton("Update Vehicle", Icons.get(Icons.Kind.EDIT, 16, UiKit.TEXT_DARK)),
-            btnVehicleDelete = UiKit.dangerButton("Delete Vehicle", Icons.get(Icons.Kind.DELETE, 16, UiKit.WHITE)),
-            btnVehicleClear = UiKit.ghostButton("Clear Vehicle Form", Icons.get(Icons.Kind.REFRESH, 16, UiKit.TEXT_DARK))
-        );
+        JPanel btnRow = new JPanel(new FlowLayout(FlowLayout.LEFT, 12, 0));
+        btnRow.setOpaque(false);
+        btnRow.setBorder(new EmptyBorder(12, 0, 0, 0));
+        btnVehicleAddNew = UiKit.ghostButton("ADD NEW VEHICLE", Icons.get(Icons.Kind.ADD, 16, UiKit.TEXT_DARK));
+        btnVehicleAddNew.setFont(UiKit.F_BTN.deriveFont(Font.BOLD, 13f));
+        btnVehicleAdd = UiKit.primaryButton("SAVE VEHICLE", Icons.get(Icons.Kind.SAVE, 16, UiKit.WHITE));
+        btnVehicleAdd.setFont(UiKit.F_BTN.deriveFont(Font.BOLD, 13f));
+        btnVehicleUpdate = UiKit.ghostButton("Update Vehicle", Icons.get(Icons.Kind.EDIT, 16, UiKit.TEXT_DARK));
+        btnVehicleDelete = UiKit.dangerButton("Delete Vehicle", Icons.get(Icons.Kind.DELETE, 16, UiKit.WHITE));
+        btnVehicleClear = UiKit.ghostButton("Clear Vehicle Form", Icons.get(Icons.Kind.REFRESH, 16, UiKit.TEXT_DARK));
+        btnRow.add(btnVehicleAddNew);
+        btnRow.add(btnVehicleAdd);
+        btnRow.add(btnVehicleUpdate);
+        btnRow.add(btnVehicleDelete);
+        btnRow.add(btnVehicleClear);
         btnVehicleUpdate.setEnabled(false);
         btnVehicleDelete.setEnabled(false);
         body.add(btnRow);

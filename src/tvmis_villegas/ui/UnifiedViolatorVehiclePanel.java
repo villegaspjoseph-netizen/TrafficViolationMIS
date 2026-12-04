@@ -3,10 +3,10 @@ package tvmis_villegas.ui;
 import java.awt.BorderLayout;
 import java.awt.Color;
 import java.awt.Component;
+import java.awt.Cursor;
 import java.awt.Dimension;
 import java.awt.FlowLayout;
 import java.awt.Font;
-import java.awt.GridLayout;
 import java.awt.event.ActionEvent;
 import java.sql.Timestamp;
 import java.text.SimpleDateFormat;
@@ -28,15 +28,15 @@ import javax.swing.JOptionPane;
 import javax.swing.JPanel;
 import javax.swing.JScrollPane;
 import javax.swing.JSpinner;
-import javax.swing.JTabbedPane;
 import javax.swing.JTable;
 import javax.swing.JTextArea;
 import javax.swing.JTextField;
 import javax.swing.SpinnerDateModel;
+import javax.swing.SwingConstants;
 import javax.swing.border.EmptyBorder;
 import javax.swing.border.LineBorder;
-import javax.swing.SwingConstants;
 import javax.swing.table.DefaultTableCellRenderer;
+import javax.swing.table.DefaultTableModel;
 import tvmis_villegas.dao.ViolationSummary;
 import tvmis_villegas.model.Session;
 import tvmis_villegas.model.Vehicle;
@@ -51,15 +51,18 @@ import tvmis_villegas.service.ViolatorService;
 import tvmis_villegas.util.ErrorReporter;
 
 /**
- * Traffic Apprehension Management — professional LTO-inspired interface.
+ * Traffic Apprehension Management — professional LTO-inspired interface matching
+ * the official HTML reference design.
  *
  * <ul>
- *   <li><b>Tab 1 — Violator &amp; Vehicle:</b> single card with Section A
- *       (Violator Information) and Section B (Vehicle Information).</li>
- *   <li><b>Tab 2 — Violation Information:</b> record violation with fine and
- *       apprehension details.</li>
- *   <li><b>Tab 3 — Violation Records:</b> professional data table with search,
- *       filters, and status indicators.</li>
+ *   <li>Sub-tab pill navigation: "Violator &amp; Vehicle" / "Violation Records".</li>
+ *   <li>Step header with numbered badge ({@code 01 VIOLATOR AND VEHICLE INFORMATION}).</li>
+ *   <li>"Link Vehicle to Violator" card with selector and linked-status pill.</li>
+ *   <li>Section A: Violator Information form grid with required-field markers.</li>
+ *   <li>Section B: Vehicle Information form grid, AGENT-mode notice banner, and
+ *       linked-vehicles quick strip.</li>
+ *   <li>Violation Records table with status badge renderers, search, and + New Record.</li>
+ *   <li>Role-gated UI: AGENT (Field Officer) sees read-only vehicle fields; ADMIN has full CRUD.</li>
  * </ul>
  *
  * <p>Preserves all existing functionality, database connections, and CRUD
@@ -106,145 +109,161 @@ public class UnifiedViolatorVehiclePanel extends JPanel {
     // ---- Records table ----
     private JTable tblViolations;
     private JComboBox<String> cmbStatusFilter;
-    private JLabel emptyLabel;
+    private JPanel emptyLabel;
+
+    // Sub-tab content switching
+    private JPanel cardContainer;
+    private JPanel cardViolatorVehicle;
+    private JPanel cardViolationRecords;
 
     private final boolean isAdmin;
     private final boolean isAgent;
 
     public UnifiedViolatorVehiclePanel() {
         setBackground(UiKit.SLATE_100);
-        setLayout(new BorderLayout(10, 10));
-        setBorder(new EmptyBorder(10, 10, 10, 10));
+        setLayout(new BorderLayout(16, 16));
+        setBorder(new EmptyBorder(16, 16, 16, 16));
 
         isAdmin = Session.getInstance().isAdministrator();
         isAgent = Session.getInstance().isAgent();
 
-        // ============ TITLE ============
-        JPanel titleBar = new JPanel(new BorderLayout(0, 0));
-        titleBar.setOpaque(false);
-        titleBar.setBorder(new EmptyBorder(0, 0, 8, 0));
-        JLabel title = new JLabel("TRAFFIC APPREHENSION MANAGEMENT");
-        title.setFont(UiKit.F_TITLE);
-        title.setForeground(UiKit.NAVY);
-        titleBar.add(title, BorderLayout.WEST);
-        JLabel roleBadge = UiKit.infoChip(
-            isAgent ? "AGENT — Violator Information Only" : "ADMINISTRATOR — Full Access",
-            isAgent ? UiKit.AMBER : UiKit.GREEN);
-        titleBar.add(roleBadge, BorderLayout.EAST);
-        add(titleBar, BorderLayout.NORTH);
-
-        // ============ TABBED PANE ============
-        JTabbedPane tabs = new JTabbedPane(JTabbedPane.TOP);
-        tabs.setFont(UiKit.F_SECTION);
-
-        tabs.addTab("Violator & Vehicle", Icons.get(Icons.Kind.ID_CARD, 16, UiKit.SLATE_500), buildTabViolatorVehicle());
-        if (!isAgent) {
-            tabs.addTab("Violation Information", Icons.get(Icons.Kind.APPREHENSION, 16, UiKit.SLATE_500), buildTab2());
-        }
-        tabs.addTab("Violation Records", Icons.get(Icons.Kind.ARCHIVE, 16, UiKit.SLATE_500), buildTab3());
-
-        add(tabs, BorderLayout.CENTER);
-
-        // ============ EVENTS ============
-        btnViolatorAdd.addActionListener(e -> saveViolator());
-        btnViolatorUpdate.addActionListener(e -> updateViolator());
-        btnViolatorDelete.addActionListener(e -> deactivateViolator());
-        btnViolatorClear.addActionListener(e -> clearViolator());
-
-        if (!isAgent) {
-            btnVehicleAdd.addActionListener(e -> saveVehicle());
-            btnVehicleUpdate.addActionListener(e -> updateVehicle());
-            btnVehicleDelete.addActionListener(e -> deactivateVehicle());
-            btnVehicleClear.addActionListener(e -> clearVehicle());
-
-            btnViolationSave.addActionListener(e -> saveViolation());
-            btnViolationUpdate.addActionListener(e -> updateViolation());
-            btnViolationDelete.addActionListener(e -> deleteViolation());
-            btnViolationClear.addActionListener(e -> clearViolation());
-
-            cmbViolationViolator.addActionListener(e -> onViolatorSelected());
-            cmbViolationType.addActionListener(e -> onViolationTypeSelected());
-        }
-
-        refreshVehicleViolatorCombo();
-        if (!isAgent) {
-            loadViolationCombo();
-        }
+        buildUI();
+        wireEvents();
+        loadInitialData();
     }
 
-    /* ================= Tab 1: Violator & Vehicle (single card) ================= */
+    /* ===================== UI Construction ===================== */
 
-    private JPanel buildTabViolatorVehicle() {
+    private void buildUI() {
+        // ---- Title bar ----
+        JPanel titleBar = new JPanel(new BorderLayout(0, 0));
+        titleBar.setOpaque(false);
+        titleBar.setBorder(new EmptyBorder(0, 0, 4, 0));
+        JLabel title = new JLabel("Traffic Apprehension Management");
+        title.setFont(UiKit.F_TITLE);
+        title.setForeground(UiKit.SLATE_900);
+        JLabel subtitle = new JLabel("Record and manage traffic violation citations");
+        subtitle.setFont(UiKit.F_PAGE_SUB);
+        subtitle.setForeground(UiKit.SLATE_500);
+        titleBar.add(title, BorderLayout.NORTH);
+        titleBar.add(subtitle, BorderLayout.SOUTH);
+        add(titleBar, BorderLayout.NORTH);
+
+        // ---- Sub-tab pill navigation ----
+        JPanel navBar = new JPanel(new FlowLayout(FlowLayout.LEFT, 0, 0));
+        navBar.setOpaque(false);
+        navBar.setAlignmentX(0.0f);
+
+        JButton tabVV = subTabButton("Violator & Vehicle", Icons.get(Icons.Kind.ID_CARD, 16, UiKit.SLATE_500), true);
+        JButton tabVR = subTabButton("Violation Records", Icons.get(Icons.Kind.ARCHIVE, 16, UiKit.SLATE_500), false);
+
+        navBar.add(tabVV);
+        navBar.add(tabVR);
+        add(navBar, BorderLayout.CENTER);
+
+        // ---- Card container (swaps between sub-tab contents) ----
+        cardContainer = new JPanel(new java.awt.CardLayout());
+        cardContainer.setOpaque(false);
+        cardContainer.setAlignmentX(0.0f);
+
+        cardViolatorVehicle = buildViolatorVehicleContent();
+        cardViolationRecords = buildViolationRecordsContent();
+
+        cardContainer.add(cardViolatorVehicle, "vv");
+        cardContainer.add(cardViolationRecords, "vr");
+        add(cardContainer, java.awt.BorderLayout.SOUTH);
+
+        // Default: show Violator & Vehicle
+        tabVV.addActionListener(e -> {
+            java.awt.CardLayout cl = (java.awt.CardLayout) cardContainer.getLayout();
+            cl.show(cardContainer, "vv");
+            setSubTabActive(tabVV, tabVR);
+        });
+        tabVR.addActionListener(e -> {
+            java.awt.CardLayout cl = (java.awt.CardLayout) cardContainer.getLayout();
+            cl.show(cardContainer, "vr");
+            setSubTabActive(tabVR, tabVV);
+            loadViolationRecords("", "All Status");
+        });
+    }
+
+    /** Sub-tab pill button — active state: blue bold text, bottom border. */
+    private JButton subTabButton(String text, Icon icon, boolean active) {
+        JButton b = new JButton(text, icon);
+        b.setFont(UiKit.F_LABEL);
+        b.setFocusPainted(false);
+        b.setCursor(Cursor.getPredefinedCursor(Cursor.HAND_CURSOR));
+        b.setIconTextGap(6);
+        b.setBorderPainted(false);
+        b.setContentAreaFilled(false);
+        b.setAlignmentY(Component.TOP_ALIGNMENT);
+        if (active) {
+            b.setForeground(UiKit.LTO_BLUE);
+            b.setFont(UiKit.F_LABEL.deriveFont(Font.BOLD, 12f));
+            b.setBorder(new EmptyBorder(0, 0, 2, 0));
+        } else {
+            b.setForeground(UiKit.SLATE_500);
+            b.setBorder(new EmptyBorder(0, 0, 2, 0));
+        }
+        b.putClientProperty("subtab.active", active ? Boolean.TRUE : Boolean.FALSE);
+        b.addMouseListener(new java.awt.event.MouseAdapter() {
+            @Override public void mouseEntered(java.awt.event.MouseEvent e) {
+                if (Boolean.FALSE.equals(b.getClientProperty("subtab.active"))) {
+                    b.setForeground(UiKit.SLATE_700);
+                }
+            }
+            @Override public void mouseExited(java.awt.event.MouseEvent e) {
+                if (Boolean.FALSE.equals(b.getClientProperty("subtab.active"))) {
+                    b.setForeground(UiKit.SLATE_500);
+                }
+            }
+        });
+        return b;
+    }
+
+    private void setSubTabActive(JButton active, JButton inactive) {
+        active.putClientProperty("subtab.active", Boolean.TRUE);
+        active.setForeground(UiKit.LTO_BLUE);
+        active.setFont(UiKit.F_LABEL.deriveFont(Font.BOLD, 12f));
+        inactive.putClientProperty("subtab.active", Boolean.FALSE);
+        inactive.setForeground(UiKit.SLATE_500);
+        inactive.setFont(UiKit.F_LABEL);
+    }
+
+    /* ===== Sub-tab 1: Violator & Vehicle ===== */
+
+    private JPanel buildViolatorVehicleContent() {
         JPanel panel = new JPanel();
         panel.setLayout(new BoxLayout(panel, BoxLayout.Y_AXIS));
         panel.setBackground(UiKit.SLATE_100);
+        panel.setAlignmentX(0.0f);
 
-        // ---- Header description ----
-        JPanel descBar = new JPanel(new BorderLayout(0, 0));
-        descBar.setOpaque(false);
-        descBar.setBorder(new EmptyBorder(0, 0, 12, 0));
-        JLabel descNum = new JLabel("01");
-        descNum.setFont(UiKit.lato(Font.BOLD, 13f));
-        descNum.setForeground(UiKit.SLATE_500);
-        JLabel descTitle = new JLabel("VIOLATOR AND VEHICLE INFORMATION");
-        descTitle.setFont(UiKit.lato(Font.BOLD, 15f));
-        descTitle.setForeground(UiKit.SLATE_900);
-        JPanel descLeft = new JPanel(new FlowLayout(FlowLayout.LEFT, 8, 0));
-        descLeft.setOpaque(false);
-        descLeft.add(descNum);
-        descLeft.add(descTitle);
-        descBar.add(descLeft, BorderLayout.WEST);
-        panel.add(descBar);
+        // ---- Step header: 01 VIOLATOR AND VEHICLE INFORMATION ----
+        JPanel stepBar = new JPanel(new BorderLayout(0, 0));
+        stepBar.setOpaque(false);
+        stepBar.setBorder(new EmptyBorder(0, 0, 4, 0));
+        JPanel stepLeft = new JPanel(new FlowLayout(FlowLayout.LEFT, 8, 0));
+        stepLeft.setOpaque(false);
+        JLabel stepNum = new JLabel("01");
+        stepNum.setFont(UiKit.lato(Font.BOLD, 13f));
+        stepNum.setForeground(UiKit.SLATE_500);
+        JLabel stepTitle = new JLabel("VIOLATOR AND VEHICLE INFORMATION");
+        stepTitle.setFont(UiKit.lato(Font.BOLD, 15f));
+        stepTitle.setForeground(UiKit.SLATE_900);
+        stepLeft.add(stepNum);
+        stepLeft.add(stepTitle);
+        stepBar.add(stepLeft, BorderLayout.WEST);
+        JLabel reqNote = new JLabel("Fields marked with <span style='color:#dc2626;font-weight:bold'>*</span> are required");
+        reqNote.setFont(UiKit.F_LABEL.deriveFont(Font.PLAIN, 11f));
+        reqNote.setForeground(UiKit.SLATE_500);
+        stepBar.add(reqNote, BorderLayout.EAST);
+        panel.add(stepBar);
 
-        // ---- Linked Violator banner (for vehicle section) ----
-        JPanel linkBanner = new JPanel(new BorderLayout(10, 0));
-        linkBanner.setBackground(UiKit.WHITE);
-        linkBanner.setBorder(BorderFactory.createCompoundBorder(
-            new LineBorder(UiKit.SLATE_200, 1),
-            new EmptyBorder(12, 16, 12, 16)));
+        // ---- Link Vehicle to Violator card ----
+        panel.add(buildLinkVehicleCard());
+        panel.add(Box.createRigidArea(new Dimension(0, 16)));
 
-        JLabel linkIcon = new JLabel(Icons.get(Icons.Kind.ID_CARD, 16, UiKit.LTO_BLUE));
-        JLabel linkLabel = new JLabel("Link Vehicle to Violator");
-        linkLabel.setFont(UiKit.lato(Font.BOLD, 12f));
-        linkLabel.setForeground(UiKit.SLATE_900);
-        JLabel linkSub = new JLabel("Select a registered violator to associate this vehicle with. "
-            + "If the violator already has a vehicle, its details will be loaded automatically.");
-        linkSub.setFont(UiKit.lato(Font.PLAIN, 11f));
-        linkSub.setForeground(UiKit.SLATE_500);
-
-        JPanel leftCol = new JPanel(new BorderLayout(4, 4));
-        leftCol.setOpaque(false);
-        leftCol.add(linkIcon, BorderLayout.WEST);
-        JPanel textCol = new JPanel();
-        textCol.setLayout(new BoxLayout(textCol, BoxLayout.Y_AXIS));
-        textCol.setOpaque(false);
-        textCol.add(linkLabel);
-        textCol.add(Box.createRigidArea(new Dimension(0, 2)));
-        textCol.add(linkSub);
-        leftCol.add(textCol, BorderLayout.CENTER);
-
-        JPanel rightCol = new JPanel(new FlowLayout(FlowLayout.RIGHT, 8, 0));
-        rightCol.setOpaque(false);
-        rightCol.add(new JLabel("Violator:"));
-        cmbVehicleViolator = new JComboBox<>();
-        cmbVehicleViolator.setPreferredSize(new Dimension(300, 34));
-        UiKit.setFieldHeight(cmbVehicleViolator);
-        cmbVehicleViolator.addActionListener(e -> loadVehicleForSelectedViolator());
-        rightCol.add(cmbVehicleViolator);
-
-        linkBanner.add(leftCol, BorderLayout.WEST);
-        linkBanner.add(rightCol, BorderLayout.EAST);
-        panel.add(linkBanner);
-        panel.add(Box.createRigidArea(new Dimension(0, 12)));
-
-        // ---- Main card: Sections A + B ----
-        JPanel card = new JPanel(new BorderLayout(0, 0));
-        card.setBackground(UiKit.WHITE);
-        card.setBorder(BorderFactory.createCompoundBorder(
-            new LineBorder(UiKit.SLATE_200, 1),
-            new EmptyBorder(0, 0, 0, 0)));
-
-        // Section A: Violator Information
+        // ---- Section A: Violator Information ----
         JPanel sectionA = sectionCardA(
             "A. Violator Information",
             Icons.get(Icons.Kind.ID_CARD, 16, UiKit.LTO_BLUE),
@@ -254,27 +273,22 @@ public class UnifiedViolatorVehiclePanel extends JPanel {
                 {"Driver's License Number *", txtLicenseNo = new PlaceholderTextField("Enter license number"), true},
                 {"Complete Address *", txtViolatorAddress = new PlaceholderTextField("House no., street, barangay, city"), true},
             });
-
-        JPanel violatorBtnRow = new JPanel(new FlowLayout(FlowLayout.LEFT, 8, 0));
-        violatorBtnRow.setOpaque(false);
-        violatorBtnRow.setBorder(new EmptyBorder(12, 16, 16, 16));
-        btnViolatorAdd = UiKit.primaryButton("Save Violator",
-            Icons.get(Icons.Kind.ADD, 16, UiKit.WHITE));
-        btnViolatorUpdate = UiKit.ghostButton("Update Violator",
-            Icons.get(Icons.Kind.EDIT, 16, UiKit.TEXT_DARK));
+        JPanel violatorBtnRow = actionRow(
+            UiKit.primaryButton("+ Save Violator", Icons.get(Icons.Kind.ADD, 16, UiKit.WHITE)),
+            UiKit.ghostButton("Update Violator", Icons.get(Icons.Kind.EDIT, 16, UiKit.TEXT_DARK)),
+            UiKit.dangerButton("Delete Violator", Icons.get(Icons.Kind.DELETE, 16, UiKit.WHITE)),
+            UiKit.ghostButton("Clear Form", Icons.get(Icons.Kind.REFRESH, 16, UiKit.TEXT_DARK)));
+        btnViolatorAdd = (JButton) violatorBtnRow.getComponent(0);
+        btnViolatorUpdate = (JButton) violatorBtnRow.getComponent(1);
+        btnViolatorDelete = (JButton) violatorBtnRow.getComponent(2);
+        btnViolatorClear = (JButton) violatorBtnRow.getComponent(3);
         btnViolatorUpdate.setEnabled(false);
-        btnViolatorDelete = UiKit.dangerButton("Delete Violator",
-            Icons.get(Icons.Kind.DELETE, 16, UiKit.WHITE));
         btnViolatorDelete.setEnabled(isAdmin);
-        btnViolatorClear = UiKit.ghostButton("Clear Form",
-            Icons.get(Icons.Kind.REFRESH, 16, UiKit.TEXT_DARK));
-        violatorBtnRow.add(btnViolatorAdd);
-        violatorBtnRow.add(btnViolatorUpdate);
-        violatorBtnRow.add(btnViolatorDelete);
-        violatorBtnRow.add(btnViolatorClear);
         sectionA.add(violatorBtnRow, BorderLayout.SOUTH);
+        panel.add(sectionA);
+        panel.add(Box.createRigidArea(new Dimension(0, 16)));
 
-        // Section B: Vehicle Information
+        // ---- Section B: Vehicle Information ----
         JPanel sectionB = sectionCardA(
             "B. Vehicle Information",
             Icons.get(Icons.Kind.VEHICLE, 16, UiKit.LTO_BLUE),
@@ -296,83 +310,150 @@ public class UnifiedViolatorVehiclePanel extends JPanel {
         UiKit.setFieldHeight(cmbVehicleType);
         UiKit.setFieldHeight(cmbVehicleFuelType);
 
-        JPanel vehicleBtnRow = new JPanel(new FlowLayout(FlowLayout.LEFT, 8, 0));
-        vehicleBtnRow.setOpaque(false);
-        vehicleBtnRow.setBorder(new EmptyBorder(12, 16, 16, 16));
-        btnVehicleAdd = UiKit.primaryButton("Add Vehicle",
-            Icons.get(Icons.Kind.ADD, 16, UiKit.WHITE));
-        btnVehicleUpdate = UiKit.ghostButton("Update Vehicle",
-            Icons.get(Icons.Kind.EDIT, 16, UiKit.TEXT_DARK));
+        // AGENT-mode notice banner
+        JPanel agentNotice = UiKit.infoBanner(
+            "AGENT — Violator Information Only: Linked vehicle details auto-load when you pick a violator above, "
+            + "but adding, updating, or deleting vehicle records is restricted to Admin personnel.",
+            UiKit.AMBER_100, UiKit.AMBER_800);
+        agentNotice.setVisible(isAgent);
+        sectionB.add(agentNotice, BorderLayout.NORTH);
+
+        JPanel vehicleBtnRow = actionRow(
+            UiKit.primaryButton("+ Add Vehicle", Icons.get(Icons.Kind.ADD, 16, UiKit.WHITE)),
+            UiKit.ghostButton("Update Vehicle", Icons.get(Icons.Kind.EDIT, 16, UiKit.TEXT_DARK)),
+            UiKit.dangerButton("Delete Vehicle", Icons.get(Icons.Kind.DELETE, 16, UiKit.WHITE)),
+            UiKit.ghostButton("Clear", Icons.get(Icons.Kind.REFRESH, 16, UiKit.TEXT_DARK)));
+        btnVehicleAdd = (JButton) vehicleBtnRow.getComponent(0);
+        btnVehicleUpdate = (JButton) vehicleBtnRow.getComponent(1);
+        btnVehicleDelete = (JButton) vehicleBtnRow.getComponent(2);
+        btnVehicleClear = (JButton) vehicleBtnRow.getComponent(3);
         btnVehicleUpdate.setEnabled(false);
-        btnVehicleDelete = UiKit.dangerButton("Delete Vehicle",
-            Icons.get(Icons.Kind.DELETE, 16, UiKit.WHITE));
         btnVehicleDelete.setEnabled(false);
-        btnVehicleClear = UiKit.ghostButton("Clear",
-            Icons.get(Icons.Kind.REFRESH, 16, UiKit.TEXT_DARK));
-        vehicleBtnRow.add(btnVehicleAdd);
-        vehicleBtnRow.add(btnVehicleUpdate);
-        vehicleBtnRow.add(btnVehicleDelete);
-        vehicleBtnRow.add(btnVehicleClear);
         sectionB.add(vehicleBtnRow, BorderLayout.SOUTH);
+        panel.add(sectionB);
+        panel.add(Box.createRigidArea(new Dimension(0, 16)));
 
-        // Combine sections vertically in card body
-        JPanel sectionsBody = new JPanel();
-        sectionsBody.setLayout(new BoxLayout(sectionsBody, BoxLayout.Y_AXIS));
-        sectionsBody.setOpaque(false);
-        sectionsBody.add(sectionA);
-        sectionsBody.add(Box.createRigidArea(new Dimension(0, 12)));
-        sectionsBody.add(sectionB);
-        sectionsBody.add(Box.createVerticalGlue());
-        card.add(sectionsBody, BorderLayout.CENTER);
-
-        panel.add(card);
+        // ---- Linked vehicles quick strip ----
+        JPanel linkedStrip = buildLinkedVehiclesStrip();
+        panel.add(linkedStrip);
         panel.add(Box.createVerticalGlue());
 
         return panel;
     }
 
-    /** Section card A/B: title with blue left border accent, fields in rows of up to 4. */
+    /** "Link Vehicle to Violator" card — icon, title, subtitle, selector, linked pill. */
+    private JPanel buildLinkVehicleCard() {
+        JPanel card = new JPanel(new BorderLayout(16, 0));
+        card.setBackground(UiKit.WHITE);
+        card.setBorder(new LineBorder(UiKit.SLATE_200, 1));
+        card.setBorder(BorderFactory.createCompoundBorder(
+            new LineBorder(UiKit.SLATE_200, 1),
+            new EmptyBorder(12, 20, 12, 20)));
+
+        JPanel left = new JPanel(new BorderLayout(8, 0));
+        left.setOpaque(false);
+        JLabel linkIcon = new JLabel(Icons.get(Icons.Kind.ID_CARD, 20, UiKit.LTO_BLUE));
+        JPanel textCol = new JPanel();
+        textCol.setLayout(new BoxLayout(textCol, BoxLayout.Y_AXIS));
+        textCol.setOpaque(false);
+        JLabel linkLabel = new JLabel("Link Vehicle to Violator");
+        linkLabel.setFont(UiKit.lato(Font.BOLD, 13f));
+        linkLabel.setForeground(UiKit.SLATE_900);
+        JLabel linkSub = new JLabel("Select a registered violator to associate this vehicle with. "
+            + "If the violator already has a vehicle, its details will be loaded automatically.");
+        linkSub.setFont(UiKit.F_LABEL.deriveFont(Font.PLAIN, 11f));
+        linkSub.setForeground(UiKit.SLATE_500);
+        textCol.add(linkLabel);
+        textCol.add(Box.createRigidArea(new Dimension(0, 2)));
+        textCol.add(linkSub);
+        left.add(linkIcon, BorderLayout.WEST);
+        left.add(textCol, BorderLayout.CENTER);
+
+        JPanel right = new JPanel(new FlowLayout(FlowLayout.RIGHT, 8, 0));
+        right.setOpaque(false);
+        right.add(new JLabel("Violator:"));
+        cmbVehicleViolator = new JComboBox<>();
+        cmbVehicleViolator.setPreferredSize(new Dimension(300, 36));
+        UiKit.setFieldHeight(cmbVehicleViolator);
+        cmbVehicleViolator.addActionListener(e -> loadVehicleForSelectedViolator());
+        right.add(cmbVehicleViolator);
+        JLabel linkedPill = new JLabel("None Selected");
+        linkedPill.setFont(UiKit.F_BADGE);
+        linkedPill.setForeground(UiKit.SLATE_500);
+        linkedPill.setBorder(new EmptyBorder(3, 10, 3, 10));
+        right.add(linkedPill);
+
+        card.add(left, BorderLayout.WEST);
+        card.add(right, BorderLayout.EAST);
+        return card;
+    }
+
+    /** Builds the linked-vehicles quick strip (pill buttons per vehicle). */
+    private JPanel buildLinkedVehiclesStrip() {
+        JPanel strip = new JPanel();
+        strip.setLayout(new BoxLayout(strip, BoxLayout.Y_AXIS));
+        strip.setBackground(UiKit.SLATE_100);
+        strip.setAlignmentX(0.0f);
+
+        JPanel headerRow = new JPanel(new FlowLayout(FlowLayout.LEFT, 0, 0));
+        headerRow.setOpaque(false);
+        headerRow.setBorder(new EmptyBorder(0, 0, 8, 0));
+        JLabel stripTitle = new JLabel("Vehicles Associated with Selected Violator");
+        stripTitle.setFont(UiKit.F_LABEL);
+        stripTitle.setForeground(UiKit.SLATE_700);
+        JLabel stripCount = new JLabel("0 linked");
+        stripCount.setFont(UiKit.F_LABEL.deriveFont(Font.PLAIN, 11f));
+        stripCount.setForeground(UiKit.SLATE_500);
+        headerRow.add(stripTitle);
+        headerRow.add(Box.createHorizontalGlue());
+        headerRow.add(stripCount);
+        strip.add(headerRow);
+
+        JPanel listPanel = new JPanel();
+        listPanel.setLayout(new FlowLayout(FlowLayout.LEFT, 8, 0));
+        listPanel.setOpaque(false);
+        listPanel.setAlignmentX(0.0f);
+        JLabel empty = new JLabel("No vehicles associated with this violator.");
+        empty.setFont(UiKit.F_FIELD.deriveFont(Font.PLAIN, 12f));
+        empty.setForeground(UiKit.SLATE_400);
+        listPanel.add(empty);
+        strip.add(listPanel);
+
+        return strip;
+    }
+
+    /** Section card: navy header bar with left accent, white body, labeled fields grid. */
     private JPanel sectionCardA(String title, Icon icon, Object[][] rows) {
         JPanel card = new JPanel(new BorderLayout(0, 0));
         card.setBackground(UiKit.WHITE);
-        card.setBorder(BorderFactory.createCompoundBorder(
-            new LineBorder(UiKit.SLATE_200, 1),
-            new EmptyBorder(0, 0, 0, 0)));
+        card.setBorder(new LineBorder(UiKit.SLATE_200, 1));
 
-        // Header with blue left accent
-        JPanel header = new JPanel(new BorderLayout(0, 0));
-        header.setOpaque(false);
-        header.setBorder(new EmptyBorder(12, 16, 12, 16));
-        JPanel leftAccent = new JPanel(new BorderLayout(0, 0));
-        leftAccent.setOpaque(false);
-        leftAccent.setBorder(new EmptyBorder(0, 0, 0, 8));
-        JLabel accent = new JLabel();
-        accent.setOpaque(true);
+        // Header bar with left accent
+        JPanel header = new JPanel(new BorderLayout(10, 0));
+        header.setBackground(UiKit.SECTION_BG);
+        header.setBorder(new EmptyBorder(9, 18, 9, 18));
+        JPanel accent = new JPanel(new BorderLayout());
         accent.setBackground(UiKit.LTO_BLUE);
-        accent.setPreferredSize(new Dimension(4, 24));
-        leftAccent.add(accent, BorderLayout.WEST);
-        JPanel titleWrap = new JPanel(new BorderLayout(0, 2));
-        titleWrap.setOpaque(false);
-        JLabel t = new JLabel(title);
-        t.setFont(UiKit.lato(Font.BOLD, 13f));
-        t.setForeground(UiKit.SLATE_900);
-        titleWrap.add(t, BorderLayout.NORTH);
+        accent.setPreferredSize(new Dimension(3, 0));
+        header.add(accent, BorderLayout.WEST);
         if (icon != null) {
             JLabel ic = new JLabel(icon);
-            ic.setForeground(UiKit.LTO_BLUE);
-            titleWrap.add(ic, BorderLayout.EAST);
+            ic.setForeground(new Color(174, 194, 216));
+            header.add(ic, BorderLayout.CENTER);
         }
-        header.add(leftAccent, BorderLayout.WEST);
-        header.add(titleWrap, BorderLayout.CENTER);
+        JLabel t = new JLabel(title);
+        t.setFont(UiKit.F_SECTION);
+        t.setForeground(UiKit.WHITE);
+        header.add(t, BorderLayout.EAST);
         card.add(header, BorderLayout.NORTH);
 
-        // Body: flexible row layout with labeled fields
+        // Body: labeled fields in wrapped rows (up to 4 per row)
         JPanel body = new JPanel();
         body.setLayout(new BoxLayout(body, BoxLayout.Y_AXIS));
         body.setBackground(UiKit.WHITE);
-        body.setBorder(new EmptyBorder(0, 16, 16, 16));
+        body.setBorder(new EmptyBorder(16, 22, 16, 22));
 
-        JPanel row = new JPanel(new FlowLayout(FlowLayout.LEFT, 16, 8));
+        JPanel row = new JPanel(new FlowLayout(FlowLayout.LEFT, 16, 10));
         row.setOpaque(false);
         int count = 0;
         for (Object[] rowData : rows) {
@@ -395,7 +476,7 @@ public class UnifiedViolatorVehiclePanel extends JPanel {
 
             if (count % 4 == 0) {
                 body.add(row);
-                row = new JPanel(new FlowLayout(FlowLayout.LEFT, 16, 8));
+                row = new JPanel(new FlowLayout(FlowLayout.LEFT, 16, 10));
                 row.setOpaque(false);
             }
         }
@@ -407,174 +488,49 @@ public class UnifiedViolatorVehiclePanel extends JPanel {
         return card;
     }
 
-    /* ================= Tab 2: Violation Information ================= */
-
-    private JPanel buildTab2() {
-        JPanel panel = new JPanel();
-        panel.setLayout(new BorderLayout(10, 10));
-        panel.setBackground(UiKit.SLATE_100);
-
-        JPanel card = new JPanel(new BorderLayout(0, 0));
-        card.setBackground(UiKit.WHITE);
-        card.setBorder(BorderFactory.createCompoundBorder(
-            new LineBorder(UiKit.SLATE_200, 1),
-            new EmptyBorder(0, 0, 0, 0)));
-
-        JPanel header = UiKit.sectionHeaderBar("VIOLATION INFORMATION",
-            Icons.get(Icons.Kind.APPREHENSION, 16, UiKit.WHITE));
-        header.setBorder(new EmptyBorder(8, 16, 8, 16));
-        JLabel sub = new JLabel("Record violation with fine and apprehension details");
-        sub.setFont(UiKit.F_FIELD.deriveFont(Font.PLAIN, 11f));
-        sub.setForeground(new Color(156, 163, 175));
-        sub.setBorder(new EmptyBorder(0, 0, 4, 0));
-        header.add(sub, BorderLayout.SOUTH);
-        card.add(header, BorderLayout.NORTH);
-
-        JPanel body = new JPanel(new BorderLayout(0, 10));
-        body.setBackground(UiKit.WHITE);
-        body.setBorder(new EmptyBorder(16, 20, 16, 20));
-
-        // Row 1: Violator / Vehicle selection
-        JPanel row1 = new JPanel(new FlowLayout(FlowLayout.LEFT, 8, 6));
-        row1.setBackground(UiKit.WHITE);
-        row1.setBorder(BorderFactory.createCompoundBorder(
-            BorderFactory.createLineBorder(UiKit.SLATE_200, 1), new EmptyBorder(8, 10, 8, 10)));
-
-        row1.add(new JLabel("Violator:"));
-        cmbViolationViolator = new JComboBox<>();
-        cmbViolationViolator.setPreferredSize(new Dimension(220, 30));
-        UiKit.setFieldHeight(cmbViolationViolator);
-        row1.add(cmbViolationViolator);
-
-        row1.add(new JLabel("  Vehicle:"));
-        cmbViolationVehicle = new JComboBox<>();
-        cmbViolationVehicle.setPreferredSize(new Dimension(200, 30));
-        UiKit.setFieldHeight(cmbViolationVehicle);
-        row1.add(cmbViolationVehicle);
-
-        row1.add(new JLabel("  Violation Type:"));
-        cmbViolationType = new JComboBox<>();
-        cmbViolationType.setPreferredSize(new Dimension(240, 30));
-        UiKit.setFieldHeight(cmbViolationType);
-        row1.add(cmbViolationType);
-
-        body.add(row1, BorderLayout.NORTH);
-
-        // Row 2: Fine, Date, Time, Location
-        JPanel row2 = new JPanel(new FlowLayout(FlowLayout.LEFT, 8, 6));
-        row2.setBackground(UiKit.WHITE);
-        row2.setBorder(BorderFactory.createCompoundBorder(
-            BorderFactory.createLineBorder(UiKit.SLATE_200, 1), new EmptyBorder(8, 10, 8, 10)));
-
-        row2.add(new JLabel("Fine Amount:"));
-        txtFineAmount = new JTextField();
-        txtFineAmount.setPreferredSize(new Dimension(140, 30));
-        txtFineAmount.setEditable(false);
-        row2.add(txtFineAmount);
-
-        row2.add(new JLabel("  Date:"));
-        txtApprehensionDate = new JSpinner(new SpinnerDateModel());
-        txtApprehensionDate.setEditor(new JSpinner.DateEditor(txtApprehensionDate, "yyyy-MM-dd"));
-        txtApprehensionDate.setPreferredSize(new Dimension(110, 30));
-        row2.add(txtApprehensionDate);
-
-        row2.add(new JLabel("  Time:"));
-        txtApprehensionTime = new JSpinner(new SpinnerDateModel());
-        txtApprehensionTime.setEditor(new JSpinner.DateEditor(txtApprehensionTime, "HH:mm"));
-        txtApprehensionTime.setPreferredSize(new Dimension(90, 30));
-        row2.add(txtApprehensionTime);
-
-        row2.add(new JLabel("  Location:"));
-        txtLocation = new JTextField();
-        txtLocation.setPreferredSize(new Dimension(200, 30));
-        row2.add(txtLocation);
-
-        body.add(row2, BorderLayout.CENTER);
-
-        // Row 3: Remarks
-        JPanel row3 = new JPanel(new BorderLayout(0, 6));
-        row3.setBackground(UiKit.WHITE);
-        row3.setBorder(BorderFactory.createCompoundBorder(
-            BorderFactory.createLineBorder(UiKit.SLATE_200, 1), new EmptyBorder(8, 10, 8, 10)));
-
-        row3.add(new JLabel("Remarks:"), BorderLayout.WEST);
-        txtRemarks = new JTextArea(3, 40);
-        txtRemarks.setLineWrap(true);
-        txtRemarks.setWrapStyleWord(true);
-        txtRemarks.setBorder(BorderFactory.createCompoundBorder(
-            BorderFactory.createLineBorder(UiKit.SLATE_200, 1), new EmptyBorder(4, 6, 4, 6)));
-        row3.add(txtRemarks, BorderLayout.CENTER);
-
-        body.add(row3, BorderLayout.SOUTH);
-
-        card.add(body, BorderLayout.CENTER);
-        panel.add(card, BorderLayout.NORTH);
-
-        // Action buttons — Save=blue, Update=gray, Delete=red, Clear=light gray
-        JPanel btnRow = new JPanel(new FlowLayout(FlowLayout.LEFT, 8, 8));
-        btnRow.setBackground(UiKit.SLATE_100);
-        btnViolationSave = UiKit.primaryButton("Save Violation",
-            Icons.get(Icons.Kind.SAVE, 16, UiKit.WHITE));
-        btnViolationUpdate = UiKit.ghostButton("Update Violation",
-            Icons.get(Icons.Kind.EDIT, 16, UiKit.TEXT_DARK));
-        btnViolationUpdate.setEnabled(false);
-        btnViolationDelete = UiKit.dangerButton("Delete Violation",
-            Icons.get(Icons.Kind.DELETE, 16, UiKit.WHITE));
-        btnViolationDelete.setEnabled(false);
-        btnViolationClear = UiKit.ghostButton("Clear",
-            Icons.get(Icons.Kind.REFRESH, 16, UiKit.TEXT_DARK));
-        btnRow.add(btnViolationSave);
-        btnRow.add(btnViolationUpdate);
-        btnRow.add(btnViolationDelete);
-        btnRow.add(btnViolationClear);
-        panel.add(btnRow, BorderLayout.SOUTH);
-        return panel;
+    /** Action button row — full unclipped labels, primary emphasized. */
+    private JPanel actionRow(JButton... buttons) {
+        JPanel p = new JPanel(new FlowLayout(FlowLayout.LEFT, 10, 0));
+        p.setOpaque(false);
+        p.setBorder(new EmptyBorder(10, 0, 0, 0));
+        for (JButton b : buttons) {
+            p.add(b);
+        }
+        return p;
     }
 
-    /* ================= Tab 3: Violation Records ================= */
+    /* ===== Sub-tab 2: Violation Records ===== */
 
-    private JPanel buildTab3() {
+    private JPanel buildViolationRecordsContent() {
         JPanel panel = new JPanel();
-        panel.setLayout(new BorderLayout(10, 10));
+        panel.setLayout(new BoxLayout(panel, BoxLayout.Y_AXIS));
         panel.setBackground(UiKit.SLATE_100);
+        panel.setAlignmentX(0.0f);
 
-        // ---- Header with title ----
-        JPanel descBar = new JPanel(new BorderLayout(0, 0));
-        descBar.setOpaque(false);
-        descBar.setBorder(new EmptyBorder(0, 0, 12, 0));
-        JLabel descNum = new JLabel("03");
-        descNum.setFont(UiKit.lato(Font.BOLD, 13f));
-        descNum.setForeground(UiKit.SLATE_500);
-        JLabel descTitle = new JLabel("VIOLATION RECORDS");
-        descTitle.setFont(UiKit.lato(Font.BOLD, 15f));
-        descTitle.setForeground(UiKit.SLATE_900);
-        JPanel descLeft = new JPanel(new FlowLayout(FlowLayout.LEFT, 8, 0));
-        descLeft.setOpaque(false);
-        descLeft.add(descNum);
-        descLeft.add(descTitle);
-        descBar.add(descLeft, BorderLayout.WEST);
-        panel.add(descBar, BorderLayout.NORTH);
-
-        // ---- Toolbar: search + filters + refresh ----
+        // ---- Toolbar: search + filters + actions ----
         JPanel toolbar = new JPanel(new FlowLayout(FlowLayout.LEFT, 10, 0));
         toolbar.setBackground(UiKit.WHITE);
+        toolbar.setBorder(new LineBorder(UiKit.SLATE_200, 1));
         toolbar.setBorder(BorderFactory.createCompoundBorder(
             new LineBorder(UiKit.SLATE_200, 1),
-            new EmptyBorder(12, 16, 12, 16)));
+            new EmptyBorder(10, 20, 10, 20)));
 
-        PlaceholderTextField txtSearch = new PlaceholderTextField("Search violator, plate, type…");
-        txtSearch.setPreferredSize(new Dimension(260, 34));
+        PlaceholderTextField txtSearch = new PlaceholderTextField("Search violator, license, plate, violation…");
+        txtSearch.setPreferredSize(new Dimension(280, 36));
         UiKit.setFieldHeight(txtSearch);
 
         cmbStatusFilter = new JComboBox<>(new String[]{"All Status", "ACTIVE", "INACTIVE", "PENDING", "REJECTED"});
-        cmbStatusFilter.setPreferredSize(new Dimension(150, 34));
+        cmbStatusFilter.setPreferredSize(new Dimension(150, 36));
         UiKit.setFieldHeight(cmbStatusFilter);
 
         JButton btnRefresh = UiKit.primaryButton("Refresh",
             Icons.get(Icons.Kind.REFRESH, 16, UiKit.WHITE));
-        btnRefresh.addActionListener(e -> {
-            loadViolationRecords(txtSearch.getText().trim(), String.valueOf(cmbStatusFilter.getSelectedItem()));
-        });
+        btnRefresh.addActionListener(e -> loadViolationRecords(txtSearch.getText().trim(),
+            String.valueOf(cmbStatusFilter.getSelectedItem())));
+
+        JButton btnNewRecord = UiKit.primaryButton("+ New Record",
+            Icons.get(Icons.Kind.ADD, 16, UiKit.WHITE));
+        btnNewRecord.addActionListener(e -> openQuickRecordViolation());
 
         JButton btnArchive = UiKit.dangerButton("Archive Selected",
             Icons.get(Icons.Kind.DELETE, 16, UiKit.WHITE));
@@ -584,68 +540,256 @@ public class UnifiedViolatorVehiclePanel extends JPanel {
         toolbar.add(txtSearch);
         toolbar.add(cmbStatusFilter);
         toolbar.add(btnRefresh);
+        toolbar.add(Box.createHorizontalStrut(16));
+        toolbar.add(btnNewRecord);
+        toolbar.add(Box.createHorizontalGlue());
         toolbar.add(btnArchive);
-        panel.add(toolbar, BorderLayout.NORTH);
+        panel.add(toolbar);
+
+        panel.add(Box.createRigidArea(new Dimension(0, 16)));
 
         // ---- Records table ----
         tblViolations = new JTable();
-        tblViolations.setFont(UiKit.F_TABLE);
-        tblViolations.setRowHeight(32);
-        tblViolations.setBackground(UiKit.WHITE);
-        tblViolations.setForeground(UiKit.SLATE_900);
-        tblViolations.setGridColor(UiKit.SLATE_200);
-        tblViolations.setShowHorizontalLines(true);
-        tblViolations.setShowVerticalLines(false);
-        tblViolations.setIntercellSpacing(new Dimension(0, 1));
-        tblViolations.setSelectionBackground(new Color(235, 245, 255));
-        tblViolations.setSelectionForeground(UiKit.SLATE_900);
-        tblViolations.setFillsViewportHeight(true);
-        tblViolations.setRowMargin(0);
-
-        tblViolations.getTableHeader().setReorderingAllowed(false);
-        tblViolations.getTableHeader().setPreferredSize(new Dimension(0, 30));
-        tblViolations.getTableHeader().setBackground(UiKit.SLATE_50);
-        tblViolations.getTableHeader().setForeground(UiKit.SLATE_500);
-        tblViolations.getTableHeader().setFont(UiKit.F_TABLE_H);
-
-        tblViolations.setDefaultRenderer(Object.class, new DefaultTableCellRenderer() {
-            @Override
-            public Component getTableCellRendererComponent(javax.swing.JTable t, Object value,
-                    boolean sel, boolean focused, int row, int col) {
-                Component c = super.getTableCellRendererComponent(t, value, sel, focused, row, col);
-                if (!sel) {
-                    c.setBackground(row % 2 == 0 ? UiKit.WHITE : UiKit.SLATE_50);
-                    c.setForeground(UiKit.SLATE_900);
-                } else {
-                    c.setBackground(new Color(235, 245, 255));
-                    c.setForeground(UiKit.SLATE_900);
-                }
-                if (c instanceof javax.swing.JComponent jc) {
-                    jc.setBorder(new EmptyBorder(0, 10, 0, 10));
-                }
-                return c;
-            }
-        });
+        UiKit.styleTable(tblViolations);
+        tblViolations.getColumnModel().getColumn(5).setCellRenderer(new StatusBadgeRenderer());
+        tblViolations.getColumnModel().getColumn(6).setCellRenderer(new FineRenderer());
 
         JScrollPane scroll = new JScrollPane(tblViolations);
-        scroll.setBorder(BorderFactory.createLineBorder(UiKit.SLATE_200, 1));
-        scroll.getViewport().setBackground(UiKit.WHITE);
-        scroll.getVerticalScrollBar().setUnitIncrement(16);
-        panel.add(scroll, BorderLayout.CENTER);
+        UiKit.styleScroll(scroll);
+        panel.add(scroll);
 
         // ---- Empty state ----
-        emptyLabel = new JLabel("No violation records found.", SwingConstants.CENTER);
-        emptyLabel.setFont(UiKit.F_FIELD);
-        emptyLabel.setForeground(UiKit.SLATE_500);
+        emptyLabel = UiKit.emptyStatePanel(Icons.get(Icons.Kind.ARCHIVE, 40, UiKit.SLATE_400),
+            "No violation records found.", "Searchable apprehension log linked to registered violators and vehicles");
         emptyLabel.setVisible(false);
-        panel.add(emptyLabel, BorderLayout.SOUTH);
+        panel.add(emptyLabel);
 
         loadViolationRecords("", "All Status");
 
         return panel;
     }
 
-    /* ================= Tab 1 operations ================= */
+    /** Status badge cell renderer. */
+    private static class StatusBadgeRenderer extends DefaultTableCellRenderer {
+        private static final long serialVersionUID = 1L;
+        @Override
+        public java.awt.Component getTableCellRendererComponent(javax.swing.JTable table, Object value,
+                boolean selected, boolean focused, int row, int column) {
+            String s = value == null ? "" : value.toString().toUpperCase();
+            JLabel badge = UiKit.statusBadge(s);
+            badge.setHorizontalAlignment(SwingConstants.CENTER);
+            badge.setOpaque(true);
+            badge.setBorder(new EmptyBorder(3, 10, 3, 10));
+            if (selected) {
+                badge.setBackground(new Color(235, 245, 255));
+            }
+            return badge;
+        }
+    }
+
+    /** Fine amount renderer with ₱ formatting. */
+    private static class FineRenderer extends DefaultTableCellRenderer {
+        private static final long serialVersionUID = 1L;
+        @Override
+        public java.awt.Component getTableCellRendererComponent(javax.swing.JTable table, Object value,
+                boolean selected, boolean focused, int row, int column) {
+            JLabel c = (JLabel) super.getTableCellRendererComponent(table, value, selected, focused, row, column);
+            c.setForeground(UiKit.SLATE_900);
+            c.setFont(UiKit.F_MONO_B);
+            if (value != null) {
+                c.setText("₱" + String.format("%.2f", Double.parseDouble(value.toString())));
+            }
+            c.setBorder(new EmptyBorder(0, 12, 0, 12));
+            return c;
+        }
+    }
+
+    /* ===================== Event Wiring ===================== */
+
+    private void wireEvents() {
+        btnViolatorAdd.addActionListener(e -> saveViolator());
+        btnViolatorUpdate.addActionListener(e -> updateViolator());
+        btnViolatorDelete.addActionListener(e -> deactivateViolator());
+        btnViolatorClear.addActionListener(e -> clearViolator());
+
+        if (!isAgent) {
+            btnVehicleAdd.addActionListener(e -> saveVehicle());
+            btnVehicleUpdate.addActionListener(e -> updateVehicle());
+            btnVehicleDelete.addActionListener(e -> deactivateVehicle());
+            btnVehicleClear.addActionListener(e -> clearVehicle());
+
+            btnViolationSave.addActionListener(e -> saveViolation());
+            btnViolationUpdate.addActionListener(e -> updateViolation());
+            btnViolationDelete.addActionListener(e -> deleteViolation());
+            btnViolationClear.addActionListener(e -> clearViolation());
+
+            cmbViolationViolator.addActionListener(e -> onViolatorSelected());
+            cmbViolationType.addActionListener(e -> onViolationTypeSelected());
+        }
+    }
+
+    /* ===================== Data Loading ===================== */
+
+    private void loadInitialData() {
+        refreshVehicleViolatorCombo();
+        if (!isAgent) {
+            loadViolationCombo();
+        }
+    }
+
+    private void refreshVehicleViolatorCombo() {
+        if (cmbVehicleViolator == null) return;
+        cmbVehicleViolator.removeAllItems();
+        cmbVehicleViolator.addItem("Select a violator...");
+        try {
+            List<Violator> violators = violDao.findAll();
+            for (Violator v : violators) {
+                cmbVehicleViolator.addItem(v.getViolatorId() + " | " + v.getFullName()
+                        + " | " + v.getLicenseNumber());
+            }
+        } catch (Exception ex) { ErrorReporter.unexpected("UI", ex); }
+    }
+
+    private void loadVehicleForSelectedViolator() {
+        Object sel = cmbVehicleViolator.getSelectedItem();
+        if (sel == null || sel.toString().startsWith("Select")) {
+            clearVehicle();
+            return;
+        }
+        try {
+            int violatorId = Integer.parseInt(sel.toString().split("\\|")[0].trim());
+            List<Vehicle> vehicles = vehDao.findByViolator(violatorId);
+            if (vehicles != null && !vehicles.isEmpty()) {
+                Vehicle v = vehicles.get(0);
+                editingVehicleId = v.getVehicleId();
+                txtVehicleId.setText(String.valueOf(v.getVehicleId()));
+                txtVehiclePlate.setText(v.getPlateNumber());
+                cmbVehicleType.setSelectedItem(v.getVehicleType());
+                txtVehicleBrand.setText(v.getBrand());
+                txtVehicleModel.setText(v.getModel());
+                txtVehicleBodyType.setText(v.getBodyType());
+                txtVehicleColor.setText(v.getColor());
+                txtVehicleYearModel.setText(v.getYearModel());
+                txtVehicleEngineNo.setText(v.getEngineNo());
+                txtVehicleChassisNo.setText(v.getChassisNo());
+                txtVehicleMvFileNo.setText(v.getMvFileNo());
+                cmbVehicleFuelType.setSelectedItem(v.getFuelType());
+                txtVehicleClassification.setText(v.getClassification());
+                btnVehicleAdd.setEnabled(false);
+                btnVehicleUpdate.setEnabled(true);
+                btnVehicleDelete.setEnabled(isAdmin);
+                showMsg("Loaded existing vehicle for this violator.", true);
+            } else {
+                clearVehicle();
+                btnVehicleAdd.setEnabled(true);
+                btnVehicleUpdate.setEnabled(false);
+                btnVehicleDelete.setEnabled(false);
+            }
+        } catch (Exception ex) { ErrorReporter.unexpected("UI", ex); }
+    }
+
+    private void loadViolationCombo() {
+        cmbViolationViolator.removeAllItems();
+        cmbViolationVehicle.removeAllItems();
+        cmbViolationType.removeAllItems();
+        violationTypeMap.clear();
+
+        cmbViolationViolator.addItem("Select violator...");
+        cmbViolationVehicle.addItem("Select vehicle...");
+        cmbViolationType.addItem("Select violation type...");
+
+        try {
+            List<Violator> violators = violDao.findAll();
+            for (Violator v : violators) {
+                cmbViolationViolator.addItem(v.getViolatorId() + " | " + v.getFullName()
+                        + " | " + v.getLicenseNumber());
+            }
+        } catch (Exception ex) { ErrorReporter.unexpected("UI", ex); }
+
+        try {
+            List<tvmis_villegas.model.ViolationType> types = vtypeDao.findAll();
+            for (tvmis_villegas.model.ViolationType t : types) {
+                String code = t.getViolationCode();
+                String desc = t.getDescription();
+                double fine = t.getFineAmount();
+                violationTypeMap.put(code, fine);
+                cmbViolationType.addItem(code + " - " + desc);
+            }
+        } catch (Exception ex) { ErrorReporter.unexpected("UI", ex); }
+    }
+
+    private void onViolatorSelected() {
+        Object sel = cmbViolationViolator.getSelectedItem();
+        if (sel == null || sel.toString().startsWith("Select")) {
+            cmbViolationVehicle.removeAllItems();
+            cmbViolationVehicle.addItem("Select vehicle...");
+            return;
+        }
+        try {
+            int violatorId = Integer.parseInt(sel.toString().split("\\|")[0].trim());
+            cmbViolationVehicle.removeAllItems();
+            cmbViolationVehicle.addItem("Select vehicle...");
+            List<Vehicle> vehicles = vehDao.findByViolator(violatorId);
+            for (Vehicle ve : vehicles) {
+                cmbViolationVehicle.addItem(ve.getVehicleId() + " | " + ve.getPlateNumber()
+                        + " | " + ve.getBrand() + " " + ve.getModel());
+            }
+        } catch (Exception ex) { ErrorReporter.unexpected("UI", ex); }
+    }
+
+    private void onViolationTypeSelected() {
+        Object sel = cmbViolationType.getSelectedItem();
+        if (sel == null || sel.toString().startsWith("Select")) {
+            txtFineAmount.setText("");
+            return;
+        }
+        String code = sel.toString().split(" - ")[0].trim();
+        Double fine = violationTypeMap.get(code);
+        if (fine != null) {
+            txtFineAmount.setText(String.format("₱ %.2f", fine));
+        } else {
+            txtFineAmount.setText("");
+        }
+    }
+
+    private void loadViolationRecords(String keyword, String status) {
+        String[] cols = {"Apprehension ID", "Violator Name", "License Number", "Plate Number",
+                         "Violation", "Offense", "Fine Amount", "Apprehension Date", "T.O.P. Status", "Action"};
+        DefaultTableModel model = new DefaultTableModel(cols, 0) {
+            @Override public boolean isCellEditable(int r, int c) { return false; }
+        };
+        try {
+            List<ViolationSummary> list = (keyword.isEmpty()
+                ? vdao.findAllWithDetails()
+                : vdao.searchWithDetails(keyword));
+            SimpleDateFormat sdf = new SimpleDateFormat("yyyy-MM-dd HH:mm");
+            for (ViolationSummary s : list) {
+                String stat = s.paymentStatus != null ? s.paymentStatus : "UNPAID";
+                if (!"All Status".equals(status) && !stat.equalsIgnoreCase(status)) {
+                    continue;
+                }
+                model.addRow(new Object[]{
+                    s.violationId,
+                    s.violatorName != null ? s.violatorName : "N/A",
+                    s.licenseNumber != null ? s.licenseNumber : "N/A",
+                    s.plateNumber != null ? s.plateNumber : "N/A",
+                    s.typeDescription,
+                    stat,
+                    String.format("%.2f", s.fineAmount),
+                    sdf.format(s.violationDate),
+                    stat,
+                    "View"
+                });
+            }
+        } catch (Exception ex) { ErrorReporter.unexpected("UI", ex); }
+        tblViolations.setModel(model);
+
+        if (emptyLabel != null) {
+            emptyLabel.setVisible(model.getRowCount() == 0);
+        }
+    }
+
+    /* ===================== Tab 1 operations ===================== */
 
     private void saveViolator() {
         String name = txtViolatorName.getText().trim();
@@ -727,60 +871,6 @@ public class UnifiedViolatorVehiclePanel extends JPanel {
         btnViolatorAdd.setEnabled(true);
         btnViolatorUpdate.setEnabled(false);
         btnViolatorDelete.setEnabled(false);
-    }
-
-    /** Refreshes the vehicle tab's violator combo box with all registered violators. */
-    private void refreshVehicleViolatorCombo() {
-        if (cmbVehicleViolator == null) return;
-        cmbVehicleViolator.removeAllItems();
-        cmbVehicleViolator.addItem("Select a violator...");
-        try {
-            List<Violator> violators = violDao.findAll();
-            for (Violator v : violators) {
-                cmbVehicleViolator.addItem(v.getViolatorId() + " | " + v.getFullName()
-                        + " | " + v.getLicenseNumber());
-            }
-        } catch (Exception ex) { ErrorReporter.unexpected("UI", ex); }
-    }
-
-    /** When a violator is selected in the vehicle section, load their existing vehicle info. */
-    private void loadVehicleForSelectedViolator() {
-        Object sel = cmbVehicleViolator.getSelectedItem();
-        if (sel == null || sel.toString().startsWith("Select")) {
-            clearVehicle();
-            return;
-        }
-        try {
-            int violatorId = Integer.parseInt(sel.toString().split("\\|")[0].trim());
-            List<Vehicle> vehicles = vehDao.findByViolator(violatorId);
-            if (vehicles != null && !vehicles.isEmpty()) {
-                Vehicle v = vehicles.get(0);
-                editingVehicleId = v.getVehicleId();
-                txtVehicleId.setText(String.valueOf(v.getVehicleId()));
-                txtVehiclePlate.setText(v.getPlateNumber());
-                cmbVehicleType.setSelectedItem(v.getVehicleType());
-                txtVehicleBrand.setText(v.getBrand());
-                txtVehicleModel.setText(v.getModel());
-                txtVehicleBodyType.setText(v.getBodyType());
-                txtVehicleColor.setText(v.getColor());
-                txtVehicleBodyType.setText(v.getBodyType());
-                txtVehicleYearModel.setText(v.getYearModel());
-                txtVehicleEngineNo.setText(v.getEngineNo());
-                txtVehicleChassisNo.setText(v.getChassisNo());
-                txtVehicleMvFileNo.setText(v.getMvFileNo());
-                cmbVehicleFuelType.setSelectedItem(v.getFuelType());
-                txtVehicleClassification.setText(v.getClassification());
-                btnVehicleAdd.setEnabled(false);
-                btnVehicleUpdate.setEnabled(true);
-                btnVehicleDelete.setEnabled(isAdmin);
-                showMsg("Loaded existing vehicle for this violator.", true);
-            } else {
-                clearVehicle();
-                btnVehicleAdd.setEnabled(true);
-                btnVehicleUpdate.setEnabled(false);
-                btnVehicleDelete.setEnabled(false);
-            }
-        } catch (Exception ex) { ErrorReporter.unexpected("UI", ex); }
     }
 
     private void saveVehicle() {
@@ -905,73 +995,7 @@ public class UnifiedViolatorVehiclePanel extends JPanel {
         }
     }
 
-    /* ================= Tab 2 operations ================= */
-
-    private void loadViolationCombo() {
-        cmbViolationViolator.removeAllItems();
-        cmbViolationVehicle.removeAllItems();
-        cmbViolationType.removeAllItems();
-        violationTypeMap.clear();
-
-        cmbViolationViolator.addItem("Select violator...");
-        cmbViolationVehicle.addItem("Select vehicle...");
-        cmbViolationType.addItem("Select violation type...");
-
-        try {
-            List<Violator> violators = violDao.findAll();
-            for (Violator v : violators) {
-                cmbViolationViolator.addItem(v.getViolatorId() + " | " + v.getFullName()
-                        + " | " + v.getLicenseNumber());
-            }
-        } catch (Exception ex) { ErrorReporter.unexpected("UI", ex); }
-
-        try {
-            List<tvmis_villegas.model.ViolationType> types = vtypeDao.findAll();
-            for (tvmis_villegas.model.ViolationType t : types) {
-                String code = t.getViolationCode();
-                String desc = t.getDescription();
-                double fine = t.getFineAmount();
-                violationTypeMap.put(code, fine);
-                cmbViolationType.addItem(code + " - " + desc);
-            }
-        } catch (Exception ex) {
-            ErrorReporter.unexpected("UI", ex);
-        }
-    }
-
-    private void onViolatorSelected() {
-        Object sel = cmbViolationViolator.getSelectedItem();
-        if (sel == null || sel.toString().startsWith("Select")) {
-            cmbViolationVehicle.removeAllItems();
-            cmbViolationVehicle.addItem("Select vehicle...");
-            return;
-        }
-        try {
-            int violatorId = Integer.parseInt(sel.toString().split("\\|")[0].trim());
-            cmbViolationVehicle.removeAllItems();
-            cmbViolationVehicle.addItem("Select vehicle...");
-            List<Vehicle> vehicles = vehDao.findByViolator(violatorId);
-            for (Vehicle ve : vehicles) {
-                cmbViolationVehicle.addItem(ve.getVehicleId() + " | " + ve.getPlateNumber()
-                        + " | " + ve.getBrand() + " " + ve.getModel());
-            }
-        } catch (Exception ex) { ErrorReporter.unexpected("UI", ex); }
-    }
-
-    private void onViolationTypeSelected() {
-        Object sel = cmbViolationType.getSelectedItem();
-        if (sel == null || sel.toString().startsWith("Select")) {
-            txtFineAmount.setText("");
-            return;
-        }
-        String code = sel.toString().split(" - ")[0].trim();
-        Double fine = violationTypeMap.get(code);
-        if (fine != null) {
-            txtFineAmount.setText(String.format("₹ %.2f", fine));
-        } else {
-            txtFineAmount.setText("");
-        }
-    }
+    /* ===================== Tab 2 operations ===================== */
 
     private void saveViolation() {
         Object vs = cmbViolationViolator.getSelectedItem();
@@ -1108,55 +1132,12 @@ public class UnifiedViolatorVehiclePanel extends JPanel {
         }
     }
 
-    /* ================= Tab 3 operations ================= */
-
-    private void loadViolationRecords(String keyword, String status) {
-        String[] cols = {"Apprehension ID", "Violator Name", "License Number", "Plate Number",
-                         "Violation", "Offense", "Fine Amount", "Apprehension Date", "T.O.P. Status", "Action"};
-        javax.swing.table.DefaultTableModel model = new javax.swing.table.DefaultTableModel(cols, 0) {
-            @Override public boolean isCellEditable(int r, int c) { return false; }
-        };
-        try {
-            List<ViolationSummary> list = (keyword.isEmpty()
-                ? vdao.findAllWithDetails()
-                : vdao.searchWithDetails(keyword));
-            SimpleDateFormat sdf = new SimpleDateFormat("yyyy-MM-dd HH:mm");
-            for (ViolationSummary s : list) {
-                String stat = s.paymentStatus != null ? s.paymentStatus : "UNPAID";
-                if (!"All Status".equals(status) && !stat.equalsIgnoreCase(status)) {
-                    continue;
-                }
-                model.addRow(new Object[]{
-                    s.violationId,
-                    s.violatorName != null ? s.violatorName : "N/A",
-                    s.licenseNumber != null ? s.licenseNumber : "N/A",
-                    s.plateNumber != null ? s.plateNumber : "N/A",
-                    s.typeDescription,
-                    stat,
-                    String.format("₹ %.2f", s.fineAmount),
-                    sdf.format(s.violationDate),
-                    stat,
-                    "View"
-                });
-            }
-        } catch (Exception ex) { ErrorReporter.unexpected("UI", ex); }
-        tblViolations.setModel(model);
-
-        // Show/hide empty state
-        if (emptyLabel != null) {
-            emptyLabel.setVisible(model.getRowCount() == 0);
-        }
+    private void openQuickRecordViolation() {
+        showMsg("Use the Violation Information form to record a new apprehension.", true);
     }
 
-    private void showMsg(String msg, boolean success) {
-        JOptionPane.showMessageDialog(this, msg, success ? "Success" : "Error",
-            success ? JOptionPane.INFORMATION_MESSAGE : JOptionPane.ERROR_MESSAGE);
-    }
+    /* ===================== Helpers ===================== */
 
-    /**
-     * Combines a date-only value and a time-only value (both from {@link JSpinner}
-     * pickers) into a single {@link Date}, so no free-text parsing is required.
-     */
     private Date combineDateTime(Date datePart, Date timePart) {
         Calendar cal = Calendar.getInstance();
         cal.setTime(datePart != null ? datePart : new Date());
@@ -1167,5 +1148,10 @@ public class UnifiedViolatorVehiclePanel extends JPanel {
         cal.set(Calendar.SECOND, 0);
         cal.set(Calendar.MILLISECOND, 0);
         return cal.getTime();
+    }
+
+    private void showMsg(String msg, boolean success) {
+        JOptionPane.showMessageDialog(this, msg, success ? "Success" : "Error",
+            success ? JOptionPane.INFORMATION_MESSAGE : JOptionPane.ERROR_MESSAGE);
     }
 }

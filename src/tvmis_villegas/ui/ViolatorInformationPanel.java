@@ -91,9 +91,9 @@ public class ViolatorInformationPanel extends JPanel {
 
         // ---- Form fields grid ----
         txtViolatorId = UiKit.displayField("Auto-generated");
-        txtViolatorName = new PlaceholderTextField("Enter full name");
-        txtLicenseNo = new PlaceholderTextField("Enter license number");
-        txtViolatorAddress = new PlaceholderTextField("House no., street, barangay, city");
+        txtViolatorName = new PlaceholderTextField("e.g. Juan Dela Cruz");
+        txtLicenseNo = new PlaceholderTextField("e.g. NCR-1234567890");
+        txtViolatorAddress = new PlaceholderTextField("e.g. 123 Main St, Brgy. Central, Quezon City");
         UiKit.setFieldHeight(txtViolatorName);
         UiKit.setFieldHeight(txtLicenseNo);
         UiKit.setFieldHeight(txtViolatorAddress);

@@ -218,21 +218,22 @@ public class ViolationInformationPanel extends JPanel {
         txtApprehensionTime.setValue(new Date());
         txtApprehensionTime.setPreferredSize(new Dimension(130, 36));
 
-        txtApprehensionLocation = new PlaceholderTextField("Apprehension location");
+        txtApprehensionLocation = new PlaceholderTextField("e.g. EDSA, Quezon City");
         txtApprehensionLocation.setPreferredSize(new Dimension(340, 36));
         UiKit.setFieldHeight(txtApprehensionLocation);
 
-        txtApprehendingOfficer = new PlaceholderTextField("Apprehending officer");
+        txtApprehendingOfficer = new PlaceholderTextField("e.g. Officer Juan Reyes");
         txtApprehendingOfficer.setPreferredSize(new Dimension(340, 36));
         UiKit.setFieldHeight(txtApprehendingOfficer);
 
-        txtAssignedOffice = new PlaceholderTextField("LTO Region XI");
+        txtAssignedOffice = new PlaceholderTextField("e.g. LTO Region XI");
         txtAssignedOffice.setPreferredSize(new Dimension(340, 36));
         UiKit.setFieldHeight(txtAssignedOffice);
 
         txtRemarks = new JTextArea(3, 40);
         txtRemarks.setLineWrap(true);
         txtRemarks.setWrapStyleWord(true);
+        txtRemarks.setToolTipText("e.g. Observed reckless driving, no helmet, expired registration");
         UiKit.setFieldHeight(txtRemarks);
 
         body.add(fieldRow(

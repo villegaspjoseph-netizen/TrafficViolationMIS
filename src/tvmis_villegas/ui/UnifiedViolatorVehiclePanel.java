@@ -551,8 +551,6 @@ public class UnifiedViolatorVehiclePanel extends JPanel {
         // ---- Records table ----
         tblViolations = new JTable();
         UiKit.styleTable(tblViolations);
-        tblViolations.getColumnModel().getColumn(5).setCellRenderer(new StatusBadgeRenderer());
-        tblViolations.getColumnModel().getColumn(6).setCellRenderer(new FineRenderer());
 
         JScrollPane scroll = new JScrollPane(tblViolations);
         UiKit.styleScroll(scroll);
@@ -783,6 +781,8 @@ public class UnifiedViolatorVehiclePanel extends JPanel {
             }
         } catch (Exception ex) { ErrorReporter.unexpected("UI", ex); }
         tblViolations.setModel(model);
+        tblViolations.getColumnModel().getColumn(5).setCellRenderer(new StatusBadgeRenderer());
+        tblViolations.getColumnModel().getColumn(6).setCellRenderer(new FineRenderer());
 
         if (emptyLabel != null) {
             emptyLabel.setVisible(model.getRowCount() == 0);

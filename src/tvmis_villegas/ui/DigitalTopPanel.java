@@ -73,25 +73,12 @@ public class DigitalTopPanel extends JPanel {
 
     private static final long serialVersionUID = 1L;
 
-    // ---- Professional LTO-inspired palette ----
+    // ---- Professional LTO-inspired palette (unique tones only; shared
+    //     tokens reference UiKit) ----
     private static final Color NAVY_950   = new Color(7, 16, 30);    // #07101E deep bg
     private static final Color NAVY_900   = new Color(11, 25, 44);   // #0B192C header bg
     private static final Color NAVY_850   = new Color(15, 35, 66);   // #0F2342 borders
-    private static final Color SLATE_700  = new Color(51, 65, 85);   // #334155 body text
     private static final Color SLATE_950  = new Color(2, 6, 23);     // #020617 violation type text
-    private static final Color LTO_BLUE   = new Color(0, 56, 168);   // #0038A8 primary
-    private static final Color LTO_RED    = new Color(206, 17, 38);  // #CE1126 danger / fine
-    private static final Color LTO_GOLD   = new Color(252, 209, 22); // #FCD116 accent
-    private static final Color SLATE_100  = new Color(241, 245, 249);// #F1F5F9 page bg
-    private static final Color SLATE_50   = new Color(248, 250, 252);// #F8FAFC card surface
-    private static final Color SLATE_200  = new Color(226, 232, 240);// #E2E8F0 borders
-    private static final Color SLATE_900  = new Color(30, 41, 59);   // #1E293B heading text
-    private static final Color SLATE_500  = new Color(100, 116, 139);// #64748B muted text
-    private static final Color SLATE_400  = new Color(148, 163, 184);// #94A3B8 placeholder
-    private static final Color EMERALD_100= new Color(209, 250, 229);// #D1FAE5 settled bg
-    private static final Color EMERALD_700= new Color(4, 120, 87);   // #047857 settled text
-    private static final Color AMBER_100  = new Color(254, 243, 199);// #FEF3C7 unpaid bg
-    private static final Color AMBER_800  = new Color(180, 83, 9);   // #B45309 unpaid text
 
     // ---- Typography ----
     private static final Font F_TITLE   = UiKit.lato(Font.BOLD, 16f);
@@ -137,7 +124,7 @@ public class DigitalTopPanel extends JPanel {
     private JTextField txtExternalOr;
 
     public DigitalTopPanel() {
-        setBackground(SLATE_100);
+        setBackground(UiKit.SLATE_100);
         setLayout(new BorderLayout(0, 0));
         setBorder(new EmptyBorder(0, 0, 0, 0));
 
@@ -160,7 +147,7 @@ public class DigitalTopPanel extends JPanel {
         ltoBadge.setText("LTO");
         ltoBadge.setFont(UiKit.lato(Font.BOLD, 12f));
         ltoBadge.setForeground(Color.WHITE);
-        ltoBadge.setBackground(LTO_BLUE);
+        ltoBadge.setBackground(UiKit.LTO_BLUE);
         ltoBadge.setOpaque(true);
         ltoBadge.setHorizontalAlignment(SwingConstants.CENTER);
         ltoBadge.setPreferredSize(new Dimension(40, 40));
@@ -207,14 +194,14 @@ public class DigitalTopPanel extends JPanel {
 
         // ============ MAIN CONTENT ============
         JPanel mainContent = new JPanel(new BorderLayout(0, 0));
-        mainContent.setBackground(SLATE_100);
+        mainContent.setBackground(UiKit.SLATE_100);
         mainContent.setBorder(new EmptyBorder(16, 16, 16, 16));
 
         // ---- Control & Selector Panel ----
         JPanel controlPanel = new JPanel(new BorderLayout(0, 0));
         controlPanel.setBackground(Color.WHITE);
         controlPanel.setBorder(BorderFactory.createCompoundBorder(
-            new LineBorder(SLATE_200, 1),
+            new LineBorder(UiKit.SLATE_200, 1),
             new EmptyBorder(0, 0, 0, 0)));
 
         JPanel controlInner = new JPanel(new BorderLayout(12, 10));
@@ -229,7 +216,7 @@ public class DigitalTopPanel extends JPanel {
         selectorWrap.setBackground(Color.WHITE);
         JLabel selectorLabel = new JLabel("1. Select Saved Apprehension Record");
         selectorLabel.setFont(F_LABEL);
-        selectorLabel.setForeground(SLATE_500);
+        selectorLabel.setForeground(UiKit.SLATE_500);
         selectorLabel.setBorder(new EmptyBorder(0, 0, 4, 0));
         selectorWrap.add(selectorLabel, BorderLayout.NORTH);
 
@@ -257,35 +244,17 @@ public class DigitalTopPanel extends JPanel {
         row2.setBackground(Color.WHITE);
         row2.setBorder(new EmptyBorder(8, 0, 0, 0));
 
-        btnIssueTop = new JButton("Issue & Save Digital T.O.P.");
+        btnIssueTop = UiKit.primaryButton("Issue & Save Digital T.O.P.");
         btnIssueTop.setFont(F_SECTION);
-        btnIssueTop.setForeground(Color.WHITE);
-        btnIssueTop.setBackground(LTO_BLUE);
-        btnIssueTop.setCursor(new java.awt.Cursor(java.awt.Cursor.HAND_CURSOR));
-        btnIssueTop.setFocusPainted(false);
-        btnIssueTop.setBorderPainted(false);
-        btnIssueTop.setBorder(new EmptyBorder(6, 14, 6, 14));
         btnIssueTop.setEnabled(false);
         btnIssueTop.addActionListener(e -> issueDigitalTop());
 
-        btnVerifySettlement = new JButton("Verify External O.R. Settlement");
+        btnVerifySettlement = UiKit.ghostButton("Verify External O.R. Settlement");
         btnVerifySettlement.setFont(F_SECTION);
-        btnVerifySettlement.setForeground(Color.WHITE);
-        btnVerifySettlement.setBackground(new Color(16, 132, 255)); // emerald-600-ish
-        btnVerifySettlement.setCursor(new java.awt.Cursor(java.awt.Cursor.HAND_CURSOR));
-        btnVerifySettlement.setFocusPainted(false);
-        btnVerifySettlement.setBorderPainted(false);
-        btnVerifySettlement.setBorder(new EmptyBorder(6, 14, 6, 14));
         btnVerifySettlement.setVisible(false);
 
-        btnPrintTop = new JButton("Print / Save as PDF");
+        btnPrintTop = UiKit.ghostButton("Print / Save as PDF");
         btnPrintTop.setFont(F_SECTION);
-        btnPrintTop.setForeground(Color.WHITE);
-        btnPrintTop.setBackground(NAVY_900);
-        btnPrintTop.setCursor(new java.awt.Cursor(java.awt.Cursor.HAND_CURSOR));
-        btnPrintTop.setFocusPainted(false);
-        btnPrintTop.setBorderPainted(false);
-        btnPrintTop.setBorder(new EmptyBorder(6, 14, 6, 14));
         btnPrintTop.addActionListener(e -> printDocument());
 
         row2.add(btnIssueTop);
@@ -325,51 +294,19 @@ public class DigitalTopPanel extends JPanel {
 
         JPanel drawerRow = new JPanel(new FlowLayout(FlowLayout.LEFT, 8, 0));
         drawerRow.setBackground(new Color(231, 253, 247));
-        txtExternalOr = new JTextField("e.g., LBP-OR-2026-884120");
+        txtExternalOr = UiKit.field("e.g., LBP-OR-2026-884120");
         txtExternalOr.setFont(F_MONO);
-        txtExternalOr.setPreferredSize(new Dimension(260, 30));
-        txtExternalOr.setMinimumSize(new Dimension(260, 30));
-        txtExternalOr.setBorder(BorderFactory.createCompoundBorder(
-            new LineBorder(new Color(134, 239, 172), 1),
-            new EmptyBorder(6, 10, 6, 10)));
-        txtExternalOr.addFocusListener(new FocusAdapter() {
-            @Override
-            public void focusGained(FocusEvent e) {
-                if (txtExternalOr.getText().equals("e.g., LBP-OR-2026-884120")) {
-                    txtExternalOr.setText("");
-                    txtExternalOr.setForeground(SLATE_900);
-                }
-            }
-            @Override
-            public void focusLost(FocusEvent e) {
-                if (txtExternalOr.getText().trim().isEmpty()) {
-                    txtExternalOr.setText("e.g., LBP-OR-2026-884120");
-                    txtExternalOr.setForeground(SLATE_500);
-                }
-            }
-        });
+        txtExternalOr.setPreferredSize(new Dimension(260, 36));
+        txtExternalOr.setMinimumSize(new Dimension(260, 36));
         drawerRow.add(txtExternalOr);
 
-        JButton btnConfirmSettle = new JButton("Mark SETTLED & Archive");
+        JButton btnConfirmSettle = UiKit.successButton("Mark SETTLED & Archive");
         btnConfirmSettle.setFont(F_SECTION);
-        btnConfirmSettle.setForeground(Color.WHITE);
-        btnConfirmSettle.setBackground(new Color(16, 132, 255));
-        btnConfirmSettle.setCursor(new java.awt.Cursor(java.awt.Cursor.HAND_CURSOR));
-        btnConfirmSettle.setFocusPainted(false);
-        btnConfirmSettle.setBorderPainted(false);
-        btnConfirmSettle.setBorder(new EmptyBorder(6, 14, 6, 14));
         btnConfirmSettle.addActionListener(e -> confirmExternalSettlement());
         drawerRow.add(btnConfirmSettle);
 
-        JButton btnCancelSettle = new JButton("Cancel");
+        JButton btnCancelSettle = UiKit.ghostButton("Cancel");
         btnCancelSettle.setFont(F_SECTION);
-        btnCancelSettle.setForeground(new Color(15, 77, 50));
-        btnCancelSettle.setBackground(Color.WHITE);
-        btnCancelSettle.setCursor(new java.awt.Cursor(java.awt.Cursor.HAND_CURSOR));
-        btnCancelSettle.setFocusPainted(false);
-        btnCancelSettle.setBorder(BorderFactory.createCompoundBorder(
-            new LineBorder(new Color(134, 239, 172), 1),
-            new EmptyBorder(6, 14, 6, 14)));
         btnCancelSettle.addActionListener(e -> settlementDrawer.setVisible(false));
         drawerRow.add(btnCancelSettle);
 
@@ -382,7 +319,7 @@ public class DigitalTopPanel extends JPanel {
         JPanel docSheet = buildPrintableTopSheet();
         JScrollPane docScroll = new JScrollPane(docSheet);
         docScroll.setBorder(BorderFactory.createEmptyBorder());
-        docScroll.getViewport().setBackground(SLATE_100);
+        docScroll.getViewport().setBackground(UiKit.SLATE_100);
         docScroll.setHorizontalScrollBarPolicy(JScrollPane.HORIZONTAL_SCROLLBAR_NEVER);
         docScroll.getVerticalScrollBar().setUnitIncrement(16);
         mainContent.add(docScroll, BorderLayout.CENTER);
@@ -428,7 +365,7 @@ public class DigitalTopPanel extends JPanel {
         doTrBadge.setPreferredSize(new Dimension(56, 56));
         doTrBadge.setMinimumSize(new Dimension(56, 56));
         doTrBadge.setMaximumSize(new Dimension(56, 56));
-        doTrBadge.setBorder(new LineBorder(LTO_GOLD, 2));
+        doTrBadge.setBorder(new LineBorder(UiKit.LTO_GOLD, 2));
         brand.add(doTrBadge);
 
         JPanel brandTextCol = new JPanel();
@@ -436,11 +373,11 @@ public class DigitalTopPanel extends JPanel {
         brandTextCol.setBackground(Color.WHITE);
         JLabel repLabel = new JLabel("Republic of the Philippines");
         repLabel.setFont(UiKit.lato(Font.BOLD, 10f));
-        repLabel.setForeground(SLATE_500);
+        repLabel.setForeground(UiKit.SLATE_500);
         repLabel.setAlignmentX(0.0f);
         JLabel deptLabel = new JLabel("Department of Transportation • Land Transportation Office");
         deptLabel.setFont(UiKit.lato(Font.BOLD, 11f));
-        deptLabel.setForeground(SLATE_900);
+        deptLabel.setForeground(UiKit.SLATE_900);
         deptLabel.setAlignmentX(0.0f);
         JLabel officeLabel = new JLabel("Regional Office No. XI — Davao Region");
         officeLabel.setFont(UiKit.lato(Font.BOLD, 10f));
@@ -448,7 +385,7 @@ public class DigitalTopPanel extends JPanel {
         officeLabel.setAlignmentX(0.0f);
         JLabel topTitle = new JLabel("TEMPORARY OPERATOR'S PERMIT (DIGITAL T.O.P.)");
         topTitle.setFont(UiKit.lato(Font.BOLD, 16f));
-        topTitle.setForeground(SLATE_900);
+        topTitle.setForeground(UiKit.SLATE_900);
         topTitle.setAlignmentX(0.0f);
         brandTextCol.add(repLabel);
         brandTextCol.add(Box.createRigidArea(new Dimension(0, 1)));
@@ -474,24 +411,24 @@ public class DigitalTopPanel extends JPanel {
             new EmptyBorder(6, 10, 6, 10)));
         JLabel refLabel = new JLabel("T.O.P. Reference No.");
         refLabel.setFont(UiKit.lato(Font.BOLD, 9f));
-        refLabel.setForeground(SLATE_500);
+        refLabel.setForeground(UiKit.SLATE_500);
         refLabel.setAlignmentX(0.0f);
         lblDocRefNo = new JLabel("PENDING ISSUANCE");
         lblDocRefNo.setFont(F_MONO_B);
-        lblDocRefNo.setForeground(LTO_RED);
+        lblDocRefNo.setForeground(UiKit.LTO_RED);
         lblDocRefNo.setAlignmentX(0.0f);
         refBox.add(refLabel, BorderLayout.NORTH);
         refBox.add(lblDocRefNo, BorderLayout.SOUTH);
 
         lblDocDateIssued = new JLabel("Date Issued: —");
         lblDocDateIssued.setFont(F_SMALL);
-        lblDocDateIssued.setForeground(SLATE_700);
+        lblDocDateIssued.setForeground(UiKit.SLATE_700);
         lblDocDateIssued.setAlignmentX(0.0f);
         lblDocDateIssued.setBorder(new EmptyBorder(6, 0, 0, 0));
 
         lblDocSettlementStatus = new JLabel("STATUS: UNPAID");
         lblDocSettlementStatus.setFont(F_MONO);
-        lblDocSettlementStatus.setForeground(AMBER_800);
+        lblDocSettlementStatus.setForeground(UiKit.AMBER_800);
         lblDocSettlementStatus.setBackground(new Color(254, 243, 199));
         lblDocSettlementStatus.setOpaque(true);
         lblDocSettlementStatus.setBorder(new EmptyBorder(2, 8, 2, 8));
@@ -514,10 +451,10 @@ public class DigitalTopPanel extends JPanel {
         sheet.add(buildDocSection(
             "Section 1 — Violator / Driver Information",
             new Object[][]{
-                {"Violator Full Name", lblS1Name = new JLabel("—"), SLATE_900},
+                {"Violator Full Name", lblS1Name = new JLabel("—"), UiKit.SLATE_900},
                 {"Driver's License No.", lblS1License = new JLabel("—"), new Color(37, 99, 235)},
-                {"Violator ID", lblS1Id = new JLabel("—"), SLATE_700},
-                {"Complete Residential Address", lblS1Address = new JLabel("—"), SLATE_700},
+                {"Violator ID", lblS1Id = new JLabel("—"), UiKit.SLATE_700},
+                {"Complete Residential Address", lblS1Address = new JLabel("—"), UiKit.SLATE_700},
             },
             new int[]{1, 1, 1, 3}
         ));
@@ -527,13 +464,13 @@ public class DigitalTopPanel extends JPanel {
             "Section 2 — Motor Vehicle Information",
             new Object[][]{
                 {"Plate Number", lblS2Plate = new JLabel("—"), new Color(30, 41, 59)},
-                {"Vehicle Type", lblS2Type = new JLabel("—"), SLATE_700},
-                {"Make / Model", lblS2MakeModel = new JLabel("—"), SLATE_700},
-                {"Body / Color / Year", lblS2Bcy = new JLabel("—"), SLATE_700},
-                {"Engine Number", lblS2Engine = new JLabel("—"), SLATE_700},
-                {"Chassis Number", lblS2Chassis = new JLabel("—"), SLATE_700},
-                {"MV File Number", lblS2MvFile = new JLabel("—"), SLATE_700},
-                {"Fuel / Classification", lblS2FuelClass = new JLabel("—"), SLATE_700},
+                {"Vehicle Type", lblS2Type = new JLabel("—"), UiKit.SLATE_700},
+                {"Make / Model", lblS2MakeModel = new JLabel("—"), UiKit.SLATE_700},
+                {"Body / Color / Year", lblS2Bcy = new JLabel("—"), UiKit.SLATE_700},
+                {"Engine Number", lblS2Engine = new JLabel("—"), UiKit.SLATE_700},
+                {"Chassis Number", lblS2Chassis = new JLabel("—"), UiKit.SLATE_700},
+                {"MV File Number", lblS2MvFile = new JLabel("—"), UiKit.SLATE_700},
+                {"Fuel / Classification", lblS2FuelClass = new JLabel("—"), UiKit.SLATE_700},
             },
             new int[]{1, 1, 1, 1, 1, 1, 1, 1}
         ));
@@ -543,12 +480,12 @@ public class DigitalTopPanel extends JPanel {
             "Section 3 — Traffic Violation & Apprehension Details",
             new Object[][]{
                 {"Violation Type", lblS3Violation = new JLabel("—"), SLATE_950},
-                {"Fine Amount", lblS3Fine = new JLabel("—"), LTO_RED},
-                {"Apprehension Date & Time", lblS3DateTime = new JLabel("—"), SLATE_700},
-                {"Apprehending Officer", lblS3Officer = new JLabel("—"), SLATE_700},
-                {"LTO Region XI Office", lblS3Office = new JLabel("—"), SLATE_700},
-                {"Apprehension Location", lblS3Location = new JLabel("—"), SLATE_700},
-                {"Remarks", lblS3Remarks = new JLabel("—"), SLATE_700},
+                {"Fine Amount", lblS3Fine = new JLabel("—"), UiKit.LTO_RED},
+                {"Apprehension Date & Time", lblS3DateTime = new JLabel("—"), UiKit.SLATE_700},
+                {"Apprehending Officer", lblS3Officer = new JLabel("—"), UiKit.SLATE_700},
+                {"LTO Region XI Office", lblS3Office = new JLabel("—"), UiKit.SLATE_700},
+                {"Apprehension Location", lblS3Location = new JLabel("—"), UiKit.SLATE_700},
+                {"Remarks", lblS3Remarks = new JLabel("—"), UiKit.SLATE_700},
             },
             new int[]{8, 4, 3, 3, 3, 3, 3}
         );
@@ -587,11 +524,11 @@ public class DigitalTopPanel extends JPanel {
         sigLeft.setBackground(Color.WHITE);
         lblSigOfficer = new JLabel("___________________________");
         lblSigOfficer.setFont(UiKit.lato(Font.BOLD, 11f));
-        lblSigOfficer.setForeground(SLATE_900);
+        lblSigOfficer.setForeground(UiKit.SLATE_900);
         lblSigOfficer.setHorizontalAlignment(SwingConstants.CENTER);
         JLabel sigLeftSub = new JLabel("Apprehending Officer (Signature Over Printed Name)");
         sigLeftSub.setFont(F_SECTION);
-        sigLeftSub.setForeground(SLATE_700);
+        sigLeftSub.setForeground(UiKit.SLATE_700);
         sigLeftSub.setHorizontalAlignment(SwingConstants.CENTER);
         sigLeftSub.setBorder(new EmptyBorder(4, 0, 0, 0));
         sigLeft.add(lblSigOfficer, BorderLayout.NORTH);
@@ -601,11 +538,11 @@ public class DigitalTopPanel extends JPanel {
         sigRight.setBackground(Color.WHITE);
         lblSigDriver = new JLabel("___________________________");
         lblSigDriver.setFont(UiKit.lato(Font.BOLD, 11f));
-        lblSigDriver.setForeground(SLATE_900);
+        lblSigDriver.setForeground(UiKit.SLATE_900);
         lblSigDriver.setHorizontalAlignment(SwingConstants.CENTER);
         JLabel sigRightSub = new JLabel("Receiving Driver (Signature Over Printed Name)");
         sigRightSub.setFont(F_SECTION);
-        sigRightSub.setForeground(SLATE_700);
+        sigRightSub.setForeground(UiKit.SLATE_700);
         sigRightSub.setHorizontalAlignment(SwingConstants.CENTER);
         sigRightSub.setBorder(new EmptyBorder(4, 0, 0, 0));
         sigRight.add(lblSigDriver, BorderLayout.NORTH);
@@ -639,7 +576,7 @@ public class DigitalTopPanel extends JPanel {
         JPanel section = new JPanel(new BorderLayout(0, 0));
         section.setBackground(Color.WHITE);
         section.setBorder(BorderFactory.createCompoundBorder(
-            new LineBorder(SLATE_200, 1),
+            new LineBorder(UiKit.SLATE_200, 1),
             new EmptyBorder(0, 0, 0, 0)));
 
         JPanel sectionHeader = new JPanel(new BorderLayout(0, 0));
@@ -666,7 +603,7 @@ public class DigitalTopPanel extends JPanel {
 
             JLabel lab = new JLabel(label);
             lab.setFont(F_LABEL);
-            lab.setForeground(SLATE_400);
+            lab.setForeground(UiKit.SLATE_400);
             lab.setAlignmentX(0.0f);
             row.add(lab, BorderLayout.NORTH);
 
@@ -828,22 +765,22 @@ public class DigitalTopPanel extends JPanel {
             lblDocDateIssued.setText("Date Issued: " + existingTop[1]);
             lblDocSettlementStatus.setText("STATUS: " + existingTop[2]);
             if ("SETTLED".equalsIgnoreCase(String.valueOf(existingTop[2]))) {
-                lblDocSettlementStatus.setForeground(EMERALD_700);
-                lblDocSettlementStatus.setBackground(EMERALD_100);
-                lblS3Fine.setForeground(EMERALD_700);
+                lblDocSettlementStatus.setForeground(UiKit.EMERALD_700);
+                lblDocSettlementStatus.setBackground(UiKit.EMERALD_100);
+                lblS3Fine.setForeground(UiKit.EMERALD_700);
                 lblStatusPill.setText("SETTLED • " + existingTop[0]);
-                lblStatusPill.setForeground(EMERALD_700);
-                lblStatusPill.setBackground(EMERALD_100);
+                lblStatusPill.setForeground(UiKit.EMERALD_700);
+                lblStatusPill.setBackground(UiKit.EMERALD_100);
                 btnVerifySettlement.setVisible(false);
                 panelS3OrRow.setVisible(true);
                 lblS3OrNo.setText(existingTop[3] != null ? String.valueOf(existingTop[3]) : "VERIFIED");
             } else {
-                lblDocSettlementStatus.setForeground(AMBER_800);
-                lblDocSettlementStatus.setBackground(AMBER_100);
-                lblS3Fine.setForeground(LTO_RED);
+                lblDocSettlementStatus.setForeground(UiKit.AMBER_800);
+                lblDocSettlementStatus.setBackground(UiKit.AMBER_100);
+                lblS3Fine.setForeground(UiKit.LTO_RED);
                 lblStatusPill.setText("ISSUED (LOCKED) • " + existingTop[0]);
-                lblStatusPill.setForeground(AMBER_800);
-                lblStatusPill.setBackground(AMBER_100);
+                lblStatusPill.setForeground(UiKit.AMBER_800);
+                lblStatusPill.setBackground(UiKit.AMBER_100);
                 btnVerifySettlement.setVisible(true);
                 panelS3OrRow.setVisible(false);
             }
@@ -851,12 +788,12 @@ public class DigitalTopPanel extends JPanel {
             btnPrintTop.setEnabled(true);
         } else {
             lblDocRefNo.setText("PENDING ISSUANCE");
-            lblDocRefNo.setForeground(LTO_RED);
+            lblDocRefNo.setForeground(UiKit.LTO_RED);
             lblDocDateIssued.setText("Date Issued: Not Yet Issued");
             lblDocSettlementStatus.setText("STATUS: DRAFT PREVIEW");
-            lblDocSettlementStatus.setForeground(SLATE_500);
+            lblDocSettlementStatus.setForeground(UiKit.SLATE_500);
             lblDocSettlementStatus.setBackground(new Color(234, 236, 240));
-            lblS3Fine.setForeground(LTO_RED);
+            lblS3Fine.setForeground(UiKit.LTO_RED);
             lblStatusPill.setText("READY TO GENERATE T.O.P.");
             lblStatusPill.setForeground(new Color(37, 99, 235));
             lblStatusPill.setBackground(new Color(239, 246, 255));
@@ -892,11 +829,11 @@ public class DigitalTopPanel extends JPanel {
         lblSigOfficer.setText("___________________________");
         lblSigDriver.setText("___________________________");
         lblDocRefNo.setText("UNISSUED");
-        lblDocRefNo.setForeground(LTO_RED);
+        lblDocRefNo.setForeground(UiKit.LTO_RED);
         lblDocDateIssued.setText("Date Issued: —");
         lblDocSettlementStatus.setText("STATUS: UNPAID");
-        lblDocSettlementStatus.setForeground(AMBER_800);
-        lblDocSettlementStatus.setBackground(AMBER_100);
+        lblDocSettlementStatus.setForeground(UiKit.AMBER_800);
+        lblDocSettlementStatus.setBackground(UiKit.AMBER_100);
         panelS3OrRow.setVisible(false);
         lblS3OrNo.setText("—");
     }

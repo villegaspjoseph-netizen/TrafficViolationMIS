@@ -367,10 +367,13 @@ public final class UiKit {
         return f;
     }
 
-    /** Sets consistent height on combo boxes and text areas. */
+    /** Sets consistent height on combo boxes and text areas.
+     *  Combo boxes keep their natural preferred width (GridLayout-safe) while
+     *  forcing a consistent 36px height. */
     public static void setFieldHeight(Component c) {
         if (c instanceof javax.swing.JComboBox<?> cb) {
-            cb.setPreferredSize(new Dimension(0, 36));
+            Dimension d = cb.getPreferredSize();
+            cb.setPreferredSize(new Dimension(Math.max(d.width, 120), 36));
             cb.setMinimumSize(new Dimension(100, 36));
             cb.setMaximumSize(new Dimension(Integer.MAX_VALUE, 36));
             cb.setBorder(BorderFactory.createCompoundBorder(

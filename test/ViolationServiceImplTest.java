@@ -62,6 +62,16 @@ public class ViolationServiceImplTest {
         }
         @Override public void logActivity(int personnelId, String action, String tableName,
                                           int recordId, String oldValues, String newValues) {}
+
+        @Override
+        public boolean setArchivedStatus(int violationId, String status) {
+            throw new UnsupportedOperationException("Not supported yet."); // Generated from nbfs://nbhost/SystemFileSystem/Templates/Classes/Code/GeneratedMethodBody
+        }
+
+        @Override
+        public int getArchivedViolationsCount() {
+            throw new UnsupportedOperationException("Not supported yet."); // Generated from nbfs://nbhost/SystemFileSystem/Templates/Classes/Code/GeneratedMethodBody
+        }
     }
 
     private static Violation newViolation(int typeId, double fine) {

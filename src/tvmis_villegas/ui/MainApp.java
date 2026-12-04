@@ -51,6 +51,7 @@ public class MainApp extends JFrame {
     private JLabel clockLabel;
     private JLabel pageTitle;
     private JLabel breadcrumbLabel;
+    private AuditLogsPanel auditLogsPanel;
     private final Map<String, NavButton> navButtons = new java.util.HashMap<>();
 
     // Sidebar colors per professional navy theme spec
@@ -390,7 +391,8 @@ public class MainApp extends JFrame {
         content.add(new RecordsManagementPanel(), "recordsmanagement");
         content.add(new PersonnelManagementPanel(), "personnelmanagement");
         content.add(new ViolationFineManagementPanel(), "violationfine");
-        content.add(new AuditLogsPanel(), "auditlogs");
+        auditLogsPanel = new AuditLogsPanel();
+        content.add(auditLogsPanel, "auditlogs");
 
         root.add(content, BorderLayout.CENTER);
 
@@ -481,6 +483,9 @@ public class MainApp extends JFrame {
         }
         java.awt.CardLayout cl = (java.awt.CardLayout) content.getLayout();
         cl.show(content, target);
+        if ("auditlogs".equals(target)) {
+            auditLogsPanel.refresh(); // reload logs for the active admin
+        }
         pageTitle.setText(displayName(target));
         breadcrumbLabel.setText(breadcrumbName(target));
         for (Map.Entry<String, NavButton> entry : navButtons.entrySet()) {

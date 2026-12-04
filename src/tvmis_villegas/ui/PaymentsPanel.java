@@ -78,6 +78,7 @@ public class PaymentsPanel extends JPanel {
         gc.fill = GridBagConstraints.HORIZONTAL;
 
         cmbViolation = new JComboBox<>();
+        UiKit.setFieldHeight(cmbViolation);
         loadUnpaidViolations();
         cmbViolation.addActionListener(e -> updateDetails());
 

@@ -69,7 +69,7 @@ public class RecordsManagementPanel extends JPanel {
         String[] tabs = {"Violator Records", "Vehicle Records"};
         JComboBox<String> tabSwitcher = new JComboBox<>(tabs);
         tabSwitcher.setFont(UiKit.F_FIELD);
-        tabSwitcher.setMaximumSize(new Dimension(220, 30));
+        UiKit.setFieldHeight(tabSwitcher);
         tabSwitcher.addActionListener(e -> {
             currentTab = (tabSwitcher.getSelectedIndex() == 1) ? "vehicle" : "violator";
             showArchived = false;

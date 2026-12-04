@@ -105,6 +105,11 @@ public class AuditLogsPanel extends JPanel {
 
     /* ================= Table Loading ================= */
 
+    /** (Re)loads the audit log table for the currently active administrator. */
+    public void refresh() {
+        loadTable();
+    }
+
     private void loadTable() {
         model.setRowCount(0);
         try {

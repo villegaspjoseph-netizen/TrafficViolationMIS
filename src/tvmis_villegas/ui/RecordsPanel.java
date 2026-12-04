@@ -65,7 +65,7 @@ public class RecordsPanel extends JPanel {
         payFilterWrap.add(UiKit.label("Filter by Payment Status:"));
         cmbPaymentFilter = new JComboBox<>(new String[]{"All", "UNPAID", "PARTIAL", "PAID"});
         cmbPaymentFilter.setFont(UiKit.F_FIELD);
-        cmbPaymentFilter.setMaximumSize(new Dimension(130, 25));
+        UiKit.setFieldHeight(cmbPaymentFilter);
         payFilterWrap.add(cmbPaymentFilter);
         search.add(payFilterWrap);
 

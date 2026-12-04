@@ -9,6 +9,7 @@ import java.util.ArrayList;
 import java.util.List;
 import tvmis_villegas.db.DatabaseConnection;
 import tvmis_villegas.security.PasswordHasher;
+import tvmis_villegas.util.ErrorReporter;
 
 /**
  * Backend for the exclusive LTO Region XI registration system.
@@ -149,7 +150,7 @@ public final class RegionXiService {
                 }
             }
         } catch (SQLException e) {
-            e.printStackTrace();
+            ErrorReporter.unexpected("UI", e);
         }
         return null;
     }
@@ -190,7 +191,7 @@ public final class RegionXiService {
                 }
             }
         } catch (SQLException e) {
-            e.printStackTrace();
+            ErrorReporter.unexpected("UI", e);
             return false;
         }
     }
@@ -220,7 +221,7 @@ public final class RegionXiService {
                 }
             }
         } catch (SQLException e) {
-            e.printStackTrace();
+            ErrorReporter.unexpected("UI", e);
         }
         return null;
     }

@@ -3,8 +3,12 @@ package tvmis_villegas.ui;
 import java.awt.BorderLayout;
 import java.awt.Dimension;
 import java.awt.FlowLayout;
+import java.awt.Font;
 import java.awt.event.ActionEvent;
 import java.awt.event.ItemEvent;
+import java.sql.Connection;
+import java.sql.PreparedStatement;
+import java.sql.ResultSet;
 import java.sql.SQLException;
 import java.util.List;
 import javax.swing.BorderFactory;
@@ -13,10 +17,10 @@ import javax.swing.JButton;
 import javax.swing.JCheckBox;
 import javax.swing.JComboBox;
 import javax.swing.JDialog;
+import javax.swing.JRadioButton;
 import javax.swing.JLabel;
 import javax.swing.JOptionPane;
 import javax.swing.JPanel;
-import javax.swing.JRadioButton;
 import javax.swing.JScrollPane;
 import javax.swing.JTable;
 import javax.swing.JTextField;
@@ -28,10 +32,12 @@ import tvmis_villegas.region.SettlementMigration;
 import tvmis_villegas.service.ServiceFactory;
 import tvmis_villegas.service.ViolationTypeService;
 import tvmis_villegas.ui.Icons;
+import tvmis_villegas.util.ErrorReporter;
 
 /**
- * Violation &amp; Fine Management — Administrator-only panel for maintaining
- * the violation schedule with offense-level fine support.
+ * Violation & Fine Management — Administrator-only panel for maintaining
+ * the violation schedule with offense-level fine support and database-driven
+ * statistics.
  *
  * <p>Each violation can have either:</p>
  * <ul>
@@ -39,8 +45,14 @@ import tvmis_villegas.ui.Icons;
  *   <li><b>Offense-level fines</b> — separate amounts for First, Second, and Third offense.</li>
  * </ul>
  *
- * <p>Historical fine amounts remain associated with existing apprehension
- * records even when the schedule is updated.</p>
+ * <p>Features:</p>
+ * <ul>
+ *   <li>Stat cards: Total Violation Types, Active, Inactive, Total Fine Categories</li>
+ *   <li>Toolbar: Search, Status Filter, Add Violation, Edit, Delete, Refresh</li>
+ *   <li>Table: All violation columns with peso-formatted fines</li>
+ *   <li>Add/Edit dialog with fine type selection, effective date, status</li>
+ *   <li>All operations update MySQL</li>
+ * </ul>
  *
  * <p>Agents cannot access this panel (enforced in MainApp.isAllowed()).</p>
  */
@@ -58,6 +70,12 @@ public class ViolationFineManagementPanel extends JPanel {
     private JTextField txtSearch;
     private JButton btnRefresh;
 
+    // Stat card value labels
+    private JLabel statTotalVal;
+    private JLabel statActiveVal;
+    private JLabel statInactiveVal;
+    private JLabel statCategoriesVal;
+
     private final String[] COLUMNS = {
         "Violation ID", "Violation Code", "Description", "Fine Type",
         "First Offense", "Second Offense", "Third Offense", "Fixed Fine",
@@ -69,32 +87,35 @@ public class ViolationFineManagementPanel extends JPanel {
         setLayout(new BorderLayout(12, 12));
         setBorder(new EmptyBorder(12, 12, 12, 12));
 
-        // Header with role badge
-        JPanel titleBar = new JPanel(new BorderLayout(0, 0));
-        titleBar.setOpaque(false);
-        titleBar.setBorder(new EmptyBorder(0, 0, 8, 0));
-        JLabel title = new JLabel("VIOLATION &amp; FINE MANAGEMENT");
-        title.setFont(UiKit.F_TITLE);
-        title.setForeground(UiKit.NAVY);
+        // ================= HEADER =================
+        JPanel header = new JPanel(new BorderLayout(0, 0));
+        header.setOpaque(false);
+        header.setBorder(new EmptyBorder(0, 0, 8, 0));
+        header.add(UiKit.sectionHeader("Violation Types & Fine Management",
+            "Manage violation categories, offense classifications, and authorized fine schedules."), BorderLayout.WEST);
+        add(header, BorderLayout.NORTH);
 
-        JPanel titleWithIcon = new JPanel(new BorderLayout(8, 0));
-        titleWithIcon.setOpaque(false);
-        titleWithIcon.add(new JLabel(Icons.get(Icons.Kind.FINE, 20, UiKit.NAVY)), BorderLayout.WEST);
-        titleWithIcon.add(title, BorderLayout.CENTER);
-        titleBar.add(titleWithIcon, BorderLayout.WEST);
+        // ================= STAT CARDS =================
+        JPanel stats = new JPanel(new java.awt.GridLayout(1, 4, 12, 0));
+        stats.setOpaque(false);
+        stats.setBorder(new EmptyBorder(0, 0, 10, 0));
 
-        JLabel adminBadge = UiKit.infoChip("ADMINISTRATOR ONLY", UiKit.NAVY);
-        titleBar.add(adminBadge, BorderLayout.EAST);
-        add(titleBar, BorderLayout.NORTH);
+        Object[] c1 = UiKit.statCardWithValue("Total Violation Types", "0", UiKit.NAVY);
+        statTotalVal = (JLabel) c1[1];
+        Object[] c2 = UiKit.statCardWithValue("Active Violations", "0", UiKit.EMERALD_700);
+        statActiveVal = (JLabel) c2[1];
+        Object[] c3 = UiKit.statCardWithValue("Inactive Violations", "0", UiKit.SLATE_500);
+        statInactiveVal = (JLabel) c3[1];
+        Object[] c4 = UiKit.statCardWithValue("Total Fine Categories", "0", UiKit.LTO_GOLD);
+        statCategoriesVal = (JLabel) c4[1];
 
-        // Info banner explaining fine types
-        JPanel banner = UiKit.infoBanner(
-            "Fine types: Offense Level (separate fines for 1st/2nd/3rd) or Fixed (single amount). " +
-            "Historical apprehensions keep their original fine even if the schedule changes.",
-            UiKit.AMBER, UiKit.TEXT_DARK);
-        add(banner, BorderLayout.NORTH);
+        stats.add((JPanel) c1[0]);
+        stats.add((JPanel) c2[0]);
+        stats.add((JPanel) c3[0]);
+        stats.add((JPanel) c4[0]);
+        add(stats, BorderLayout.NORTH);
 
-        // Toolbar
+        // ================= TOOLBAR =================
         JPanel toolbar = new JPanel(new FlowLayout(FlowLayout.LEFT, 10, 6));
         toolbar.setOpaque(false);
         toolbar.setBorder(new EmptyBorder(0, 0, 8, 0));
@@ -130,7 +151,7 @@ public class ViolationFineManagementPanel extends JPanel {
 
         add(toolbar, BorderLayout.NORTH);
 
-        // Table
+        // ================= TABLE =================
         model = new DefaultTableModel(COLUMNS, 0) {
             @Override
             public boolean isCellEditable(int row, int column) {
@@ -143,16 +164,7 @@ public class ViolationFineManagementPanel extends JPanel {
         UiKit.styleScroll(scroll);
         add(scroll, BorderLayout.CENTER);
 
-        // Bottom action bar
-        JPanel actions = new JPanel(new FlowLayout(FlowLayout.RIGHT, 8, 0));
-        actions.setOpaque(false);
-        actions.setBorder(new EmptyBorder(6, 0, 4, 0));
-        JButton btnClose = UiKit.ghostButton("Close",
-            Icons.get(Icons.Kind.CHEVRON_DOWN, 16, UiKit.TEXT_DARK));
-        actions.add(btnClose);
-        add(actions, BorderLayout.SOUTH);
-
-        // Button actions
+        // ================= BUTTON ACTIONS =================
         btnAdd.addActionListener(e -> openViolationDialog(-1));
         btnUpdate.addActionListener(e -> {
             int row = table.getSelectedRow();
@@ -166,18 +178,45 @@ public class ViolationFineManagementPanel extends JPanel {
         });
         btnActivate.addActionListener(e -> toggleStatus(true));
         btnDeactivate.addActionListener(e -> toggleStatus(false));
-        btnRefresh.addActionListener(e -> loadTable());
+        btnRefresh.addActionListener(e -> { loadStatistics(); loadTable(); });
         txtSearch.addActionListener(e -> loadTable());
         txtSearch.getDocument().addDocumentListener(new javax.swing.event.DocumentListener() {
             public void insertUpdate(javax.swing.event.DocumentEvent e) { loadTable(); }
             public void removeUpdate(javax.swing.event.DocumentEvent e) { loadTable(); }
             public void changedUpdate(javax.swing.event.DocumentEvent e) { loadTable(); }
         });
-        btnClose.addActionListener(e -> {
-            // No-op placeholder; panel stays open
-        });
 
+        loadStatistics();
         loadTable();
+    }
+
+    /* ================= Statistics ================= */
+
+    private void loadStatistics() {
+        try (Connection conn = tvmis_villegas.db.DatabaseConnection.getConnection()) {
+            statTotalVal.setText(String.valueOf(count(conn,
+                "SELECT COUNT(*) FROM violation_types")));
+            statActiveVal.setText(String.valueOf(count(conn,
+                "SELECT COUNT(*) FROM violation_types WHERE is_active = 1")));
+            statInactiveVal.setText(String.valueOf(count(conn,
+                "SELECT COUNT(*) FROM violation_types WHERE is_active = 0")));
+            statCategoriesVal.setText(String.valueOf(count(conn,
+                "SELECT COUNT(DISTINCT violation_type_id) FROM violation_fines")));
+        } catch (SQLException ex) {
+            statTotalVal.setText("—");
+            statActiveVal.setText("—");
+            statInactiveVal.setText("—");
+            statCategoriesVal.setText("—");
+            ErrorReporter.unexpected("UI", ex);
+        }
+    }
+
+    private static int count(Connection conn, String sql) throws SQLException {
+        try (PreparedStatement ps = conn.prepareStatement(sql);
+             ResultSet rs = ps.executeQuery()) {
+            if (rs.next()) return rs.getInt(1);
+        }
+        return 0;
     }
 
     /* ================= Table Loading ================= */
@@ -197,7 +236,6 @@ public class ViolationFineManagementPanel extends JPanel {
                     continue;
                 }
 
-                // Load fine details from violation_fines table
                 Object[] fineInfo = getFineInfo(vt.getViolationTypeId());
 
                 model.addRow(new Object[]{
@@ -220,13 +258,13 @@ public class ViolationFineManagementPanel extends JPanel {
 
     /** Returns [fineTypeLabel, first, second, third, fixed, effectiveDate]. */
     private Object[] getFineInfo(int violationTypeId) {
-        try (java.sql.Connection c = tvmis_villegas.db.DatabaseConnection.getConnection();
-             java.sql.PreparedStatement ps = c.prepareStatement(
+        try (Connection c = tvmis_villegas.db.DatabaseConnection.getConnection();
+             PreparedStatement ps = c.prepareStatement(
                  "SELECT first_offense_fine, second_offense_fine, " +
                  "third_offense_fine, fixed_fine, effective_date " +
                  "FROM violation_fines WHERE violation_type_id = ?")) {
             ps.setInt(1, violationTypeId);
-            java.sql.ResultSet rs = ps.executeQuery();
+            ResultSet rs = ps.executeQuery();
             if (rs.next()) {
                 double first = rs.getDouble("first_offense_fine");
                 double second = rs.getDouble("second_offense_fine");
@@ -261,7 +299,7 @@ public class ViolationFineManagementPanel extends JPanel {
     private void openViolationDialog(int violationTypeId) {
         JDialog d = new JDialog();
         d.setTitle(violationTypeId < 0 ? "Add Violation Type" : "Update Violation Type");
-        d.setSize(650, 520);
+        d.setSize(700, 560);
         d.setLocationRelativeTo(this);
         d.setModal(true);
         d.setLayout(new BorderLayout(12, 12));
@@ -284,6 +322,8 @@ public class ViolationFineManagementPanel extends JPanel {
         PlaceholderTextField txtThird = new PlaceholderTextField("Third Offense Fine (₱)");
         PlaceholderTextField txtFixed = new PlaceholderTextField("Fixed Fine (₱)");
         PlaceholderTextField txtEffDate = new PlaceholderTextField("Effective Date (YYYY-MM-DD)");
+        JComboBox<String> cmbStatus = new JComboBox<>(new String[]{"Active", "Inactive"});
+        UiKit.setFieldHeight(cmbStatus);
 
         UiKit.setFieldHeight(txtCode);
         UiKit.setFieldHeight(txtDesc);
@@ -302,13 +342,11 @@ public class ViolationFineManagementPanel extends JPanel {
         rbOffense.setOpaque(false);
         rbFixed.setOpaque(false);
 
-        // Fine type selection panel
         JPanel fineTypePanel = new JPanel(new FlowLayout(FlowLayout.LEFT, 8, 4));
         fineTypePanel.setOpaque(false);
         fineTypePanel.add(rbOffense);
         fineTypePanel.add(rbFixed);
 
-        // Add fields to form
         addFormRow(form, gbc, row++, "Violation Code:", txtCode);
         addFormRow(form, gbc, row++, "Description:", txtDesc);
         addFormRow(form, gbc, row++, "Fine Type:", fineTypePanel);
@@ -317,8 +355,8 @@ public class ViolationFineManagementPanel extends JPanel {
         addFormRow(form, gbc, row++, "Third Offense:", txtThird);
         addFormRow(form, gbc, row++, "Fixed Fine:", txtFixed);
         addFormRow(form, gbc, row++, "Effective Date:", txtEffDate);
+        addFormRow(form, gbc, row++, "Status:", cmbStatus);
 
-        // Toggle fine field visibility based on selection
         rbOffense.addItemListener(e -> {
             boolean offense = e.getStateChange() == ItemEvent.SELECTED;
             txtFirst.setEnabled(offense);
@@ -334,7 +372,6 @@ public class ViolationFineManagementPanel extends JPanel {
             txtThird.setEnabled(!fixed);
         });
 
-        // Load existing data if updating
         if (violationTypeId >= 0) {
             try {
                 ViolationType vt = vtypeDao.findById(violationTypeId);
@@ -342,7 +379,6 @@ public class ViolationFineManagementPanel extends JPanel {
                     txtCode.setText(vt.getViolationCode());
                     txtDesc.setText(vt.getDescription());
                     Object[] fineInfo = getFineInfo(violationTypeId);
-                    // Parse fine info to set fields
                     String firstStr = String.valueOf(fineInfo[1]);
                     String secondStr = String.valueOf(fineInfo[2]);
                     String thirdStr = String.valueOf(fineInfo[3]);
@@ -358,6 +394,7 @@ public class ViolationFineManagementPanel extends JPanel {
                         if (!"—".equals(thirdStr)) txtThird.setText(thirdStr.replace("₱ ", ""));
                     }
                     txtEffDate.setText(String.valueOf(fineInfo[5]));
+                    cmbStatus.setSelectedItem(vt.isActive() ? "Active" : "Inactive");
                 }
             } catch (Exception ex) {
                 ErrorReporter.unexpected("UI", ex);
@@ -393,6 +430,7 @@ public class ViolationFineManagementPanel extends JPanel {
             Double third = parseMoney(txtThird.getText());
             Double fixed = parseMoney(txtFixed.getText());
             String effDate = txtEffDate.getText().trim();
+            boolean active = "Active".equals(cmbStatus.getSelectedItem());
 
             if (isOffense) {
                 if (first == null || first <= 0) {
@@ -424,21 +462,21 @@ public class ViolationFineManagementPanel extends JPanel {
                         JOptionPane.showMessageDialog(d, "Failed to add violation type. Code may already exist.", "Error", JOptionPane.ERROR_MESSAGE);
                         return;
                     }
-                    // Get the new violation type id and insert fine record
                     int newId = getViolationTypeIdByCode(code);
                     if (newId > 0) {
-                        saveFineRecord(newId, isOffense, first, second, third, fixed, effDate);
+                        saveFineRecord(newId, isOffense, first, second, third, fixed, effDate, active);
                     }
                     JOptionPane.showMessageDialog(d, "Violation type added successfully.", "Added", JOptionPane.INFORMATION_MESSAGE);
                 } else {
-                    ok = vtypeDao.update(violationTypeId, code, desc, fixed != null ? fixed : first, true);
+                    ok = vtypeDao.update(violationTypeId, code, desc, fixed != null ? fixed : first, active);
                     if (!ok) {
                         JOptionPane.showMessageDialog(d, "Failed to update violation type.", "Error", JOptionPane.ERROR_MESSAGE);
                         return;
                     }
-                    saveFineRecord(violationTypeId, isOffense, first, second, third, fixed, effDate);
+                    saveFineRecord(violationTypeId, isOffense, first, second, third, fixed, effDate, active);
                     JOptionPane.showMessageDialog(d, "Violation type updated successfully.", "Updated", JOptionPane.INFORMATION_MESSAGE);
                 }
+                loadStatistics();
                 loadTable();
                 d.dispose();
             } catch (Exception ex) {
@@ -479,11 +517,11 @@ public class ViolationFineManagementPanel extends JPanel {
     }
 
     private int getViolationTypeIdByCode(String code) {
-        try (java.sql.Connection c = tvmis_villegas.db.DatabaseConnection.getConnection();
-             java.sql.PreparedStatement ps = c.prepareStatement(
+        try (Connection c = tvmis_villegas.db.DatabaseConnection.getConnection();
+             PreparedStatement ps = c.prepareStatement(
                  "SELECT violation_type_id FROM violation_types WHERE violation_code = ?")) {
             ps.setString(1, code);
-            java.sql.ResultSet rs = ps.executeQuery();
+            ResultSet rs = ps.executeQuery();
             if (rs.next()) return rs.getInt("violation_type_id");
         } catch (SQLException ex) {
             ErrorReporter.unexpected("UI", ex);
@@ -492,22 +530,23 @@ public class ViolationFineManagementPanel extends JPanel {
     }
 
     private void saveFineRecord(int violationTypeId, boolean isOffense,
-                                Double first, Double second, Double third, Double fixed, String effDate) {
-        try (java.sql.Connection c = tvmis_villegas.db.DatabaseConnection.getConnection();
-             java.sql.PreparedStatement ps = c.prepareStatement(
+                                Double first, Double second, Double third, Double fixed, String effDate, boolean active) {
+        try (Connection c = tvmis_villegas.db.DatabaseConnection.getConnection();
+             PreparedStatement ps = c.prepareStatement(
                  "INSERT INTO violation_fines (violation_type_id, first_offense_fine, " +
                  "second_offense_fine, third_offense_fine, fixed_fine, effective_date, is_active) " +
-                 "VALUES (?, ?, ?, ?, ?, ?, 1) " +
+                 "VALUES (?, ?, ?, ?, ?, ?, ?) " +
                  "ON DUPLICATE KEY UPDATE first_offense_fine=VALUES(first_offense_fine), " +
                  "second_offense_fine=VALUES(second_offense_fine), " +
                  "third_offense_fine=VALUES(third_offense_fine), " +
-                 "fixed_fine=VALUES(fixed_fine), effective_date=VALUES(effective_date)")) {
+                 "fixed_fine=VALUES(fixed_fine), effective_date=VALUES(effective_date), is_active=VALUES(is_active)")) {
             ps.setInt(1, violationTypeId);
             ps.setDouble(2, first != null ? first : 0);
             ps.setDouble(3, second != null ? second : 0);
             ps.setDouble(4, third != null ? third : 0);
             ps.setDouble(5, fixed != null ? fixed : 0);
             ps.setString(6, effDate);
+            ps.setBoolean(7, active);
             ps.executeUpdate();
         } catch (SQLException ex) {
             ErrorReporter.unexpected("UI", ex);
@@ -534,6 +573,7 @@ public class ViolationFineManagementPanel extends JPanel {
                 String.valueOf(model.getValueAt(row, 2)), 0, activate);
             if (ok) {
                 JOptionPane.showMessageDialog(this, "Violation " + action + "d successfully.", "Success", JOptionPane.INFORMATION_MESSAGE);
+                loadStatistics();
                 loadTable();
             } else {
                 JOptionPane.showMessageDialog(this, "Failed to " + action + " violation.", "Error", JOptionPane.ERROR_MESSAGE);

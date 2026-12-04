@@ -3,15 +3,22 @@ package tvmis_villegas.ui;
 import java.awt.BorderLayout;
 import java.awt.Dimension;
 import java.awt.FlowLayout;
+import java.awt.Font;
 import java.io.File;
 import java.io.FileWriter;
 import java.io.IOException;
+import java.sql.Connection;
+import java.sql.PreparedStatement;
+import java.sql.ResultSet;
 import java.sql.SQLException;
+import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.time.format.DateTimeFormatter;
 import java.util.List;
 import javax.swing.BorderFactory;
 import javax.swing.JButton;
+import javax.swing.JComboBox;
+import javax.swing.JDialog;
 import javax.swing.JFileChooser;
 import javax.swing.JLabel;
 import javax.swing.JOptionPane;
@@ -25,8 +32,24 @@ import tvmis_villegas.model.ActivityLog;
 import tvmis_villegas.model.Session;
 import tvmis_villegas.service.ActivityLogService;
 import tvmis_villegas.service.ServiceFactory;
-
 import tvmis_villegas.util.ErrorReporter;
+
+/**
+ * System Security & Activity Audit Trail — Administrator-only panel for
+ * monitoring personnel activities and maintaining system accountability.
+ *
+ * <p>Features:</p>
+ * <ul>
+ *   <li>Stat cards: Total Activities, Today's Activities, Successful Logins, Administrative Actions</li>
+ *   <li>Toolbar: Search Activity, Personnel filter, Activity Type, Start Date, End Date, Refresh</li>
+ *   <li>Table: All audit columns with activity indicators</li>
+ *   <li>View Details dialog (read-only)</li>
+ *   <li>Export to CSV</li>
+ *   <li>Read-only — no edit or delete operations</li>
+ * </ul>
+ *
+ * <p>Agents cannot access this panel (enforced in MainApp.isAllowed()).</p>
+ */
 public class AuditLogsPanel extends JPanel {
 
     private static final long serialVersionUID = 1L;
@@ -36,9 +59,19 @@ public class AuditLogsPanel extends JPanel {
     private JTable table;
     private DefaultTableModel model;
     private JTextField txtSearch;
+    private JComboBox<String> cmbPersonnel;
+    private JComboBox<String> cmbActivityType;
+    private JTextField txtStartDate;
+    private JTextField txtEndDate;
     private JButton btnRefresh;
     private JButton btnExport;
-    private JButton btnClear;
+    private JButton btnViewDetails;
+
+    // Stat card value labels
+    private JLabel statTotalVal;
+    private JLabel statTodayVal;
+    private JLabel statLoginsVal;
+    private JLabel statAdminVal;
 
     private final String[] COLUMNS = {
         "Audit ID", "Personnel", "Activity", "Description", "Date / Time", "LTO Office"
@@ -49,45 +82,76 @@ public class AuditLogsPanel extends JPanel {
         setLayout(new BorderLayout(12, 12));
         setBorder(new EmptyBorder(12, 12, 12, 12));
 
-        // Header with role badge
-        JPanel titleBar = new JPanel(new BorderLayout(0, 0));
-        titleBar.setOpaque(false);
-        titleBar.setBorder(new EmptyBorder(0, 0, 8, 0));
-        JLabel title = new JLabel("AUDIT LOGS");
-        title.setFont(UiKit.F_TITLE);
-        title.setForeground(UiKit.NAVY);
-        titleBar.add(title, BorderLayout.WEST);
-        JLabel adminBadge = UiKit.infoChip("ADMINISTRATOR ONLY", UiKit.NAVY);
-        titleBar.add(adminBadge, BorderLayout.EAST);
-        add(titleBar, BorderLayout.NORTH);
+        // ================= HEADER =================
+        JPanel header = new JPanel(new BorderLayout(0, 0));
+        header.setOpaque(false);
+        header.setBorder(new EmptyBorder(0, 0, 8, 0));
+        header.add(UiKit.sectionHeader("System Security & Activity Audit Trail",
+            "Monitor personnel activities and maintain system accountability."), BorderLayout.WEST);
+        add(header, BorderLayout.NORTH);
 
-        // Info banner
-        JPanel banner = UiKit.infoBanner(
-            "All system activities are logged automatically. "
-            + "View login history, record changes, T.O.P. issuance, settlement verification, and administrative actions.",
-            UiKit.NAVY, UiKit.WHITE);
-        add(banner, BorderLayout.NORTH);
+        // ================= STAT CARDS =================
+        JPanel stats = new JPanel(new java.awt.GridLayout(1, 4, 12, 0));
+        stats.setOpaque(false);
+        stats.setBorder(new EmptyBorder(0, 0, 10, 0));
 
-        // Toolbar
-        JPanel toolbar = new JPanel(new FlowLayout(FlowLayout.LEFT, 10, 6));
+        Object[] c1 = UiKit.statCardWithValue("Total Activities", "0", UiKit.NAVY);
+        statTotalVal = (JLabel) c1[1];
+        Object[] c2 = UiKit.statCardWithValue("Today's Activities", "0", UiKit.EMERALD_700);
+        statTodayVal = (JLabel) c2[1];
+        Object[] c3 = UiKit.statCardWithValue("Successful Logins", "0", UiKit.LTO_BLUE);
+        statLoginsVal = (JLabel) c3[1];
+        Object[] c4 = UiKit.statCardWithValue("Administrative Actions", "0", UiKit.AMBER_800);
+        statAdminVal = (JLabel) c4[1];
+
+        stats.add((JPanel) c1[0]);
+        stats.add((JPanel) c2[0]);
+        stats.add((JPanel) c3[0]);
+        stats.add((JPanel) c4[0]);
+        add(stats, BorderLayout.NORTH);
+
+        // ================= TOOLBAR =================
+        JPanel toolbar = new JPanel(new FlowLayout(FlowLayout.LEFT, 8, 6));
         toolbar.setOpaque(false);
         toolbar.setBorder(new EmptyBorder(0, 0, 8, 0));
 
         txtSearch = new PlaceholderTextField("Search by personnel, activity, or description...");
-        txtSearch.setPreferredSize(new Dimension(360, 36));
+        txtSearch.setPreferredSize(new Dimension(260, 36));
         UiKit.setFieldHeight(txtSearch);
+
+        cmbPersonnel = new JComboBox<>(new String[]{"All Personnel"});
+        cmbPersonnel.setPreferredSize(new Dimension(160, 36));
+        UiKit.setFieldHeight(cmbPersonnel);
+
+        cmbActivityType = new JComboBox<>(new String[]{"All Activity Types", "LOGIN", "LOGOUT", "CREATE", "UPDATE", "DELETE", "APPROVAL"});
+        cmbActivityType.setPreferredSize(new Dimension(140, 36));
+        UiKit.setFieldHeight(cmbActivityType);
+
+        txtStartDate = new PlaceholderTextField("Start Date (YYYY-MM-DD)");
+        txtStartDate.setPreferredSize(new Dimension(130, 36));
+        UiKit.setFieldHeight(txtStartDate);
+
+        txtEndDate = new PlaceholderTextField("End Date (YYYY-MM-DD)");
+        txtEndDate.setPreferredSize(new Dimension(130, 36));
+        UiKit.setFieldHeight(txtEndDate);
 
         btnRefresh = UiKit.ghostButton("Refresh");
         btnExport = UiKit.primaryButton("Export to CSV");
-        btnClear = UiKit.dangerButton("Clear Old Logs");
+        btnViewDetails = UiKit.primaryButton("View Details");
 
         toolbar.add(txtSearch);
+        toolbar.add(cmbPersonnel);
+        toolbar.add(cmbActivityType);
+        toolbar.add(txtStartDate);
+        toolbar.add(txtEndDate);
         toolbar.add(btnRefresh);
         toolbar.add(btnExport);
-        toolbar.add(btnClear);
+        toolbar.add(btnViewDetails);
+
+        loadPersonnelFilter();
         add(toolbar, BorderLayout.NORTH);
 
-        // Table
+        // ================= TABLE =================
         model = new DefaultTableModel(COLUMNS, 0) {
             @Override
             public boolean isCellEditable(int row, int column) {
@@ -100,23 +164,72 @@ public class AuditLogsPanel extends JPanel {
         UiKit.styleScroll(scroll);
         add(scroll, BorderLayout.CENTER);
 
-        // Button actions
-        btnRefresh.addActionListener(e -> loadTable());
+        // ================= BUTTON ACTIONS =================
+        btnRefresh.addActionListener(e -> { loadStatistics(); loadTable(); });
         btnExport.addActionListener(e -> exportToCsv());
-        btnClear.addActionListener(e -> clearOldLogs());
+        btnViewDetails.addActionListener(e -> viewDetails());
         txtSearch.addActionListener(e -> loadTable());
+        cmbPersonnel.addActionListener(e -> loadTable());
+        cmbActivityType.addActionListener(e -> loadTable());
         txtSearch.getDocument().addDocumentListener(new javax.swing.event.DocumentListener() {
             public void insertUpdate(javax.swing.event.DocumentEvent e) { loadTable(); }
             public void removeUpdate(javax.swing.event.DocumentEvent e) { loadTable(); }
             public void changedUpdate(javax.swing.event.DocumentEvent e) { loadTable(); }
         });
 
+        loadStatistics();
         loadTable();
+    }
+
+    /* ================= Statistics ================= */
+
+    private void loadStatistics() {
+        try (Connection conn = tvmis_villegas.db.DatabaseConnection.getConnection()) {
+            statTotalVal.setText(String.valueOf(count(conn,
+                "SELECT COUNT(*) FROM activity_logs")));
+            statTodayVal.setText(String.valueOf(count(conn,
+                "SELECT COUNT(*) FROM activity_logs WHERE DATE(created_at) = CURDATE()")));
+            statLoginsVal.setText(String.valueOf(count(conn,
+                "SELECT COUNT(*) FROM activity_logs WHERE action = 'LOGIN'")));
+            statAdminVal.setText(String.valueOf(count(conn,
+                "SELECT COUNT(*) FROM activity_logs WHERE action IN ('APPROVE','REJECT','SUSPEND','REACTIVATE','DELETE','ARCHIVE','RESTORE')")));
+        } catch (SQLException ex) {
+            statTotalVal.setText("—");
+            statTodayVal.setText("—");
+            statLoginsVal.setText("—");
+            statAdminVal.setText("—");
+            ErrorReporter.unexpected("UI", ex);
+        }
+    }
+
+    private static int count(Connection conn, String sql) throws SQLException {
+        try (PreparedStatement ps = conn.prepareStatement(sql);
+             ResultSet rs = ps.executeQuery()) {
+            if (rs.next()) return rs.getInt(1);
+        }
+        return 0;
+    }
+
+    /* ================= Personnel Filter ================= */
+
+    private void loadPersonnelFilter() {
+        cmbPersonnel.removeAllItems();
+        cmbPersonnel.addItem("All Personnel");
+        try {
+            List<ActivityLog> list = logDao.listRecent(1000);
+            java.util.Set<String> names = new java.util.LinkedHashSet<>();
+            for (ActivityLog log : list) {
+                String name = log.getPersonnelName();
+                if (name != null && !name.equals("—") && !names.contains(name)) {
+                    names.add(name);
+                    cmbPersonnel.addItem(name);
+                }
+            }
+        } catch (Exception ex) { ErrorReporter.unexpected("UI", ex); }
     }
 
     /* ================= Table Loading ================= */
 
-    /** (Re)loads the audit log table for the currently active administrator. */
     public void refresh() {
         loadTable();
     }
@@ -124,28 +237,51 @@ public class AuditLogsPanel extends JPanel {
     private void loadTable() {
         model.setRowCount(0);
         try {
-            List<ActivityLog> list = logDao.listRecent(500);
+            List<ActivityLog> list = logDao.listRecent(2000);
             String keyword = txtSearch.getText().trim().toLowerCase();
+            String personnel = (String) cmbPersonnel.getSelectedItem();
+            String activity = (String) cmbActivityType.getSelectedItem();
+            String startDate = txtStartDate.getText().trim();
+            String endDate = txtEndDate.getText().trim();
+
+            if ("All Personnel".equals(personnel)) personnel = null;
+            if ("All Activity Types".equals(activity)) activity = null;
 
             for (ActivityLog log : list) {
-                String personnel = log.getPersonnelName() == null ? "—" : log.getPersonnelName();
-                String activity = log.getAction() == null ? "—" : log.getAction();
+                String personnelName = log.getPersonnelName() == null ? "—" : log.getPersonnelName();
+                String action = log.getAction() == null ? "—" : log.getAction();
                 String desc = log.getNewValues() == null || log.getNewValues().isEmpty()
                     ? (log.getOldValues() == null || log.getOldValues().isEmpty() ? "—" : log.getOldValues())
                     : log.getNewValues();
                 String office = log.getOfficeBranch() == null ? "—" : log.getOfficeBranch();
 
+                // Keyword filter
                 if (!keyword.isEmpty()
-                    && !personnel.toLowerCase().contains(keyword)
-                    && !activity.toLowerCase().contains(keyword)
+                    && !personnelName.toLowerCase().contains(keyword)
+                    && !action.toLowerCase().contains(keyword)
                     && !desc.toLowerCase().contains(keyword)) {
                     continue;
                 }
 
+                // Personnel filter
+                if (personnel != null && !personnelName.equals(personnel)) continue;
+
+                // Activity type filter
+                if (activity != null && !action.equalsIgnoreCase(activity)) continue;
+
+                // Date range filter
+                if ((startDate != null && !startDate.isEmpty()) || (endDate != null && !endDate.isEmpty())) {
+                    String logDate = log.getCreatedAt() != null
+                        ? log.getCreatedAt().toLocalDateTime().toLocalDate().toString()
+                        : "";
+                    if (startDate != null && !startDate.isEmpty() && logDate.compareTo(startDate) < 0) continue;
+                    if (endDate != null && !endDate.isEmpty() && logDate.compareTo(endDate) > 0) continue;
+                }
+
                 model.addRow(new Object[]{
                     log.getLogId(),
-                    personnel,
-                    activity,
+                    personnelName,
+                    action,
                     desc,
                     log.getCreatedAt() == null ? "—" : log.getCreatedAt().toString(),
                     office
@@ -176,9 +312,7 @@ public class AuditLogsPanel extends JPanel {
 
         File file = chooser.getSelectedFile();
         try (FileWriter writer = new FileWriter(file)) {
-            // Header
             writer.write("Audit ID,Personnel,Activity,Description,Date/Time,LTO Office\n");
-            // Rows
             for (int i = 0; i < model.getRowCount(); i++) {
                 writer.write(String.format("%s,%s,%s,%s,%s,%s\n",
                     csvEscape(String.valueOf(model.getValueAt(i, 0))),
@@ -206,36 +340,62 @@ public class AuditLogsPanel extends JPanel {
         return value;
     }
 
-    /* ================= Clear Old Logs ================= */
+    /* ================= View Details (Read-Only) ================= */
 
-    private void clearOldLogs() {
-        if (model.getRowCount() == 0) {
+    private void viewDetails() {
+        int row = table.getSelectedRow();
+        if (row < 0) {
             JOptionPane.showMessageDialog(this,
-                "No logs to clear.", "Clear Logs", JOptionPane.WARNING_MESSAGE);
+                "Select an audit record to view details.", "No Selection",
+                JOptionPane.WARNING_MESSAGE);
             return;
         }
+        String auditId = String.valueOf(model.getValueAt(row, 0));
+        String personnel = String.valueOf(model.getValueAt(row, 1));
+        String activity = String.valueOf(model.getValueAt(row, 2));
+        String description = String.valueOf(model.getValueAt(row, 3));
+        String dateTime = String.valueOf(model.getValueAt(row, 4));
+        String office = String.valueOf(model.getValueAt(row, 5));
 
-        int confirm = JOptionPane.showConfirmDialog(this,
-            "This will permanently delete ALL audit log records.\n"
-            + "This action cannot be undone.\n\nProceed?",
-            "Confirm Clear Logs", JOptionPane.YES_NO_OPTION, JOptionPane.WARNING_MESSAGE);
-        if (confirm != JOptionPane.YES_OPTION) {
-            return;
-        }
+        JDialog d = new JDialog();
+        d.setTitle("Audit Log Details — ID #" + auditId);
+        d.setSize(560, 400);
+        d.setLocationRelativeTo(this);
+        d.setModal(true);
+        d.setLayout(new BorderLayout(12, 12));
+        d.getRootPane().setBorder(new EmptyBorder(12, 12, 12, 12));
 
-        try {
-            java.sql.Connection conn = tvmis_villegas.db.DatabaseConnection.getConnection();
-            java.sql.PreparedStatement ps = conn.prepareStatement("DELETE FROM activity_logs");
-            int deleted = ps.executeUpdate();
-            ps.close();
-            loadTable();
-            JOptionPane.showMessageDialog(this,
-                "Deleted " + deleted + " audit log record(s).", "Logs Cleared",
-                JOptionPane.INFORMATION_MESSAGE);
-        } catch (SQLException ex) {
-            ErrorReporter.unexpected("UI", ex);
-            JOptionPane.showMessageDialog(this,
-                "Failed to clear logs: " + ex.getMessage(), "Error", JOptionPane.ERROR_MESSAGE);
-        }
+        JPanel form = new JPanel(new java.awt.GridLayout(0, 2, 10, 8));
+        form.setOpaque(false);
+        form.setBorder(new EmptyBorder(0, 0, 8, 0));
+
+        addDetailRow(form, "Audit ID", auditId);
+        addDetailRow(form, "Personnel", personnel);
+        addDetailRow(form, "Activity Type", activity);
+        addDetailRow(form, "Description", description);
+        addDetailRow(form, "Date / Time", dateTime);
+        addDetailRow(form, "LTO Office", office);
+
+        d.add(form, BorderLayout.CENTER);
+
+        JPanel actions = new JPanel(new FlowLayout(FlowLayout.RIGHT, 8, 0));
+        actions.setOpaque(false);
+        JButton btnClose = UiKit.ghostButton("Close");
+        btnClose.addActionListener(e -> d.dispose());
+        actions.add(btnClose);
+        d.add(actions, BorderLayout.SOUTH);
+
+        d.setVisible(true);
+    }
+
+    private void addDetailRow(javax.swing.JPanel form, String label, String value) {
+        JLabel lab = new JLabel(label);
+        lab.setFont(UiKit.lato(Font.BOLD, 11f));
+        lab.setForeground(UiKit.SLATE_500);
+        form.add(lab);
+        JLabel val = new JLabel(value);
+        val.setFont(UiKit.F_MONO);
+        val.setForeground(UiKit.SLATE_900);
+        form.add(val);
     }
 }

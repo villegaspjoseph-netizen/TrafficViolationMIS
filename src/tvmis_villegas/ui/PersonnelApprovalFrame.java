@@ -216,19 +216,19 @@ public class PersonnelApprovalFrame extends JPanel implements PersonnelApprovalV
             }
         });
 
-        // Table scroll pane with MAXIMUM height so bottom panel stays visible
+        // Table scroll pane — capped height so BorderLayout.SOUTH stays visible
         JScrollPane scroll = new JScrollPane(table);
         UiKit.styleScroll(scroll);
-        scroll.setPreferredSize(new Dimension(0, 320));
-        scroll.setMaximumSize(new Dimension(Integer.MAX_VALUE, 340));
+        scroll.setPreferredSize(new Dimension(0, 260));
+        scroll.setMaximumSize(new Dimension(Integer.MAX_VALUE, 280));
         add(scroll, BorderLayout.CENTER);
 
         // ================= DETAILS + ACTIONS =================
         JPanel bottom = new JPanel(new BorderLayout(12, 12));
         bottom.setOpaque(false);
         bottom.setBorder(new EmptyBorder(8, 0, 0, 0));
-        bottom.setPreferredSize(new Dimension(0, 200));
-        bottom.setMaximumSize(new Dimension(Integer.MAX_VALUE, 220));
+        bottom.setPreferredSize(new Dimension(0, 110));
+        bottom.setMinimumSize(new Dimension(0, 90));
 
         detailsPanel = new PersonnelDetailsPanel();
         bottom.add(detailsPanel, BorderLayout.CENTER);
@@ -237,6 +237,8 @@ public class PersonnelApprovalFrame extends JPanel implements PersonnelApprovalV
         JPanel actions = new JPanel(new FlowLayout(FlowLayout.RIGHT, 8, 0));
         actions.setOpaque(false);
         actions.setBorder(new EmptyBorder(0, 0, 4, 0));
+        actions.setMinimumSize(new Dimension(0, 40));
+        actions.setPreferredSize(new Dimension(0, 40));
 
         btnApprove = UiKit.successButton("Approve", Icons.get(Icons.Kind.SUCCESS, 16, UiKit.WHITE));
         btnReject = new JButton("Reject", Icons.get(Icons.Kind.WARNING, 16, UiKit.WHITE));

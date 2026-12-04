@@ -310,14 +310,6 @@ public final class RegionXiSchema {
     }
 
     private static void seedSamplePersonnel(Connection conn) throws SQLException {
-        // Only seed if no personnel exist yet
-        try (Statement st = conn.createStatement();
-             ResultSet rs = st.executeQuery("SELECT COUNT(*) FROM personnel")) {
-            if (rs.next() && rs.getInt(1) > 0) {
-                return; // already seeded
-            }
-        }
-
         int regionId = regionId(conn);
 
         // Get office ids for sample data
@@ -355,7 +347,9 @@ public final class RegionXiSchema {
                 + "VALUES (?, ?, ?, ?, ?)", java.sql.Statement.RETURN_GENERATED_KEYS);
              PreparedStatement psUserAccounts = conn.prepareStatement(
                 "INSERT INTO user_accounts (employee_id, user_id, username, password_hash, role_id, account_status, created_at) "
-                + "VALUES (?, ?, ?, ?, ?, ?, NOW())")) {
+                + "VALUES (?, ?, ?, ?, ?, ?, NOW())");
+             PreparedStatement psCheckEmployee = conn.prepareStatement(
+                "SELECT COUNT(*) FROM employees WHERE employee_number = ?")) {
 
             for (Object[] data : sampleData) {
                 String fullName = (String) data[0];
@@ -368,6 +362,14 @@ public final class RegionXiSchema {
                 String password = (String) data[7];
                 String status = (String) data[8];
                 String roleName = (String) data[9];
+
+                // Idempotent: skip if this employee_number already exists
+                psCheckEmployee.setString(1, employeeNumber);
+                try (ResultSet rs = psCheckEmployee.executeQuery()) {
+                    if (rs.next() && rs.getInt(1) > 0) {
+                        continue;
+                    }
+                }
 
                 int officeId = officeIds.get(officeIdx % officeIds.size());
                 String address = "LTO Region XI, Davao Region";

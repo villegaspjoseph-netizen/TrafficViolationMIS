@@ -65,6 +65,8 @@ public final class RegionXiSchema {
             ensureLegacyColumns(conn);
             seedRegion(conn);
             seedOffices(conn);
+            seedRoles(conn);
+            seedSamplePersonnel(conn);
             if (migrateLegacyAccounts) {
                 markExistingPersonnelAsLegacy(conn);
             }
@@ -291,6 +293,151 @@ public final class RegionXiSchema {
                 ps.addBatch();
             }
             ps.executeBatch();
+        }
+    }
+
+    private static void seedRoles(Connection conn) throws SQLException {
+        String[] roles = {"Administrator", "LTO Field Officer", "LTO Traffic Enforcer", "LTO REGIONAL PERSONNEL"};
+        String sql = "INSERT INTO roles (role_name, role_description) VALUES (?, ?) "
+                + "ON DUPLICATE KEY UPDATE role_description = VALUES(role_description)";
+        try (PreparedStatement ps = conn.prepareStatement(sql)) {
+            for (String role : roles) {
+                ps.setString(1, role);
+                ps.setString(2, role + " role for LTO Region XI");
+                ps.addBatch();
+            }
+            ps.executeBatch();
+        }
+    }
+
+    private static void seedSamplePersonnel(Connection conn) throws SQLException {
+        // Only seed if no personnel exist yet
+        try (Statement st = conn.createStatement();
+             ResultSet rs = st.executeQuery("SELECT COUNT(*) FROM personnel")) {
+            if (rs.next() && rs.getInt(1) > 0) {
+                return; // already seeded
+            }
+        }
+
+        int regionId = regionId(conn);
+
+        // Get office ids for sample data
+        java.util.List<Integer> officeIds = new java.util.ArrayList<>();
+        try (Statement st = conn.createStatement();
+             ResultSet rs = st.executeQuery("SELECT office_id FROM lto_offices WHERE region_id = " + regionId)) {
+            while (rs.next()) {
+                officeIds.add(rs.getInt(1));
+            }
+        }
+        if (officeIds.isEmpty()) return;
+
+        // Sample personnel data: (fullName, employeeNumber, position, officeIdx, email, contact, username, password, status, roleName)
+        Object[][] sampleData = {
+            {"Maria Santos Dela Cruz", "EMP-2024-001", "Administrator", 0, "maria.delacruz@lto.gov.ph", "09171110001", "admin", "admin123", "APPROVED", "Administrator"},
+            {"Juan Reyes Aguilar", "EMP-2024-002", "LTO Field Officer", 1, "juan.aguilar@lto.gov.ph", "09171110002", "jaguilar", "password123", "APPROVED", "LTO Field Officer"},
+            {"Ana Marie Castillo", "EMP-2024-003", "LTO Traffic Enforcer", 2, "ana.castillo@lto.gov.ph", "09171110003", "acastillo", "password123", "PENDING", "LTO Traffic Enforcer"},
+            {"Robert Lim", "EMP-2024-004", "LTO Field Officer", 3, "robert.lim@lto.gov.ph", "09171110004", "rlim", "password123", "SUSPENDED", "LTO Field Officer"},
+            {"Sheila Gomez", "EMP-2024-005", "LTO Traffic Enforcer", 4, "sheila.gomez@lto.gov.ph", "09171110005", "sgomez", "password123", "REJECTED", "LTO Traffic Enforcer"},
+            {"Mark Anthony Velasco", "EMP-2024-006", "LTO REGIONAL PERSONNEL", 0, "mark.velasco@lto.gov.ph", "09171110006", "mvelasco", "password123", "APPROVED", "LTO REGIONAL PERSONNEL"},
+            {"Grace Villanueva", "EMP-2024-007", "LTO Field Officer", 1, "grace.villanueva@lto.gov.ph", "09171110007", "gvillanueva", "password123", "PENDING", "LTO Field Officer"},
+            {"Christian Bautista", "EMP-2024-008", "LTO Traffic Enforcer", 2, "christian.bautista@lto.gov.ph", "09171110008", "cbautista", "password123", "APPROVED", "LTO Traffic Enforcer"}
+        };
+
+        tvmis_villegas.security.PasswordHasher hasher = new tvmis_villegas.security.PasswordHasher();
+
+        try (PreparedStatement psPersonnel = conn.prepareStatement(
+                "INSERT INTO personnel (full_name, contact_number, address, position, office_branch, employee_id, email, last_login) "
+                + "VALUES (?, ?, ?, ?, ?, ?, ?, NULL)", java.sql.Statement.RETURN_GENERATED_KEYS);
+             PreparedStatement psEmployees = conn.prepareStatement(
+                "INSERT INTO employees (personnel_id, employee_number, full_name, position, office_id, email, contact_number, approval_status, created_at) "
+                + "VALUES (?, ?, ?, ?, ?, ?, ?, ?, NOW())", java.sql.Statement.RETURN_GENERATED_KEYS);
+             PreparedStatement psUsers = conn.prepareStatement(
+                "INSERT INTO users (personnel_id, username, password_hash, role_id, is_active) "
+                + "VALUES (?, ?, ?, ?, ?)", java.sql.Statement.RETURN_GENERATED_KEYS);
+             PreparedStatement psUserAccounts = conn.prepareStatement(
+                "INSERT INTO user_accounts (employee_id, user_id, username, password_hash, role_id, account_status, created_at) "
+                + "VALUES (?, ?, ?, ?, ?, ?, NOW())")) {
+
+            for (Object[] data : sampleData) {
+                String fullName = (String) data[0];
+                String employeeNumber = (String) data[1];
+                String position = (String) data[2];
+                int officeIdx = (Integer) data[3];
+                String email = (String) data[4];
+                String contact = (String) data[5];
+                String username = (String) data[6];
+                String password = (String) data[7];
+                String status = (String) data[8];
+                String roleName = (String) data[9];
+
+                int officeId = officeIds.get(officeIdx % officeIds.size());
+                String address = "LTO Region XI, Davao Region";
+                boolean isActive = "APPROVED".equalsIgnoreCase(status);
+
+                // Get role id
+                int roleId = 2; // default to LTO Field Officer
+                try (Statement st = conn.createStatement();
+                     ResultSet rs = st.executeQuery("SELECT role_id FROM roles WHERE role_name = '" + roleName + "'")) {
+                    if (rs.next()) roleId = rs.getInt(1);
+                }
+
+                // Insert personnel
+                psPersonnel.setString(1, fullName);
+                psPersonnel.setString(2, contact);
+                psPersonnel.setString(3, address);
+                psPersonnel.setString(4, position);
+                psPersonnel.setString(5, "LTO Region XI");
+                psPersonnel.setString(6, employeeNumber);
+                psPersonnel.setString(7, email);
+                psPersonnel.executeUpdate();
+                try (ResultSet keys = psPersonnel.getGeneratedKeys()) {
+                    keys.next();
+                    int personnelId = keys.getInt(1);
+
+                    // Insert employees
+                    psEmployees.setInt(1, personnelId);
+                    psEmployees.setString(2, employeeNumber);
+                    psEmployees.setString(3, fullName);
+                    psEmployees.setString(4, position);
+                    psEmployees.setInt(5, officeId);
+                    psEmployees.setString(6, email);
+                    psEmployees.setString(7, contact);
+                    psEmployees.setString(8, status);
+                    psEmployees.executeUpdate();
+                    try (ResultSet eKeys = psEmployees.getGeneratedKeys()) {
+                        eKeys.next();
+                        int employeeId = eKeys.getInt(1);
+
+                        // Hash password
+                        String salt = hasher.generateSalt();
+                        String hash = hasher.hashPassword(password, salt);
+
+                        // Insert users
+                        psUsers.setInt(1, personnelId);
+                        psUsers.setString(2, username);
+                        psUsers.setString(3, hash);
+                        psUsers.setInt(4, roleId);
+                        psUsers.setInt(5, isActive ? 1 : 0);
+                        psUsers.executeUpdate();
+                        try (ResultSet uKeys = psUsers.getGeneratedKeys()) {
+                            uKeys.next();
+                            int userId = uKeys.getInt(1);
+
+                            // Insert user_accounts
+                            String accountStatus = "APPROVED".equalsIgnoreCase(status) ? "ACTIVE"
+                                    : "REJECTED".equalsIgnoreCase(status) ? "REJECTED"
+                                    : "PENDING".equalsIgnoreCase(status) ? "PENDING" : "SUSPENDED";
+                            psUserAccounts.setInt(1, employeeId);
+                            psUserAccounts.setInt(2, userId);
+                            psUserAccounts.setString(3, username);
+                            psUserAccounts.setString(4, hash);
+                            psUserAccounts.setInt(5, roleId);
+                            psUserAccounts.setString(6, accountStatus);
+                            psUserAccounts.executeUpdate();
+                        }
+                    }
+                }
+            }
         }
     }
 

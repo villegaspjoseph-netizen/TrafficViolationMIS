@@ -516,6 +516,129 @@ public final class RegionXiService {
         return decide(accountId, administratorPersonnelId, false, rejectionReason);
     }
 
+    /** Suspends an active personnel account (blocks sign-in, preserves record). */
+    public static synchronized RegistrationResult suspend(int accountId,
+            int administratorPersonnelId) {
+        return setAccountStatus(accountId, administratorPersonnelId, "SUSPENDED");
+    }
+
+    /** Reactivates a suspended account (restores sign-in). */
+    public static synchronized RegistrationResult reactivate(int accountId,
+            int administratorPersonnelId) {
+        return setAccountStatus(accountId, administratorPersonnelId, "ACTIVE");
+    }
+
+    private static RegistrationResult setAccountStatus(int accountId,
+            int administratorPersonnelId, String newStatus) {
+        Connection conn = null;
+        boolean autoCommit = true;
+        try {
+            ensureSchema();
+            conn = DatabaseConnection.getConnection();
+            autoCommit = conn.getAutoCommit();
+            conn.setAutoCommit(false);
+
+            int employeeId;
+            String username;
+            String currentStatus;
+            String sql = "SELECT employee_id, username, account_status FROM user_accounts "
+                    + "WHERE account_id = ?";
+            try (PreparedStatement ps = conn.prepareStatement(sql)) {
+                ps.setInt(1, accountId);
+                try (ResultSet rs = ps.executeQuery()) {
+                    if (!rs.next()) {
+                        conn.rollback();
+                        return RegistrationResult.fail(
+                            "This account no longer exists. Refresh the list.");
+                    }
+                    employeeId = rs.getInt(1);
+                    username = rs.getString(2);
+                    currentStatus = rs.getString(3);
+                }
+            }
+
+            if (!employeeIsRegionXi(conn, employeeId)) {
+                conn.rollback();
+                return RegistrationResult.fail(
+                    "This account is outside LTO Region XI and cannot be modified.");
+            }
+
+            if ("SUSPENDED".equalsIgnoreCase(newStatus)
+                && "SUSPENDED".equalsIgnoreCase(currentStatus)) {
+                conn.rollback();
+                return RegistrationResult.fail(
+                    "This account is already suspended.");
+            }
+            if ("ACTIVE".equalsIgnoreCase(newStatus)
+                && !"SUSPENDED".equalsIgnoreCase(currentStatus)) {
+                conn.rollback();
+                return RegistrationResult.fail(
+                    "Only suspended accounts can be reactivated.");
+            }
+
+            try (PreparedStatement ps = conn.prepareStatement(
+                    "UPDATE user_accounts SET account_status = ? WHERE account_id = ?")) {
+                ps.setString(1, newStatus);
+                ps.setInt(2, accountId);
+                ps.executeUpdate();
+            }
+
+            int isActive = "ACTIVE".equalsIgnoreCase(newStatus) ? 1 : 0;
+            try (PreparedStatement ps = conn.prepareStatement(
+                    "UPDATE users SET is_active = ? WHERE username = ?")) {
+                ps.setInt(1, isActive);
+                ps.setString(2, username);
+                ps.executeUpdate();
+            }
+
+            if ("SUSPENDED".equalsIgnoreCase(newStatus)) {
+                try (PreparedStatement ps = conn.prepareStatement(
+                        "UPDATE employees SET approval_status = 'SUSPENDED', "
+                        + "suspended_at = NOW(), suspended_by = ? "
+                        + "WHERE employee_id = ?")) {
+                    ps.setInt(1, administratorPersonnelId);
+                    ps.setInt(2, employeeId);
+                    ps.executeUpdate();
+                }
+            } else if ("ACTIVE".equalsIgnoreCase(newStatus)
+                    && "SUSPENDED".equalsIgnoreCase(currentStatus)) {
+                try (PreparedStatement ps = conn.prepareStatement(
+                        "UPDATE employees SET approval_status = 'APPROVED', "
+                        + "suspended_at = NULL, suspended_by = NULL "
+                        + "WHERE employee_id = ?")) {
+                    ps.setInt(1, employeeId);
+                    ps.executeUpdate();
+                }
+            }
+
+            conn.commit();
+
+            try {
+                tvmis_villegas.service.ServiceFactory.getActivityLogService().log(
+                    administratorPersonnelId,
+                    "SUSPENDED".equalsIgnoreCase(newStatus) ? "SUSPEND_ACCOUNT" : "REACTIVATE_ACCOUNT",
+                    "user_accounts", accountId, null,
+                    currentStatus + " → " + newStatus + " for personnel " + username);
+            } catch (Exception ignored) {
+            }
+
+            return RegistrationResult.ok(
+                "SUSPENDED".equalsIgnoreCase(newStatus)
+                    ? "Account suspended. The personnel can no longer sign in."
+                    : "Account reactivated. The personnel can now sign in.");
+        } catch (SQLException e) {
+            rollbackQuietly(conn);
+            return RegistrationResult.fail(friendly(e));
+        } finally {
+            if (conn != null) {
+                try {
+                    conn.setAutoCommit(autoCommit);
+                } catch (SQLException ignored) {
+                }
+            }
+        }
+    }
+
     private static RegistrationResult decide(int accountId, int administratorPersonnelId,
             boolean approve) {
         return decide(accountId, administratorPersonnelId, approve, null);

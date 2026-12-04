@@ -202,6 +202,8 @@ public class login extends javax.swing.JFrame {
                 showMsg("This registration was rejected by the administrator.", false);
             } else if ("INACTIVE".equalsIgnoreCase(ltoState)) {
                 showMsg("This account is inactive. Contact an LTO Region XI administrator.", false);
+            } else if ("SUSPENDED".equalsIgnoreCase(ltoState)) {
+                showMsg("Your account is temporarily suspended. Contact the Administrator.", false);
             } else {
                 showMsg("Invalid username or password.", false);
             }
@@ -221,6 +223,18 @@ public class login extends javax.swing.JFrame {
         String roleName = udao.getRoleName(userId);
 
         tvmis_villegas.model.Session.getInstance().login(userId, personnelId, username, fullName, roleName);
+
+        // Record last login timestamp for personnel audit trail
+        try {
+            tvmis_villegas.db.DatabaseConnection.getConnection();
+            java.sql.PreparedStatement ps = tvmis_villegas.db.DatabaseConnection.getConnection().prepareStatement(
+                "UPDATE personnel SET last_login = NOW() WHERE personnel_id = ?");
+            ps.setInt(1, personnelId);
+            ps.executeUpdate();
+            ps.close();
+        } catch (Exception ignored) {
+            // last_login is best-effort; must not block login
+        }
 
         tvmis_villegas.service.ServiceFactory.getActivityLogService().log(personnelId, "LOGIN", "users", userId, null, "User logged in: " + username);
 

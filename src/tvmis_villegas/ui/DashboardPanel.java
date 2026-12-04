@@ -181,29 +181,26 @@ public class DashboardPanel extends JPanel {
         stats.setOpaque(false);
 
         if (isAdmin) {
-            // Administrator: full management overview
-            addStatCard(stats, "Total Registered Violators",
-                    count(() -> ServiceFactory.getViolatorService().findAll().size(), 0),
-                    UiKit.LTO_BLUE, "registered records");
-            addStatCard(stats, "Total Registered Vehicles",
-                    count(() -> ServiceFactory.getVehicleService().findAll().size(), 0),
-                    UiKit.LTO_BLUE, "in the registry");
-            addStatCard(stats, "Total Recorded Violations",
+            // Administrator: full management overview — personnel + enforcement KPIs
+            addStatCard(stats, "Total Registered Personnel",
+                    countPersonnel(), UiKit.LTO_BLUE, "registered accounts");
+            addStatCard(stats, "Pending Accounts",
+                    countAccountStatus("PENDING"), UiKit.AMBER, "awaiting approval");
+            addStatCard(stats, "Approved Accounts",
+                    countAccountStatus("ACTIVE"), UiKit.EMERALD_700, "can sign in");
+            addStatCard(stats, "Rejected Accounts",
+                    countAccountStatus("REJECTED"), UiKit.RED_800, "rejected requests");
+            addStatCard(stats, "Suspended Accounts",
+                    countAccountStatus("SUSPENDED"), UiKit.SLATE_500, "temporarily blocked");
+            addStatCard(stats, "Total Apprehensions",
                     count(() -> ServiceFactory.getViolationService().findAll().size(), 0),
                     UiKit.LTO_BLUE, "citation records");
-            addStatCard(stats, "Total Generated T.O.P.s",
+            addStatCard(stats, "Generated Digital T.O.P.s",
                     count(() -> ServiceFactory.getTopPermitService().findAll().size(), 0),
                     UiKit.LTO_BLUE, "permits issued");
             addStatCard(stats, "Unpaid Violations",
                     count(() -> ServiceFactory.getViolationService().findUnpaid().size(), 0),
                     UiKit.LTO_RED, "awaiting settlement");
-            addStatCard(stats, "Paid Violations",
-                    countPaid(), UiKit.GREEN_TEXT, "settled citations");
-            addStatCard(stats, "Total Fines Collected",
-                    "₱" + String.format("%.2f", totalCollected()), UiKit.AMBER, "government revenue");
-            addStatCard(stats, "Pending T.O.P. Permits",
-                    count(() -> ServiceFactory.getTopPermitService().findAll().size(), 0),
-                    UiKit.AMBER, "awaiting issuance");
         } else {
             // Field Officer / Enforcer / Regional Personnel: enforcement-focused view
             int myViolations = countMyViolations();
@@ -280,6 +277,37 @@ public class DashboardPanel extends JPanel {
 
     private void addStatCard(JPanel parent, String labelText, String value, Color accent, String hint) {
         parent.add(UiKit.statCard(labelText, value, accent, hint));
+    }
+
+    private String countPersonnel() {
+        try (java.sql.Connection conn = tvmis_villegas.db.DatabaseConnection.getConnection();
+             java.sql.PreparedStatement ps = conn.prepareStatement(
+                 "SELECT COUNT(*) FROM personnel p "
+                 + "JOIN employees e ON e.personnel_id = p.personnel_id "
+                 + "JOIN lto_offices o ON o.office_id = e.office_id "
+                 + "JOIN regions r ON r.region_id = o.region_id "
+                 + "WHERE r.region_code = 'XI'")) {
+            try (java.sql.ResultSet rs = ps.executeQuery()) {
+                if (rs.next()) return String.valueOf(rs.getInt(1));
+            }
+        } catch (Exception ignored) {}
+        return "0";
+    }
+
+    private String countAccountStatus(String status) {
+        try (java.sql.Connection conn = tvmis_villegas.db.DatabaseConnection.getConnection();
+             java.sql.PreparedStatement ps = conn.prepareStatement(
+                 "SELECT COUNT(*) FROM user_accounts ua "
+                 + "JOIN employees e ON e.employee_id = ua.employee_id "
+                 + "JOIN lto_offices o ON o.office_id = e.office_id "
+                 + "JOIN regions r ON r.region_id = o.region_id "
+                 + "WHERE ua.account_status = ? AND r.region_code = 'XI'")) {
+            ps.setString(1, status);
+            try (java.sql.ResultSet rs = ps.executeQuery()) {
+                if (rs.next()) return String.valueOf(rs.getInt(1));
+            }
+        } catch (Exception ignored) {}
+        return "0";
     }
 
     private JPanel buildTables() {

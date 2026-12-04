@@ -113,9 +113,11 @@ public final class RegionXiSchema {
                 + " office_id INT NOT NULL,"
                 + " email VARCHAR(100) NOT NULL UNIQUE,"
                 + " contact_number VARCHAR(20) NOT NULL,"
-                + " approval_status ENUM('PENDING','APPROVED','REJECTED') NOT NULL DEFAULT 'PENDING',"
+                + " approval_status ENUM('PENDING','APPROVED','REJECTED','SUSPENDED') NOT NULL DEFAULT 'PENDING',"
                 + " approved_at DATETIME NULL,"
                 + " approved_by INT NULL,"
+                + " suspended_at DATETIME NULL,"
+                + " suspended_by INT NULL,"
                 + " created_at DATETIME DEFAULT CURRENT_TIMESTAMP,"
                 + " CONSTRAINT fk_employees_personnel FOREIGN KEY (personnel_id)"
                 + "   REFERENCES personnel(personnel_id) ON DELETE SET NULL,"
@@ -187,11 +189,35 @@ public final class RegionXiSchema {
         addColumnIfMissing(conn, "personnel", "employee_id", "VARCHAR(30) NULL");
         addColumnIfMissing(conn, "personnel", "email", "VARCHAR(100) NULL");
         addColumnIfMissing(conn, "personnel", "office_branch", "VARCHAR(100) NULL");
+        addColumnIfMissing(conn, "personnel", "last_login", "DATETIME NULL");
         addColumnIfMissing(conn, "users", "is_active", "TINYINT(1) NOT NULL DEFAULT 1");
         addColumnIfMissing(conn, "lto_offices", "is_authorized",
                 "TINYINT(1) NOT NULL DEFAULT 0");
         addColumnIfMissing(conn, "employees", "rejection_reason", "VARCHAR(500) NULL");
+        addColumnIfMissing(conn, "employees", "suspended_at", "DATETIME NULL");
+        addColumnIfMissing(conn, "employees", "suspended_by", "INT NULL");
         addUniqueIndexIfMissing(conn, "personnel", "employee_id", "uq_personnel_employee_id");
+
+        // Add SUSPENDED to the user_accounts account_status enum if missing
+        try {
+            try (Statement st = conn.createStatement();
+                 ResultSet rs = st.executeQuery(
+                     "SELECT COLUMN_TYPE FROM information_schema.columns "
+                     + "WHERE table_schema = DATABASE() AND table_name = 'user_accounts' "
+                     + "AND column_name = 'account_status'")) {
+                if (rs.next()) {
+                    String colType = rs.getString(1);
+                    if (colType != null && !colType.contains("SUSPENDED")) {
+                        st.executeUpdate(
+                            "ALTER TABLE user_accounts MODIFY COLUMN account_status "
+                            + "ENUM('PENDING','ACTIVE','INACTIVE','REJECTED','SUSPENDED') "
+                            + "NOT NULL DEFAULT 'PENDING'");
+                    }
+                }
+            }
+        } catch (SQLException ignored) {
+            // Best-effort schema migration; existing tables already correct are left alone.
+        }
     }
 
     private static void addColumnIfMissing(Connection conn, String table, String column,

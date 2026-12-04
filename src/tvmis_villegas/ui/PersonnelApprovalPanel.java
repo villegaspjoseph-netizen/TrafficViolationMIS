@@ -27,6 +27,7 @@ import javax.swing.JTextField;
 import javax.swing.ListSelectionModel;
 import javax.swing.border.EmptyBorder;
 import javax.swing.table.DefaultTableModel;
+import javax.swing.JComboBox;
 import javax.swing.Box;
 import tvmis_villegas.model.Session;
 import tvmis_villegas.region.PendingAccount;
@@ -50,6 +51,7 @@ public class PersonnelApprovalPanel extends JPanel {
     private static final long serialVersionUID = 1L;
 
     private JTextField txtSearch;
+    private JComboBox<String> cmbStatusFilter;
     private JTable table;
     private DefaultTableModel model;
     private JLabel lblPending;
@@ -132,8 +134,12 @@ public class PersonnelApprovalPanel extends JPanel {
         toolbar.setBorder(new EmptyBorder(0, 0, 8, 0));
 
         txtSearch = new PlaceholderTextField("Search by employee ID, name, username or office...");
-        txtSearch.setPreferredSize(new Dimension(340, 36));
+        txtSearch.setPreferredSize(new Dimension(300, 36));
         UiKit.setFieldHeight(txtSearch);
+
+        cmbStatusFilter = new JComboBox<>(new String[]{"All Status", "PENDING", "APPROVED", "REJECTED", "SUSPENDED"});
+        cmbStatusFilter.setPreferredSize(new Dimension(140, 36));
+        UiKit.setFieldHeight(cmbStatusFilter);
 
         JButton btnRefresh = UiKit.ghostButton("Refresh", Icons.get(Icons.Kind.REFRESH, 16, UiKit.SLATE_700));
         JButton btnViewDetails = UiKit.primaryButton("View Details", Icons.get(Icons.Kind.ID_CARD, 16, UiKit.WHITE));
@@ -141,6 +147,7 @@ public class PersonnelApprovalPanel extends JPanel {
         JButton btnReject = UiKit.dangerButton("Reject", Icons.get(Icons.Kind.WARNING, 16, UiKit.WHITE));
 
         toolbar.add(txtSearch);
+        toolbar.add(cmbStatusFilter);
         toolbar.add(btnRefresh);
         toolbar.add(btnViewDetails);
         toolbar.add(btnApprove);
@@ -260,6 +267,7 @@ public class PersonnelApprovalPanel extends JPanel {
         btnApprove.addActionListener(e -> approveSelected());
         btnReject.addActionListener(e -> rejectSelected());
         txtSearch.addActionListener(e -> loadTable());
+        cmbStatusFilter.addActionListener(e -> loadTable());
 
         loadAll();
     }
@@ -331,6 +339,8 @@ public class PersonnelApprovalPanel extends JPanel {
         try {
             List<PendingAccount> list = RegionXiService.listPendingAccounts();
             String kw = txtSearch.getText().trim().toLowerCase();
+            String statusFilter = (String) cmbStatusFilter.getSelectedItem();
+            if ("All Status".equals(statusFilter)) statusFilter = null;
             int shown = 0;
             for (PendingAccount a : list) {
                 if (!kw.isEmpty()
@@ -338,6 +348,9 @@ public class PersonnelApprovalPanel extends JPanel {
                     && !a.getFullName().toLowerCase().contains(kw)
                     && !a.getUsername().toLowerCase().contains(kw)
                     && !a.getOfficeName().toLowerCase().contains(kw)) {
+                    continue;
+                }
+                if (statusFilter != null && !statusFilter.equalsIgnoreCase(a.getStatus())) {
                     continue;
                 }
                 model.addRow(new Object[]{

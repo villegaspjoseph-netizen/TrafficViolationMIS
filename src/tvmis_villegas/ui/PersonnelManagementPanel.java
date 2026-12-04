@@ -60,7 +60,7 @@ public class PersonnelManagementPanel extends JPanel {
     private final String[] COLUMNS = {
         "Personnel ID", "Full Name", "Employee Number", "Position / Rank",
         "Assigned LTO Office", "District", "Region", "Username",
-        "Account Status", "Registration Date"
+        "Account Status", "Registration Date", "Last Login"
     };
 
     public PersonnelManagementPanel() {
@@ -96,6 +96,8 @@ public class PersonnelManagementPanel extends JPanel {
         JButton btnUpdate = UiKit.primaryButton("Update Personnel");
         JButton btnActivate = UiKit.successButton("Activate Account");
         JButton btnDeactivate = UiKit.dangerButton("Deactivate Account");
+        JButton btnSuspend = UiKit.dangerButton("Suspend Account");
+        JButton btnReactivate = UiKit.successButton("Reactivate Account");
         JButton btnReset = UiKit.ghostButton("Reset Password");
         JButton btnDelete = UiKit.dangerButton("Delete (Soft)");
         btnRefresh = UiKit.ghostButton("Refresh");
@@ -106,6 +108,8 @@ public class PersonnelManagementPanel extends JPanel {
         toolbar.add(btnUpdate);
         toolbar.add(btnActivate);
         toolbar.add(btnDeactivate);
+        toolbar.add(btnSuspend);
+        toolbar.add(btnReactivate);
         toolbar.add(btnReset);
         toolbar.add(btnDelete);
         toolbar.add(btnRefresh);
@@ -118,6 +122,8 @@ public class PersonnelManagementPanel extends JPanel {
             btnDeactivate.setVisible(false);
             btnReset.setVisible(false);
             btnDelete.setVisible(false);
+            btnSuspend.setVisible(false);
+            btnReactivate.setVisible(false);
             cmbStatusFilter.setVisible(false);
         }
 
@@ -156,6 +162,8 @@ public class PersonnelManagementPanel extends JPanel {
         });
         btnActivate.addActionListener(e -> toggleAccount(true));
         btnDeactivate.addActionListener(e -> toggleAccount(false));
+        btnSuspend.addActionListener(e -> suspendAccount());
+        btnReactivate.addActionListener(e -> reactivateAccount());
         btnReset.addActionListener(e -> resetPassword());
         btnDelete.addActionListener(e -> softDelete());
         btnRefresh.addActionListener(e -> loadTable());
@@ -195,7 +203,8 @@ public class PersonnelManagementPanel extends JPanel {
                     "REGION XI – DAVAO REGION",
                     "", // username — enriched below
                     statusText,
-                    ""  // registration date — enriched below
+                    "",  // registration date — enriched below
+                    "" // last login — enriched below
                 });
                 shown++;
             }
@@ -218,7 +227,7 @@ public class PersonnelManagementPanel extends JPanel {
              java.sql.Statement s = c.createStatement();
              java.sql.ResultSet rs = s.executeQuery(
                  "SELECT p.personnel_id, e.employee_number, o.office_name, o.province, " +
-                 "o.city_municipality, u.username, u.is_active " +
+                 "o.city_municipality, u.username, u.is_active, p.last_login " +
                  "FROM personnel p " +
                  "LEFT JOIN employees e ON e.personnel_id = p.personnel_id " +
                  "LEFT JOIN lto_offices o ON o.office_id = e.office_id " +
@@ -234,6 +243,8 @@ public class PersonnelManagementPanel extends JPanel {
                         model.setValueAt((prov == null ? "—" : prov) + " / " + (city == null ? "—" : city), r, 5);
                         model.setValueAt(rs.getString("username") == null ? "—" : rs.getString("username"), r, 7);
                         model.setValueAt(rs.getBoolean("is_active") ? "ACTIVE" : "INACTIVE", r, 8);
+                        java.sql.Timestamp ll = rs.getTimestamp("last_login");
+                        model.setValueAt(ll == null ? "Never" : ll.toLocalDateTime().toString(), r, 10);
                         break;
                     }
                 }
@@ -457,6 +468,105 @@ public class PersonnelManagementPanel extends JPanel {
         } else {
             JOptionPane.showMessageDialog(this, "Failed to " + action + " account.", "Error", JOptionPane.ERROR_MESSAGE);
         }
+    }
+
+    private void suspendAccount() {
+        int row = table.getSelectedRow();
+        if (row < 0) {
+            JOptionPane.showMessageDialog(this, "Select a personnel record first.", "No Selection", JOptionPane.WARNING_MESSAGE);
+            return;
+        }
+        int pid = (Integer) model.getValueAt(row, 0);
+        String name = String.valueOf(model.getValueAt(row, 1));
+        String status = String.valueOf(model.getValueAt(row, 8));
+        if ("SUSPENDED".equalsIgnoreCase(status)) {
+            JOptionPane.showMessageDialog(this, "This account is already suspended.", "Already Suspended", JOptionPane.WARNING_MESSAGE);
+            return;
+        }
+        int confirm = JOptionPane.showConfirmDialog(this,
+            "Suspend the account for \"" + name + "\"?\n\nThe personnel will not be able to sign in to TVMIS.",
+            "Confirm Suspend", JOptionPane.YES_NO_OPTION, JOptionPane.QUESTION_MESSAGE);
+        if (confirm != JOptionPane.YES_OPTION) return;
+
+        int uid = userDao.getUserIdByPersonnel(pid);
+        if (uid <= 0) {
+            JOptionPane.showMessageDialog(this, "No user account linked to this personnel.", "No Account", JOptionPane.WARNING_MESSAGE);
+            return;
+        }
+
+        // Need account_id from user_accounts. Get it via username.
+        String username = String.valueOf(model.getValueAt(row, 7));
+        int accountId = getAccountIdByUsername(username);
+        if (accountId < 0) {
+            JOptionPane.showMessageDialog(this, "Could not find account record.", "Error", JOptionPane.ERROR_MESSAGE);
+            return;
+        }
+
+        int adminId = Session.getInstance().getPersonnelId();
+        tvmis_villegas.region.RegistrationResult result = tvmis_villegas.region.RegionXiService.suspend(accountId, adminId);
+        if (result.isSuccess()) {
+            tvmis_villegas.service.ServiceFactory.getActivityLogService().log(adminId, "SUSPEND_ACCOUNT", "user_accounts", accountId, null, "ACTIVE → SUSPENDED for " + name);
+            JOptionPane.showMessageDialog(this, result.getMessage(), "Suspended", JOptionPane.INFORMATION_MESSAGE);
+            loadTable();
+        } else {
+            JOptionPane.showMessageDialog(this, result.getMessage(), "Suspend Failed", JOptionPane.ERROR_MESSAGE);
+        }
+    }
+
+    private void reactivateAccount() {
+        int row = table.getSelectedRow();
+        if (row < 0) {
+            JOptionPane.showMessageDialog(this, "Select a personnel record first.", "No Selection", JOptionPane.WARNING_MESSAGE);
+            return;
+        }
+        int pid = (Integer) model.getValueAt(row, 0);
+        String name = String.valueOf(model.getValueAt(row, 1));
+        String status = String.valueOf(model.getValueAt(row, 8));
+        if (!"SUSPENDED".equalsIgnoreCase(status)) {
+            JOptionPane.showMessageDialog(this, "Only suspended accounts can be reactivated.", "Not Suspended", JOptionPane.WARNING_MESSAGE);
+            return;
+        }
+        int confirm = JOptionPane.showConfirmDialog(this,
+            "Reactivate the account for \"" + name + "\"?\n\nThe personnel will be able to sign in to TVMIS again.",
+            "Confirm Reactivate", JOptionPane.YES_NO_OPTION, JOptionPane.QUESTION_MESSAGE);
+        if (confirm != JOptionPane.YES_OPTION) return;
+
+        int uid = userDao.getUserIdByPersonnel(pid);
+        if (uid <= 0) {
+            JOptionPane.showMessageDialog(this, "No user account linked to this personnel.", "No Account", JOptionPane.WARNING_MESSAGE);
+            return;
+        }
+
+        String username = String.valueOf(model.getValueAt(row, 7));
+        int accountId = getAccountIdByUsername(username);
+        if (accountId < 0) {
+            JOptionPane.showMessageDialog(this, "Could not find account record.", "Error", JOptionPane.ERROR_MESSAGE);
+            return;
+        }
+
+        int adminId = Session.getInstance().getPersonnelId();
+        tvmis_villegas.region.RegistrationResult result = tvmis_villegas.region.RegionXiService.reactivate(accountId, adminId);
+        if (result.isSuccess()) {
+            tvmis_villegas.service.ServiceFactory.getActivityLogService().log(adminId, "REACTIVATE_ACCOUNT", "user_accounts", accountId, null, "SUSPENDED → ACTIVE for " + name);
+            JOptionPane.showMessageDialog(this, result.getMessage(), "Reactivated", JOptionPane.INFORMATION_MESSAGE);
+            loadTable();
+        } else {
+            JOptionPane.showMessageDialog(this, result.getMessage(), "Reactivate Failed", JOptionPane.ERROR_MESSAGE);
+        }
+    }
+
+    private int getAccountIdByUsername(String username) {
+        try (java.sql.Connection c = tvmis_villegas.db.DatabaseConnection.getConnection();
+             java.sql.PreparedStatement ps = c.prepareStatement(
+                 "SELECT ua.account_id FROM user_accounts ua JOIN users u ON ua.user_id = u.user_id WHERE u.username = ?")) {
+            ps.setString(1, username);
+            try (java.sql.ResultSet rs = ps.executeQuery()) {
+                if (rs.next()) return rs.getInt(1);
+            }
+        } catch (SQLException ex) {
+            tvmis_villegas.util.ErrorReporter.unexpected("UI", ex);
+        }
+        return -1;
     }
 
     private void resetPassword() {

@@ -20,4 +20,6 @@ public interface ViolationService {
     boolean setPaymentStatus(int violationId, String status);
     boolean isPaid(int violationId);
     boolean delete(int id);
+    int countPriorViolations(int violatorId, int violationTypeId);
+    Double getApplicableFine(int violationTypeId, int offenseNumber);
 }

@@ -68,4 +68,10 @@ public class ViolationServiceImpl implements ViolationService {
     }
     @Override public boolean isPaid(int violationId) { return dao.isPaid(violationId); }
     @Override public boolean delete(int id) { return dao.delete(id); }
+    @Override public int countPriorViolations(int violatorId, int violationTypeId) {
+        return dao.countPriorViolations(violatorId, violationTypeId);
+    }
+    @Override public Double getApplicableFine(int violationTypeId, int offenseNumber) {
+        return dao.getApplicableFine(violationTypeId, offenseNumber);
+    }
 }

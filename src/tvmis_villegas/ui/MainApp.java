@@ -379,7 +379,7 @@ public class MainApp extends JFrame {
 
         DashboardPanel dashboard = new DashboardPanel();
         content.add(dashboard, "dashboard");
-        content.add(new UnifiedViolatorVehiclePanel(), "unifiedviolators");
+        content.add(new ApprehensionManagementPanel(), "unifiedviolators");
         content.add(new DigitalTopPanel(), "digitop");
         DigitalTopRecordsPanel digitopRecords = new DigitalTopRecordsPanel();
         digitopRecords.setNavigator(() -> navigateTo("digitop"));

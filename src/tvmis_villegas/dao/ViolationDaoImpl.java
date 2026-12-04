@@ -100,8 +100,13 @@ public class ViolationDaoImpl extends GenericDao<Violation, Integer> implements 
     @Override
     public List<ViolationSummary> findAllWithDetails() {
         List<ViolationSummary> list = new ArrayList<>();
-        String sql = "SELECT v.violation_id, vi.full_name, vi.license_number, ve.plate_number, "
-            + "vt.description, v.fine_amount, v.violation_date, v.violation_location, v.payment_status "
+        String sql = "SELECT v.violation_id, vi.violator_id, vi.full_name, vi.license_number, "
+            + "ve.vehicle_id, ve.plate_number, ve.vehicle_type, vt.description, "
+            + "(SELECT COUNT(*) FROM violations v2 "
+            + " WHERE v2.violator_id = v.violator_id "
+            + "   AND v2.violation_type_id = v.violation_type_id "
+            + "   AND v2.violation_date <= v.violation_date) as offense_number, "
+            + "v.fine_amount, v.violation_date, v.violation_location, v.payment_status "
             + "FROM violations v "
             + "JOIN violators vi ON v.violator_id = vi.violator_id "
             + "LEFT JOIN vehicles ve ON v.vehicle_id = ve.vehicle_id "
@@ -110,12 +115,18 @@ public class ViolationDaoImpl extends GenericDao<Violation, Integer> implements 
         try (Connection conn = conn(); PreparedStatement ps = conn.prepareStatement(sql);
              ResultSet rs = ps.executeQuery()) {
             while (rs.next()) {
+                int vehicleId = rs.getInt("vehicle_id");
+                if (rs.wasNull()) vehicleId = -1;
                 list.add(new ViolationSummary(
                     rs.getInt("violation_id"),
+                    rs.getInt("violator_id"),
                     rs.getString("full_name"),
                     rs.getString("license_number"),
+                    vehicleId,
                     rs.getString("plate_number"),
+                    rs.getString("vehicle_type"),
                     rs.getString("description"),
+                    rs.getInt("offense_number"),
                     rs.getDouble("fine_amount"),
                     rs.getTimestamp("violation_date"),
                     rs.getString("violation_location"),
@@ -129,8 +140,13 @@ public class ViolationDaoImpl extends GenericDao<Violation, Integer> implements 
     @Override
     public List<ViolationSummary> searchWithDetails(String keyword) {
         List<ViolationSummary> list = new ArrayList<>();
-        String sql = "SELECT v.violation_id, vi.full_name, vi.license_number, ve.plate_number, "
-            + "vt.description, v.fine_amount, v.violation_date, v.violation_location, v.payment_status "
+        String sql = "SELECT v.violation_id, vi.violator_id, vi.full_name, vi.license_number, "
+            + "ve.vehicle_id, ve.plate_number, ve.vehicle_type, vt.description, "
+            + "(SELECT COUNT(*) FROM violations v2 "
+            + " WHERE v2.violator_id = v.violator_id "
+            + "   AND v2.violation_type_id = v.violation_type_id "
+            + "   AND v2.violation_date <= v.violation_date) as offense_number, "
+            + "v.fine_amount, v.violation_date, v.violation_location, v.payment_status "
             + "FROM violations v "
             + "JOIN violators vi ON v.violator_id = vi.violator_id "
             + "LEFT JOIN vehicles ve ON v.vehicle_id = ve.vehicle_id "
@@ -148,11 +164,21 @@ public class ViolationDaoImpl extends GenericDao<Violation, Integer> implements 
             try { ps.setInt(6, Integer.parseInt(keyword)); } catch (NumberFormatException e) { ps.setInt(6, -1); }
             try (ResultSet rs = ps.executeQuery()) {
                 while (rs.next()) {
+                    int vehicleId = rs.getInt("vehicle_id");
+                    if (rs.wasNull()) vehicleId = -1;
                     list.add(new ViolationSummary(
-                        rs.getInt("violation_id"), rs.getString("full_name"),
-                        rs.getString("license_number"), rs.getString("plate_number"),
-                        rs.getString("description"), rs.getDouble("fine_amount"),
-                        rs.getTimestamp("violation_date"), rs.getString("violation_location"),
+                        rs.getInt("violation_id"),
+                        rs.getInt("violator_id"),
+                        rs.getString("full_name"),
+                        rs.getString("license_number"),
+                        vehicleId,
+                        rs.getString("plate_number"),
+                        rs.getString("vehicle_type"),
+                        rs.getString("description"),
+                        rs.getInt("offense_number"),
+                        rs.getDouble("fine_amount"),
+                        rs.getTimestamp("violation_date"),
+                        rs.getString("violation_location"),
                         rs.getString("payment_status")
                     ));
                 }

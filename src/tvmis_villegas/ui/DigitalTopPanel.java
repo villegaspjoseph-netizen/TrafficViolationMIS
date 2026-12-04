@@ -34,6 +34,7 @@ import javax.swing.JTextArea;
 import javax.swing.JTextField;
 import javax.swing.SwingConstants;
 import javax.swing.border.EmptyBorder;
+import javax.swing.JSeparator;
 import javax.swing.border.LineBorder;
 import tvmis_villegas.model.Session;
 import tvmis_villegas.model.TopPermit;
@@ -105,7 +106,7 @@ public class DigitalTopPanel extends JPanel {
     private JLabel lblStatusPill;
     private JButton btnIssueTop;
     private JButton btnVerifySettlement;
-    private JButton btnPrintTop;
+    private JButton btnShowReceipt;
 
     // Document sheet fields
     private JLabel lblDocRefNo;
@@ -253,13 +254,13 @@ public class DigitalTopPanel extends JPanel {
         btnVerifySettlement.setFont(F_SECTION);
         btnVerifySettlement.setVisible(false);
 
-        btnPrintTop = UiKit.ghostButton("Print / Save as PDF");
-        btnPrintTop.setFont(F_SECTION);
-        btnPrintTop.addActionListener(e -> printDocument());
+        btnShowReceipt = UiKit.ghostButton("Show Receipt");
+        btnShowReceipt.setFont(F_SECTION);
+        btnShowReceipt.addActionListener(e -> showReceipt());
 
         row2.add(btnIssueTop);
         row2.add(btnVerifySettlement);
-        row2.add(btnPrintTop);
+        row2.add(btnShowReceipt);
 
         controlInner.add(row1, BorderLayout.NORTH);
         controlInner.add(row2, BorderLayout.SOUTH);
@@ -672,7 +673,7 @@ public class DigitalTopPanel extends JPanel {
             clearDocumentFields();
             selectedApprehensionId = null;
             btnIssueTop.setEnabled(false);
-            btnPrintTop.setEnabled(false);
+            btnShowReceipt.setEnabled(false);
             btnVerifySettlement.setVisible(false);
             lblStatusPill.setText("NO VALID APPREHENSION");
             lblStatusPill.setForeground(new Color(180, 83, 9));
@@ -785,7 +786,7 @@ public class DigitalTopPanel extends JPanel {
                 panelS3OrRow.setVisible(false);
             }
             btnIssueTop.setEnabled(false); // Duplicate prevention
-            btnPrintTop.setEnabled(true);
+            btnShowReceipt.setEnabled(true);
         } else {
             lblDocRefNo.setText("PENDING ISSUANCE");
             lblDocRefNo.setForeground(UiKit.LTO_RED);
@@ -798,7 +799,7 @@ public class DigitalTopPanel extends JPanel {
             lblStatusPill.setForeground(new Color(37, 99, 235));
             lblStatusPill.setBackground(new Color(239, 246, 255));
             btnIssueTop.setEnabled(true);
-            btnPrintTop.setEnabled(false);
+            btnShowReceipt.setEnabled(false);
             btnVerifySettlement.setVisible(false);
             panelS3OrRow.setVisible(false);
         }
@@ -1027,55 +1028,157 @@ public class DigitalTopPanel extends JPanel {
                 "Settlement Verified", JOptionPane.INFORMATION_MESSAGE);
     }
 
-    private void printDocument() {
-        // Trigger system print dialog for the printable T.O.P. sheet
-        try {
-            java.awt.print.PrinterJob job = java.awt.print.PrinterJob.getPrinterJob();
-            job.setPrintable(new java.awt.print.Printable() {
-                @Override
-                public int print(java.awt.Graphics graphics,
-                                 java.awt.print.PageFormat pageFormat,
-                                 int pageIndex) throws java.awt.print.PrinterException {
-                    if (pageIndex > 0) return java.awt.print.Printable.NO_SUCH_PAGE;
-                    java.awt.Graphics2D g2 = (java.awt.Graphics2D) graphics;
-                    g2.translate((int) pageFormat.getImageableX(), (int) pageFormat.getImageableY());
-                    // Scale to fit page width
-                    double scale = Math.min(
-                            pageFormat.getImageableWidth() / 720.0,
-                            pageFormat.getImageableHeight() / 900.0);
-                    g2.scale(scale, scale);
-                    // Paint the document sheet
-                    // Find the sheet component in the scroll pane's viewport
-                    javax.swing.JViewport viewport = null;
-                    for (java.awt.Component c : getComponents()) {
-                        if (c instanceof javax.swing.JPanel) {
-                            for (java.awt.Component cc : ((javax.swing.JPanel) c).getComponents()) {
-                                if (cc instanceof JScrollPane) {
-                                    viewport = ((JScrollPane) cc).getViewport();
-                                    break;
-                                }
-                            }
-                        }
-                        if (viewport != null) break;
-                    }
-                    if (viewport != null) {
-                        java.awt.Component view = viewport.getView();
-                        if (view != null) {
-                            view.printAll(g2);
-                        }
-                    }
-                    return java.awt.print.Printable.PAGE_EXISTS;
-                }
-            });
-            boolean doPrint = job.printDialog();
-            if (doPrint) {
-                job.print();
-            }
-        } catch (Exception ex) {
-            ErrorReporter.unexpected("UI", ex);
+    private void showReceipt() {
+        if (selectedApprehensionId == null) {
             JOptionPane.showMessageDialog(this,
-                    "Print dialog could not be opened: " + ex.getMessage(),
-                    "Print Error", JOptionPane.ERROR_MESSAGE);
+                    "Please select a saved apprehension record first.",
+                    "No Selection", JOptionPane.INFORMATION_MESSAGE);
+            return;
         }
+
+        Object[] top = issuedTops.get(selectedApprehensionId);
+        String refNo = (top != null) ? String.valueOf(top[0]) : "PENDING";
+        String dateIssued = (top != null && top[1] != null) ? String.valueOf(top[1]) : "—";
+        String status = (top != null && top[2] != null) ? String.valueOf(top[2]) : "DRAFT";
+        String orNo = (top != null && top[3] != null) ? String.valueOf(top[3]) : "—";
+
+        JDialog receipt = new JDialog(
+                (java.awt.Frame) javax.swing.SwingUtilities.getWindowAncestor(this),
+                "Digital T.O.P. Receipt", true);
+        receipt.setSize(520, 700);
+        receipt.setLocationRelativeTo(this);
+        receipt.getContentPane().setBackground(UiKit.SLATE_100);
+
+        JPanel root = new JPanel(new BorderLayout(0, 0));
+        root.setBackground(UiKit.SLATE_100);
+        root.setBorder(new EmptyBorder(0, 0, 0, 0));
+
+        // Receipt header
+        JPanel header = new JPanel(new BorderLayout(0, 0));
+        header.setBackground(NAVY_900);
+        header.setBorder(new EmptyBorder(16, 20, 16, 20));
+        JLabel recTitle = new JLabel("DIGITAL T.O.P. RECEIPT");
+        recTitle.setFont(UiKit.lato(Font.BOLD, 14f));
+        recTitle.setForeground(Color.WHITE);
+        JLabel recSub = new JLabel("Traffic Violation Management Information System • Region XI");
+        recSub.setFont(UiKit.lato(Font.PLAIN, 10f));
+        recSub.setForeground(new Color(154, 170, 189));
+        JPanel leftCol = new JPanel();
+        leftCol.setLayout(new BoxLayout(leftCol, BoxLayout.Y_AXIS));
+        leftCol.setOpaque(false);
+        leftCol.add(recTitle);
+        leftCol.add(Box.createRigidArea(new Dimension(0, 2)));
+        leftCol.add(recSub);
+        header.add(leftCol, BorderLayout.WEST);
+        JLabel refBadge = new JLabel(refNo);
+        refBadge.setFont(UiKit.lato(Font.BOLD, 12f));
+        refBadge.setForeground(Color.WHITE);
+        refBadge.setBackground(UiKit.LTO_RED);
+        refBadge.setOpaque(true);
+        refBadge.setHorizontalAlignment(SwingConstants.CENTER);
+        refBadge.setBorder(new EmptyBorder(6, 14, 6, 14));
+        header.add(refBadge, BorderLayout.EAST);
+        root.add(header, BorderLayout.NORTH);
+
+        // Receipt body
+        JPanel body = new JPanel();
+        body.setLayout(new BoxLayout(body, BoxLayout.Y_AXIS));
+        body.setBackground(Color.WHITE);
+        body.setBorder(new EmptyBorder(20, 20, 20, 20));
+
+        body.add(receiptField("T.O.P. Reference No.", refNo));
+        body.add(receiptField("Date Issued", dateIssued));
+        body.add(receiptField("Status", status));
+        body.add(receiptField("O.R. Number", orNo));
+        body.add(Box.createVerticalStrut(12));
+        body.add(receiptSection("Violator / Driver"));
+        body.add(receiptField("Full Name", lblS1Name.getText()));
+        body.add(receiptField("License No.", lblS1License.getText()));
+        body.add(receiptField("Violator ID", lblS1Id.getText()));
+        body.add(receiptField("Address", lblS1Address.getText()));
+        body.add(Box.createVerticalStrut(12));
+        body.add(receiptSection("Motor Vehicle"));
+        body.add(receiptField("Plate Number", lblS2Plate.getText()));
+        body.add(receiptField("Vehicle Type", lblS2Type.getText()));
+        body.add(receiptField("Make / Model", lblS2MakeModel.getText()));
+        body.add(receiptField("Engine No.", lblS2Engine.getText()));
+        body.add(receiptField("Chassis No.", lblS2Chassis.getText()));
+        body.add(Box.createVerticalStrut(12));
+        body.add(receiptSection("Violation Details"));
+        body.add(receiptField("Violation", lblS3Violation.getText()));
+        body.add(receiptField("Fine Amount", lblS3Fine.getText()));
+        body.add(receiptField("Date & Time", lblS3DateTime.getText()));
+        body.add(receiptField("Location", lblS3Location.getText()));
+        body.add(receiptField("Remarks", lblS3Remarks.getText()));
+        body.add(Box.createVerticalStrut(12));
+        body.add(receiptSection("Issuing Officer"));
+        body.add(receiptField("Officer", lblSigOfficer.getText()));
+        body.add(receiptField("Office", "LTO Region XI"));
+        body.add(Box.createVerticalStrut(16));
+
+        // Divider + footer notice
+        JSeparator sep = new JSeparator();
+        sep.setForeground(UiKit.SLATE_200);
+        body.add(sep);
+        body.add(Box.createVerticalStrut(10));
+        JLabel footer = new JLabel(
+                "<html><div style='font-size:9px;line-height:1.4;color:#64748b'>"
+                + "This receipt is generated by TVMIS (LTO Region XI). No payment is collected inside the system; "
+                + "fine settlement occurs externally via authorized LTO / accredited payment channels. "
+                + "Keep this receipt for your records.</div></html>");
+        footer.setFont(UiKit.lato(Font.PLAIN, 9f));
+        footer.setAlignmentX(0.0f);
+        body.add(footer);
+
+        JScrollPane scroll = new JScrollPane(body);
+        scroll.setBorder(null);
+        scroll.getViewport().setBackground(Color.WHITE);
+        root.add(scroll, BorderLayout.CENTER);
+
+        // Close button row
+        JPanel foot = new JPanel(new FlowLayout(FlowLayout.RIGHT, 0, 0));
+        foot.setBackground(UiKit.SLATE_100);
+        foot.setBorder(new EmptyBorder(10, 20, 12, 20));
+        JButton btnClose = UiKit.primaryButton("Close");
+        btnClose.setFont(F_SECTION);
+        btnClose.addActionListener(ae -> receipt.dispose());
+        foot.add(btnClose);
+        root.add(foot, BorderLayout.SOUTH);
+
+        receipt.setContentPane(root);
+        receipt.setVisible(true);
     }
+
+    /** Receipt row: label + value. */
+    private JPanel receiptField(String label, String value) {
+        JPanel row = new JPanel(new BorderLayout(0, 2));
+        row.setBackground(Color.WHITE);
+        row.setBorder(new EmptyBorder(2, 0, 6, 0));
+        JLabel lab = new JLabel(label);
+        lab.setFont(UiKit.lato(Font.BOLD, 10f));
+        lab.setForeground(UiKit.SLATE_500);
+        lab.setAlignmentX(0.0f);
+        row.add(lab, BorderLayout.NORTH);
+        JLabel val = new JLabel(value == null ? "—" : value);
+        val.setFont(UiKit.lato(Font.PLAIN, 12f));
+        val.setForeground(UiKit.SLATE_900);
+        val.setAlignmentX(0.0f);
+        row.add(val, BorderLayout.SOUTH);
+        return row;
+    }
+
+    /** Receipt section header. */
+    private JPanel receiptSection(String title) {
+        JPanel row = new JPanel(new BorderLayout(0, 0));
+        row.setBackground(Color.WHITE);
+        row.setBorder(new EmptyBorder(10, 0, 4, 0));
+        JLabel lab = new JLabel(title);
+        lab.setFont(UiKit.lato(Font.BOLD, 9f));
+        lab.setForeground(UiKit.LTO_BLUE);
+        lab.setAlignmentX(0.0f);
+        row.add(lab, BorderLayout.WEST);
+        return row;
+    }
+
 }
+

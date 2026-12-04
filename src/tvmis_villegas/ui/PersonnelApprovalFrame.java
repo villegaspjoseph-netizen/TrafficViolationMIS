@@ -9,6 +9,7 @@ import java.awt.GridLayout;
 import java.awt.Component;
 import java.awt.event.ActionListener;
 import java.util.List;
+import javax.swing.Box;
 import javax.swing.BorderFactory;
 import javax.swing.Box;
 import javax.swing.BoxLayout;
@@ -109,7 +110,6 @@ public class PersonnelApprovalFrame extends JPanel implements PersonnelApprovalV
         subtitle.setForeground(UiKit.SLATE_500);
         header.add(title, BorderLayout.NORTH);
         header.add(subtitle, BorderLayout.SOUTH);
-        add(header, BorderLayout.NORTH);
 
         // ================= SUMMARY CARDS =================
         JPanel stats = new JPanel(new GridLayout(1, 4, 12, 0));
@@ -132,7 +132,6 @@ public class PersonnelApprovalFrame extends JPanel implements PersonnelApprovalV
         stats.add((JPanel) approvedCard[0]);
         stats.add((JPanel) rejectedCard[0]);
         stats.add((JPanel) totalCard[0]);
-        add(stats, BorderLayout.NORTH);
 
         // ================= TOOLBAR =================
         JPanel toolbar = new JPanel(new FlowLayout(FlowLayout.LEFT, 10, 6));
@@ -163,7 +162,16 @@ public class PersonnelApprovalFrame extends JPanel implements PersonnelApprovalV
         toolbar.add(cmbOfficeFilter);
         toolbar.add(btnRefresh);
 
-        add(toolbar, BorderLayout.NORTH);
+        // North wrapper: header + stats + toolbar stacked vertically
+        JPanel north = new JPanel();
+        north.setLayout(new BoxLayout(north, BoxLayout.Y_AXIS));
+        north.setOpaque(false);
+        north.add(header);
+        north.add(Box.createRigidArea(new Dimension(0, 12)));
+        north.add(stats);
+        north.add(Box.createRigidArea(new Dimension(0, 10)));
+        north.add(toolbar);
+        add(north, BorderLayout.NORTH);
 
         // ================= REQUESTER TABLE =================
         tableModel = new PersonnelTableModel();
@@ -217,6 +225,8 @@ public class PersonnelApprovalFrame extends JPanel implements PersonnelApprovalV
         JPanel bottom = new JPanel(new BorderLayout(12, 12));
         bottom.setOpaque(false);
         bottom.setBorder(new EmptyBorder(8, 0, 0, 0));
+        bottom.setPreferredSize(new Dimension(0, 220));
+        bottom.setMinimumSize(new Dimension(0, 200));
 
         detailsPanel = new PersonnelDetailsPanel();
         bottom.add(detailsPanel, BorderLayout.CENTER);

@@ -105,22 +105,29 @@ public class ViolatorInformationPanel extends JPanel {
             UiKit.labeled("Complete Address *", txtViolatorAddress, true)
         ));
 
-        // ---- Action buttons ----
-        JPanel btnRow = new JPanel(new FlowLayout(FlowLayout.LEFT, 12, 0));
-        btnRow.setOpaque(false);
-        btnRow.setBorder(new EmptyBorder(12, 0, 0, 0));
+        // ---- Prominent action bar ----
+        JPanel actionBar = new JPanel(new BorderLayout(0, 0));
+        actionBar.setOpaque(false);
+        actionBar.setBorder(new EmptyBorder(14, 0, 10, 0));
+
+        JPanel saveRow = new JPanel(new FlowLayout(FlowLayout.LEFT, 12, 0));
+        saveRow.setOpaque(false);
         btnViolatorAdd = UiKit.primaryButton("SAVE VIOLATOR", Icons.get(Icons.Kind.SAVE, 16, UiKit.WHITE));
-        btnViolatorAdd.setFont(UiKit.F_BTN.deriveFont(Font.BOLD, 13f));
+        btnViolatorAdd.setFont(UiKit.F_BTN.deriveFont(Font.BOLD, 14f));
+        btnViolatorAdd.setPreferredSize(new Dimension(200, 44));
         btnViolatorUpdate = UiKit.ghostButton("Update Violator", Icons.get(Icons.Kind.EDIT, 16, UiKit.TEXT_DARK));
         btnViolatorDelete = UiKit.dangerButton("Delete Violator", Icons.get(Icons.Kind.DELETE, 16, UiKit.WHITE));
         btnViolatorClear = UiKit.ghostButton("Clear Form", Icons.get(Icons.Kind.REFRESH, 16, UiKit.TEXT_DARK));
-        btnRow.add(btnViolatorAdd);
-        btnRow.add(btnViolatorUpdate);
-        btnRow.add(btnViolatorDelete);
-        btnRow.add(btnViolatorClear);
+        saveRow.add(btnViolatorAdd);
+        saveRow.add(btnViolatorUpdate);
+        saveRow.add(btnViolatorDelete);
+        saveRow.add(btnViolatorClear);
+        saveRow.add(Box.createHorizontalGlue());
+
+        actionBar.add(saveRow, BorderLayout.NORTH);
         btnViolatorUpdate.setEnabled(false);
         btnViolatorDelete.setEnabled(Session.getInstance().isAdministrator());
-        body.add(btnRow);
+        body.add(actionBar);
 
         // ---- Violators table ----
         JLabel tableLabel = new JLabel("Registered Violators");

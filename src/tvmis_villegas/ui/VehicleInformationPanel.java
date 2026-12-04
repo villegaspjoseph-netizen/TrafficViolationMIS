@@ -197,25 +197,32 @@ public class VehicleInformationPanel extends JPanel {
             UiKit.labeled("Classification", txtVehicleClassification, false)
         ));
 
-        // ---- Vehicle action buttons ----
-        JPanel btnRow = new JPanel(new FlowLayout(FlowLayout.LEFT, 12, 0));
-        btnRow.setOpaque(false);
-        btnRow.setBorder(new EmptyBorder(12, 0, 0, 0));
+        // ---- Prominent action bar ----
+        JPanel actionBar = new JPanel(new BorderLayout(0, 0));
+        actionBar.setOpaque(false);
+        actionBar.setBorder(new EmptyBorder(14, 0, 10, 0));
+
+        JPanel saveRow = new JPanel(new FlowLayout(FlowLayout.LEFT, 12, 0));
+        saveRow.setOpaque(false);
         btnVehicleAddNew = UiKit.ghostButton("ADD NEW VEHICLE", Icons.get(Icons.Kind.ADD, 16, UiKit.TEXT_DARK));
         btnVehicleAddNew.setFont(UiKit.F_BTN.deriveFont(Font.BOLD, 13f));
         btnVehicleAdd = UiKit.primaryButton("SAVE VEHICLE", Icons.get(Icons.Kind.SAVE, 16, UiKit.WHITE));
-        btnVehicleAdd.setFont(UiKit.F_BTN.deriveFont(Font.BOLD, 13f));
+        btnVehicleAdd.setFont(UiKit.F_BTN.deriveFont(Font.BOLD, 14f));
+        btnVehicleAdd.setPreferredSize(new Dimension(200, 44));
         btnVehicleUpdate = UiKit.ghostButton("Update Vehicle", Icons.get(Icons.Kind.EDIT, 16, UiKit.TEXT_DARK));
         btnVehicleDelete = UiKit.dangerButton("Delete Vehicle", Icons.get(Icons.Kind.DELETE, 16, UiKit.WHITE));
         btnVehicleClear = UiKit.ghostButton("Clear Vehicle Form", Icons.get(Icons.Kind.REFRESH, 16, UiKit.TEXT_DARK));
-        btnRow.add(btnVehicleAddNew);
-        btnRow.add(btnVehicleAdd);
-        btnRow.add(btnVehicleUpdate);
-        btnRow.add(btnVehicleDelete);
-        btnRow.add(btnVehicleClear);
+        saveRow.add(btnVehicleAddNew);
+        saveRow.add(btnVehicleAdd);
+        saveRow.add(btnVehicleUpdate);
+        saveRow.add(btnVehicleDelete);
+        saveRow.add(btnVehicleClear);
+        saveRow.add(Box.createHorizontalGlue());
+
+        actionBar.add(saveRow, BorderLayout.NORTH);
         btnVehicleUpdate.setEnabled(false);
         btnVehicleDelete.setEnabled(false);
-        body.add(btnRow);
+        body.add(actionBar);
 
         // ---- Vehicles table for this violator ----
         JLabel tableLabel = new JLabel("Vehicles of Selected Violator");

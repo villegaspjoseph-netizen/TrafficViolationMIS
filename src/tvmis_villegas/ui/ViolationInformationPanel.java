@@ -252,19 +252,26 @@ public class ViolationInformationPanel extends JPanel {
             UiKit.labeled("Remarks", txtRemarks, false)
         ));
 
-        // ---- Action buttons ----
-        JPanel btnRow = new JPanel(new FlowLayout(FlowLayout.LEFT, 12, 0));
-        btnRow.setOpaque(false);
-        btnRow.setBorder(new EmptyBorder(12, 0, 0, 0));
+        // ---- Prominent action bar ----
+        JPanel actionBar = new JPanel(new BorderLayout(0, 0));
+        actionBar.setOpaque(false);
+        actionBar.setBorder(new EmptyBorder(14, 0, 10, 0));
+
+        JPanel saveRow = new JPanel(new FlowLayout(FlowLayout.LEFT, 12, 0));
+        saveRow.setOpaque(false);
         btnViolationSave = UiKit.primaryButton("SAVE VIOLATION", Icons.get(Icons.Kind.SAVE, 16, UiKit.WHITE));
-        btnViolationSave.setFont(UiKit.F_BTN.deriveFont(Font.BOLD, 13f));
+        btnViolationSave.setFont(UiKit.F_BTN.deriveFont(Font.BOLD, 14f));
+        btnViolationSave.setPreferredSize(new Dimension(200, 44));
         btnViolationUpdate = UiKit.ghostButton("Update Violation", Icons.get(Icons.Kind.EDIT, 16, UiKit.TEXT_DARK));
         btnViolationClear = UiKit.ghostButton("Clear Form", Icons.get(Icons.Kind.REFRESH, 16, UiKit.TEXT_DARK));
-        btnRow.add(btnViolationSave);
-        btnRow.add(btnViolationUpdate);
-        btnRow.add(btnViolationClear);
+        saveRow.add(btnViolationSave);
+        saveRow.add(btnViolationUpdate);
+        saveRow.add(btnViolationClear);
+        saveRow.add(Box.createHorizontalGlue());
+
+        actionBar.add(saveRow, BorderLayout.NORTH);
         btnViolationUpdate.setEnabled(false);
-        body.add(btnRow);
+        body.add(actionBar);
 
         // ---- Violations table ----
         JLabel tableLabel = new JLabel("Recorded Violations");

@@ -48,6 +48,7 @@ import tvmis_villegas.service.VehicleService;
 import tvmis_villegas.service.ViolationService;
 import tvmis_villegas.service.ViolationTypeService;
 import tvmis_villegas.service.ViolatorService;
+import tvmis_villegas.util.ErrorReporter;
 
 /**
  * Traffic Apprehension Management — professional LTO-inspired interface.
@@ -739,7 +740,7 @@ public class UnifiedViolatorVehiclePanel extends JPanel {
                 cmbVehicleViolator.addItem(v.getViolatorId() + " | " + v.getFullName()
                         + " | " + v.getLicenseNumber());
             }
-        } catch (Exception ex) { ex.printStackTrace(); }
+        } catch (Exception ex) { ErrorReporter.unexpected("UI", ex); }
     }
 
     /** When a violator is selected in the vehicle section, load their existing vehicle info. */
@@ -779,7 +780,7 @@ public class UnifiedViolatorVehiclePanel extends JPanel {
                 btnVehicleUpdate.setEnabled(false);
                 btnVehicleDelete.setEnabled(false);
             }
-        } catch (Exception ex) { ex.printStackTrace(); }
+        } catch (Exception ex) { ErrorReporter.unexpected("UI", ex); }
     }
 
     private void saveVehicle() {
@@ -922,7 +923,7 @@ public class UnifiedViolatorVehiclePanel extends JPanel {
                 cmbViolationViolator.addItem(v.getViolatorId() + " | " + v.getFullName()
                         + " | " + v.getLicenseNumber());
             }
-        } catch (Exception ex) { ex.printStackTrace(); }
+        } catch (Exception ex) { ErrorReporter.unexpected("UI", ex); }
 
         try {
             List<tvmis_villegas.model.ViolationType> types = vtypeDao.findAll();
@@ -934,7 +935,7 @@ public class UnifiedViolatorVehiclePanel extends JPanel {
                 cmbViolationType.addItem(code + " - " + desc);
             }
         } catch (Exception ex) {
-            ex.printStackTrace();
+            ErrorReporter.unexpected("UI", ex);
         }
     }
 
@@ -954,7 +955,7 @@ public class UnifiedViolatorVehiclePanel extends JPanel {
                 cmbViolationVehicle.addItem(ve.getVehicleId() + " | " + ve.getPlateNumber()
                         + " | " + ve.getBrand() + " " + ve.getModel());
             }
-        } catch (Exception ex) { ex.printStackTrace(); }
+        } catch (Exception ex) { ErrorReporter.unexpected("UI", ex); }
     }
 
     private void onViolationTypeSelected() {
@@ -1138,7 +1139,7 @@ public class UnifiedViolatorVehiclePanel extends JPanel {
                     "View"
                 });
             }
-        } catch (Exception ex) { ex.printStackTrace(); }
+        } catch (Exception ex) { ErrorReporter.unexpected("UI", ex); }
         tblViolations.setModel(model);
 
         // Show/hide empty state

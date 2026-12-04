@@ -389,6 +389,9 @@ public class MainApp extends JFrame {
         DigitalTopRecordsPanel digitopRecords = new DigitalTopRecordsPanel();
         digitopRecords.setNavigator(() -> navigateTo("digitop"));
         content.add(digitopRecords, "digitoprecords");
+
+        // Wire T.O.P. generation to refresh the records table
+        digitopPanel.setOnTopGenerated(() -> digitopRecords.loadTable());
         content.add(new RecordsManagementPanel(), "recordsmanagement");
         content.add(new PersonnelApprovalPanel(), "personnelapproval");
         content.add(new PersonnelManagementPanel(), "personnelmanagement");

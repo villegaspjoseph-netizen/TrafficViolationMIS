@@ -86,6 +86,13 @@ public class DigitalTopGenerator extends JPanel {
     private ViolationSummary currentSummary = null;
     private DigitalTop currentTop = null;
     private double zoom = 1.0;
+    private java.lang.Runnable onTopGenerated;
+
+    /** Callback invoked after a T.O.P. is successfully generated/saved.
+     *  Wire this from MainApp to refresh the Digital T.O.P. Records panel. */
+    public void setOnTopGenerated(java.lang.Runnable onTopGenerated) {
+        this.onTopGenerated = onTopGenerated;
+    }
 
     public DigitalTopGenerator() {
         setBackground(UiKit.SLATE_100);
@@ -761,6 +768,22 @@ public class DigitalTopGenerator extends JPanel {
         JOptionPane.showMessageDialog(this,
             "Digital T.O.P. Issued — Reference " + top.getTopNumber(),
             "Issued", JOptionPane.INFORMATION_MESSAGE);
+
+        // Notify records panel to refresh its table
+        if (onTopGenerated != null) {
+            onTopGenerated.run();
+        }
+
+        // Refresh record combo so status updates (e.g., "[No T.O.P. Issued]" → "[Issued: ...]")
+        loadRecords();
+        // Re-select the same record so its card stays populated
+        for (int i = 0; i < cmbSelectRecord.getItemCount(); i++) {
+            String item = cmbSelectRecord.getItemAt(i);
+            if (item != null && item.startsWith(selectedApprehensionId + " |")) {
+                cmbSelectRecord.setSelectedIndex(i);
+                break;
+            }
+        }
     }
 
     private void onSaveTop() {
@@ -773,6 +796,11 @@ public class DigitalTopGenerator extends JPanel {
         if (controller.saveTop(currentTop)) {
             JOptionPane.showMessageDialog(this,
                 "T.O.P. saved successfully.", "Saved", JOptionPane.INFORMATION_MESSAGE);
+
+            // Notify records panel to refresh its table
+            if (onTopGenerated != null) {
+                onTopGenerated.run();
+            }
         } else {
             JOptionPane.showMessageDialog(this,
                 "Failed to save T.O.P.", "Save Failed", JOptionPane.ERROR_MESSAGE);

@@ -184,7 +184,9 @@ public class DigitalTopRecordsPanel extends JPanel {
         this.onGenerateTop = navigate;
     }
 
-    private void loadTable() {
+    /** (Re)loads the T.O.P. records table from the database. Public so the
+     *  Digital T.O.P. Generator panel can refresh it after generating a new T.O.P. */
+    public void loadTable() {
         model.setRowCount(0);
         List<TopPermit> list = dao.findAll(); // already ordered by created_at DESC
         for (TopPermit p : list) {

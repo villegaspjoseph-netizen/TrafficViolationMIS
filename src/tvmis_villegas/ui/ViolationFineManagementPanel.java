@@ -44,6 +44,7 @@ import tvmis_villegas.ui.Icons;
  *
  * <p>Agents cannot access this panel (enforced in MainApp.isAllowed()).</p>
  */
+import tvmis_villegas.util.ErrorReporter;
 public class ViolationFineManagementPanel extends JPanel {
 
     private static final long serialVersionUID = 1L;
@@ -208,7 +209,7 @@ public class ViolationFineManagementPanel extends JPanel {
                 });
             }
         } catch (Exception ex) {
-            ex.printStackTrace();
+            ErrorReporter.unexpected("UI", ex);
         }
     }
 
@@ -246,7 +247,7 @@ public class ViolationFineManagementPanel extends JPanel {
                 };
             }
         } catch (SQLException ex) {
-            ex.printStackTrace();
+            ErrorReporter.unexpected("UI", ex);
         }
         return new Object[]{"—", "—", "—", "—", "—", "—"};
     }
@@ -355,7 +356,7 @@ public class ViolationFineManagementPanel extends JPanel {
                     txtEffDate.setText(String.valueOf(fineInfo[5]));
                 }
             } catch (Exception ex) {
-                ex.printStackTrace();
+                ErrorReporter.unexpected("UI", ex);
             }
         }
 
@@ -438,7 +439,7 @@ public class ViolationFineManagementPanel extends JPanel {
                 d.dispose();
             } catch (Exception ex) {
                 JOptionPane.showMessageDialog(d, "Error: " + ex.getMessage(), "Error", JOptionPane.ERROR_MESSAGE);
-                ex.printStackTrace();
+                ErrorReporter.unexpected("UI", ex);
             }
         });
 
@@ -481,7 +482,7 @@ public class ViolationFineManagementPanel extends JPanel {
             java.sql.ResultSet rs = ps.executeQuery();
             if (rs.next()) return rs.getInt("violation_type_id");
         } catch (SQLException ex) {
-            ex.printStackTrace();
+            ErrorReporter.unexpected("UI", ex);
         }
         return -1;
     }
@@ -505,7 +506,7 @@ public class ViolationFineManagementPanel extends JPanel {
             ps.setString(6, effDate);
             ps.executeUpdate();
         } catch (SQLException ex) {
-            ex.printStackTrace();
+            ErrorReporter.unexpected("UI", ex);
         }
     }
 

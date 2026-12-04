@@ -68,6 +68,7 @@ import tvmis_villegas.ui.Icons;
  *       No raw SQL in the UI layer.</li>
  * </ul>
  */
+import tvmis_villegas.util.ErrorReporter;
 public class DigitalTopPanel extends JPanel {
 
     private static final long serialVersionUID = 1L;
@@ -712,7 +713,7 @@ public class DigitalTopPanel extends JPanel {
                         + " | " + type + tag);
             }
         } catch (Exception ex) {
-            ex.printStackTrace();
+            ErrorReporter.unexpected("UI", ex);
         }
 
         if (apprehensionRecords.size() > 0) {
@@ -967,7 +968,7 @@ public class DigitalTopPanel extends JPanel {
                         p.getDepIdNo(), "", "", "", Session.getInstance().getPersonnelId());
             }
         } catch (Exception ex) {
-            ex.printStackTrace();
+            ErrorReporter.unexpected("UI", ex);
             JOptionPane.showMessageDialog(this, "Save error: " + ex.getMessage(),
                     "Error", JOptionPane.ERROR_MESSAGE);
             return;
@@ -980,7 +981,7 @@ public class DigitalTopPanel extends JPanel {
             audit.log(personnelId, "TOP_ISSUE", "top_permits", 0, null,
                     "Issued T.O.P. " + referenceNo + " for apprehension " + violationId);
         } catch (Exception ex) {
-            ex.printStackTrace();
+            ErrorReporter.unexpected("UI", ex);
         }
 
         cmbSelectViolator.removeAllItems();
@@ -1050,7 +1051,7 @@ public class DigitalTopPanel extends JPanel {
             ps.setString(3, String.valueOf(top[0]));
             ps.executeUpdate();
         } catch (Exception ex) {
-            ex.printStackTrace();
+            ErrorReporter.unexpected("UI", ex);
             JOptionPane.showMessageDialog(this,
                     "Failed to record settlement verification: " + ex.getMessage(),
                     "Database Error", JOptionPane.ERROR_MESSAGE);
@@ -1061,7 +1062,7 @@ public class DigitalTopPanel extends JPanel {
         try {
             vdao.setPaymentStatus(violationId, "ARCHIVED");
         } catch (Exception ex) {
-            ex.printStackTrace();
+            ErrorReporter.unexpected("UI", ex);
         }
 
         // Audit log for settlement verification
@@ -1071,7 +1072,7 @@ public class DigitalTopPanel extends JPanel {
                     Integer.parseInt(String.valueOf(top[0]).replace("TVMIS-", "").replaceAll("-.*", "")),
                     null, "SETTLED via external O.R. " + orNumber.toUpperCase());
         } catch (Exception ex) {
-            ex.printStackTrace();
+            ErrorReporter.unexpected("UI", ex);
         }
 
         settlementDrawer.setVisible(false);
@@ -1129,7 +1130,7 @@ public class DigitalTopPanel extends JPanel {
                 job.print();
             }
         } catch (Exception ex) {
-            ex.printStackTrace();
+            ErrorReporter.unexpected("UI", ex);
             JOptionPane.showMessageDialog(this,
                     "Print dialog could not be opened: " + ex.getMessage(),
                     "Print Error", JOptionPane.ERROR_MESSAGE);

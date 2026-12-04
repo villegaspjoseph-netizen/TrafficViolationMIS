@@ -10,6 +10,7 @@ import java.util.ArrayList;
 import java.util.List;
 import tvmis_villegas.model.Archive;
 
+import tvmis_villegas.util.ErrorReporter;
 public class ArchiveDaoImpl extends GenericDao<Archive, Integer> implements ArchiveDao {
 
     @Override
@@ -21,7 +22,7 @@ public class ArchiveDaoImpl extends GenericDao<Archive, Integer> implements Arch
             ps.setInt(2, archivedBy);
             ps.setString(3, reason);
             return ps.executeUpdate() > 0;
-        } catch (SQLException e) { e.printStackTrace(); return false; }
+        } catch (SQLException e) { ErrorReporter.sql("DAO", e); return false; }
     }
 
     @Override
@@ -32,7 +33,7 @@ public class ArchiveDaoImpl extends GenericDao<Archive, Integer> implements Arch
             ps.setInt(2, restoredBy);
             ps.setInt(3, violationId);
             return ps.executeUpdate() > 0;
-        } catch (SQLException e) { e.printStackTrace(); return false; }
+        } catch (SQLException e) { ErrorReporter.sql("DAO", e); return false; }
     }
 
     @Override
@@ -43,7 +44,7 @@ public class ArchiveDaoImpl extends GenericDao<Archive, Integer> implements Arch
             try (ResultSet rs = ps.executeQuery()) {
                 if (rs.next()) return rs.getInt(1) > 0;
             }
-        } catch (SQLException e) { e.printStackTrace(); }
+        } catch (SQLException e) { ErrorReporter.sql("DAO", e); }
         return false;
     }
 
@@ -54,7 +55,7 @@ public class ArchiveDaoImpl extends GenericDao<Archive, Integer> implements Arch
         try (Connection conn = conn(); PreparedStatement ps = conn.prepareStatement(sql);
              ResultSet rs = ps.executeQuery()) {
             while (rs.next()) list.add(map(rs));
-        } catch (SQLException e) { e.printStackTrace(); }
+        } catch (SQLException e) { ErrorReporter.sql("DAO", e); }
         return list;
     }
 
@@ -64,7 +65,7 @@ public class ArchiveDaoImpl extends GenericDao<Archive, Integer> implements Arch
         try (Connection conn = conn(); PreparedStatement ps = conn.prepareStatement(sql)) {
             ps.setInt(1, id);
             return ps.executeUpdate() > 0;
-        } catch (SQLException e) { e.printStackTrace(); return false; }
+        } catch (SQLException e) { ErrorReporter.sql("DAO", e); return false; }
     }
 
     @Override

@@ -7,6 +7,7 @@ import java.sql.SQLException;
 import java.util.ArrayList;
 import java.util.List;
 import tvmis_villegas.db.DatabaseConnection;
+import tvmis_villegas.util.ErrorReporter;
 
 /**
  * Abstract base DAO providing shared connection + resource cleanup.
@@ -22,7 +23,7 @@ public abstract class GenericDao<T, ID> {
     protected void close(java.lang.AutoCloseable... resources) {
         for (java.lang.AutoCloseable r : resources) {
             if (r != null) {
-                try { r.close(); } catch (Exception ignored) {}
+                try { r.close(); } catch (Exception e) { ErrorReporter.close(r.getClass().getSimpleName(), e); }
             }
         }
     }

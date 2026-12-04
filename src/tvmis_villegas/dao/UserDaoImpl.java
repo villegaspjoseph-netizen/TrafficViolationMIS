@@ -7,6 +7,7 @@ import java.sql.SQLException;
 import tvmis_villegas.db.DatabaseConnection;
 import tvmis_villegas.security.PasswordHasher;
 
+import tvmis_villegas.util.ErrorReporter;
 public class UserDaoImpl implements UserDao {
 
     private final PasswordHasher hasher = new PasswordHasher();
@@ -49,7 +50,7 @@ public class UserDaoImpl implements UserDao {
                     }
                 }
             }
-        } catch (SQLException e) { e.printStackTrace(); }
+        } catch (SQLException e) { ErrorReporter.sql("DAO", e); }
         return java.util.Optional.empty();
     }
 
@@ -62,7 +63,7 @@ public class UserDaoImpl implements UserDao {
             try (ResultSet rs = ps.executeQuery()) {
                 if (rs.next()) return rs.getInt(1) > 0;
             }
-        } catch (SQLException e) { e.printStackTrace(); }
+        } catch (SQLException e) { ErrorReporter.sql("DAO", e); }
         return false;
     }
 
@@ -78,7 +79,7 @@ public class UserDaoImpl implements UserDao {
             ps.setString(3, hash);
             ps.setInt(4, roleId);
             return ps.executeUpdate() > 0;
-        } catch (SQLException e) { e.printStackTrace(); return false; }
+        } catch (SQLException e) { ErrorReporter.sql("DAO", e); return false; }
     }
 
     @Override
@@ -90,7 +91,7 @@ public class UserDaoImpl implements UserDao {
             ps.setString(1, hash);
             ps.setInt(2, userId);
             return ps.executeUpdate() > 0;
-        } catch (SQLException e) { e.printStackTrace(); return false; }
+        } catch (SQLException e) { ErrorReporter.sql("DAO", e); return false; }
     }
 
     @Override
@@ -101,7 +102,7 @@ public class UserDaoImpl implements UserDao {
             ps.setInt(1, active ? 1 : 0);
             ps.setInt(2, userId);
             return ps.executeUpdate() > 0;
-        } catch (SQLException e) { e.printStackTrace(); return false; }
+        } catch (SQLException e) { ErrorReporter.sql("DAO", e); return false; }
     }
 
     @Override
@@ -112,7 +113,7 @@ public class UserDaoImpl implements UserDao {
             ps.setInt(1, roleId);
             ps.setInt(2, userId);
             return ps.executeUpdate() > 0;
-        } catch (SQLException e) { e.printStackTrace(); return false; }
+        } catch (SQLException e) { ErrorReporter.sql("DAO", e); return false; }
     }
 
     @Override
@@ -124,7 +125,7 @@ public class UserDaoImpl implements UserDao {
             try (ResultSet rs = ps.executeQuery()) {
                 if (rs.next()) return rs.getString("role_name");
             }
-        } catch (SQLException e) { e.printStackTrace(); }
+        } catch (SQLException e) { ErrorReporter.sql("DAO", e); }
         return null;
     }
 
@@ -137,7 +138,7 @@ public class UserDaoImpl implements UserDao {
             try (ResultSet rs = ps.executeQuery()) {
                 if (rs.next()) return rs.getString("full_name");
             }
-        } catch (SQLException e) { e.printStackTrace(); }
+        } catch (SQLException e) { ErrorReporter.sql("DAO", e); }
         return null;
     }
 
@@ -150,7 +151,7 @@ public class UserDaoImpl implements UserDao {
             try (ResultSet rs = ps.executeQuery()) {
                 if (rs.next()) return rs.getInt("user_id");
             }
-        } catch (SQLException e) { e.printStackTrace(); }
+        } catch (SQLException e) { ErrorReporter.sql("DAO", e); }
         return -1;
     }
 
@@ -163,7 +164,7 @@ public class UserDaoImpl implements UserDao {
             try (ResultSet rs = ps.executeQuery()) {
                 if (rs.next()) return rs.getInt("is_active") == 1;
             }
-        } catch (SQLException e) { e.printStackTrace(); }
+        } catch (SQLException e) { ErrorReporter.sql("DAO", e); }
         return false;
     }
 
@@ -176,7 +177,7 @@ public class UserDaoImpl implements UserDao {
             try (ResultSet rs = ps.executeQuery()) {
                 if (rs.next()) return rs.getInt("role_id");
             }
-        } catch (SQLException e) { e.printStackTrace(); }
+        } catch (SQLException e) { ErrorReporter.sql("DAO", e); }
         return -1;
     }
 
@@ -191,7 +192,7 @@ public class UserDaoImpl implements UserDao {
                     return new PasswordHasher().verify(plainPassword, rs.getString("password_hash"));
                 }
             }
-        } catch (SQLException e) { e.printStackTrace(); }
+        } catch (SQLException e) { ErrorReporter.sql("DAO", e); }
         return false;
     }
 }

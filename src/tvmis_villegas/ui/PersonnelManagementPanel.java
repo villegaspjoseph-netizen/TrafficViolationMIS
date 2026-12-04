@@ -40,6 +40,7 @@ import tvmis_villegas.service.UserService;
  *
  * <p>Agents cannot access this panel (enforced in MainApp.isAllowed()).</p>
  */
+import tvmis_villegas.util.ErrorReporter;
 public class PersonnelManagementPanel extends JPanel {
 
     private static final long serialVersionUID = 1L;
@@ -207,7 +208,7 @@ public class PersonnelManagementPanel extends JPanel {
         } catch (Exception ex) {
             lblEmpty.setText("Error loading personnel: " + ex.getMessage());
             lblEmpty.setVisible(true);
-            ex.printStackTrace();
+            ErrorReporter.unexpected("UI", ex);
         }
     }
 
@@ -238,7 +239,7 @@ public class PersonnelManagementPanel extends JPanel {
                 }
             }
         } catch (SQLException ex) {
-            ex.printStackTrace();
+            ErrorReporter.unexpected("UI", ex);
         }
     }
 
@@ -330,7 +331,7 @@ public class PersonnelManagementPanel extends JPanel {
                 ps.close();
                 c.close();
             } catch (SQLException ex) {
-                ex.printStackTrace();
+                ErrorReporter.unexpected("UI", ex);
             }
             txtPassword.setVisible(false);
             txtConfirm.setVisible(false);
@@ -419,7 +420,7 @@ public class PersonnelManagementPanel extends JPanel {
                 d.dispose();
             } catch (Exception ex) {
                 JOptionPane.showMessageDialog(d, "Error: " + ex.getMessage(), "Error", JOptionPane.ERROR_MESSAGE);
-                ex.printStackTrace();
+                ErrorReporter.unexpected("UI", ex);
             }
         });
 

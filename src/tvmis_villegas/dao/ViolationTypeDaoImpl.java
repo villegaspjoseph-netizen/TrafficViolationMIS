@@ -8,6 +8,7 @@ import java.util.ArrayList;
 import java.util.List;
 import tvmis_villegas.model.ViolationType;
 
+import tvmis_villegas.util.ErrorReporter;
 public class ViolationTypeDaoImpl extends GenericDao<ViolationType, Integer> implements ViolationTypeDao {
 
     @Override
@@ -17,7 +18,7 @@ public class ViolationTypeDaoImpl extends GenericDao<ViolationType, Integer> imp
         try (Connection conn = conn(); PreparedStatement ps = conn.prepareStatement(sql);
              ResultSet rs = ps.executeQuery()) {
             while (rs.next()) list.add(map(rs));
-        } catch (SQLException e) { e.printStackTrace(); }
+        } catch (SQLException e) { ErrorReporter.sql("DAO", e); }
         return list;
     }
 
@@ -28,7 +29,7 @@ public class ViolationTypeDaoImpl extends GenericDao<ViolationType, Integer> imp
         try (Connection conn = conn(); PreparedStatement ps = conn.prepareStatement(sql);
              ResultSet rs = ps.executeQuery()) {
             while (rs.next()) list.add(map(rs));
-        } catch (SQLException e) { e.printStackTrace(); }
+        } catch (SQLException e) { ErrorReporter.sql("DAO", e); }
         return list;
     }
 
@@ -40,7 +41,7 @@ public class ViolationTypeDaoImpl extends GenericDao<ViolationType, Integer> imp
             try (ResultSet rs = ps.executeQuery()) {
                 if (rs.next()) return map(rs);
             }
-        } catch (SQLException e) { e.printStackTrace(); }
+        } catch (SQLException e) { ErrorReporter.sql("DAO", e); }
         return null;
     }
 
@@ -52,7 +53,7 @@ public class ViolationTypeDaoImpl extends GenericDao<ViolationType, Integer> imp
             try (ResultSet rs = ps.executeQuery()) {
                 if (rs.next()) return rs.getDouble("fine_amount");
             }
-        } catch (SQLException e) { e.printStackTrace(); }
+        } catch (SQLException e) { ErrorReporter.sql("DAO", e); }
         return 0.0;
     }
 
@@ -70,7 +71,7 @@ public class ViolationTypeDaoImpl extends GenericDao<ViolationType, Integer> imp
                 }
             }
             return rows > 0;
-        } catch (SQLException e) { e.printStackTrace(); return false; }
+        } catch (SQLException e) { ErrorReporter.sql("DAO", e); return false; }
     }
 
     @Override
@@ -83,7 +84,7 @@ public class ViolationTypeDaoImpl extends GenericDao<ViolationType, Integer> imp
             ps.setBoolean(4, vt.isActive());
             ps.setInt(5, vt.getViolationTypeId());
             return ps.executeUpdate() > 0;
-        } catch (SQLException e) { e.printStackTrace(); return false; }
+        } catch (SQLException e) { ErrorReporter.sql("DAO", e); return false; }
     }
 
     @Override
@@ -92,7 +93,7 @@ public class ViolationTypeDaoImpl extends GenericDao<ViolationType, Integer> imp
         try (Connection conn = conn(); PreparedStatement ps = conn.prepareStatement(sql)) {
             ps.setInt(1, id);
             return ps.executeUpdate() > 0;
-        } catch (SQLException e) { e.printStackTrace(); return false; }
+        } catch (SQLException e) { ErrorReporter.sql("DAO", e); return false; }
     }
 
     private ViolationType map(ResultSet rs) throws SQLException {

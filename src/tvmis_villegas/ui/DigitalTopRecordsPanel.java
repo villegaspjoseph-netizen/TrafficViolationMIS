@@ -35,6 +35,7 @@ import tvmis_villegas.ui.Icons;
  * Shows all saved Temporary Operator's Permit records sorted by created date
  * descending (newest first), with a live search field.
  */
+import tvmis_villegas.util.ErrorReporter;
 public class DigitalTopRecordsPanel extends JPanel {
 
     private static final long serialVersionUID = 1L;
@@ -187,7 +188,7 @@ public class DigitalTopRecordsPanel extends JPanel {
                         }
                     }
                 } catch (Exception ex) {
-                    ex.printStackTrace();
+                    ErrorReporter.unexpected("UI", ex);
                 }
             }
 

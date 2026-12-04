@@ -15,6 +15,7 @@ import tvmis_villegas.service.ActivityLogService;
 import tvmis_villegas.service.PaymentService;
 import tvmis_villegas.service.ViolationService;
 
+import tvmis_villegas.util.ErrorReporter;
 public class ReportsPanel extends JPanel {
 
     private static final long serialVersionUID = 1L;
@@ -72,7 +73,7 @@ public class ReportsPanel extends JPanel {
                     "₱" + String.format("%.2f", rs.getDouble("total"))
                 });
             }
-        } catch (Exception e) { e.printStackTrace(); }
+        } catch (Exception e) { ErrorReporter.unexpected("UI", e); }
 
         JPanel subPanel = UiKit.sectionPanel("Most Frequent Violation Types");
         subPanel.add(new JScrollPane(table), BorderLayout.CENTER);
@@ -95,7 +96,7 @@ public class ReportsPanel extends JPanel {
                     l.getCreatedAt() != null ? l.getCreatedAt().toString() : "-"
                 });
             }
-        } catch (Exception e) { e.printStackTrace(); }
+        } catch (Exception e) { ErrorReporter.unexpected("UI", e); }
 
         JPanel actPanel = UiKit.sectionPanel("Recent Personnel Activity");
         actPanel.add(new JScrollPane(atable), BorderLayout.CENTER);

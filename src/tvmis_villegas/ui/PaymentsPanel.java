@@ -32,6 +32,7 @@ import tvmis_villegas.service.ViolationService;
 import tvmis_villegas.service.ViolationTypeService;
 import tvmis_villegas.service.ViolatorService;
 
+import tvmis_villegas.util.ErrorReporter;
 public class PaymentsPanel extends JPanel {
 
     private static final long serialVersionUID = 1L;
@@ -168,7 +169,7 @@ public class PaymentsPanel extends JPanel {
             for (Violation v : list) {
                 cmbViolation.addItem(v.getViolationId() + " - " + v.getViolatorId());
             }
-        } catch (Exception e) { e.printStackTrace(); }
+        } catch (Exception e) { ErrorReporter.unexpected("UI", e); }
     }
 
     private void updateDetails() {
@@ -195,7 +196,7 @@ public class PaymentsPanel extends JPanel {
             lblLocation.setText("Location: " + (v.getViolationLocation() != null ? v.getViolationLocation() : "-"));
             lblFine.setText("Fine: ₱" + String.format("%.2f", v.getFineAmount()));
             txtAmount.setText(String.format("%.2f", v.getFineAmount()));
-        } catch (Exception e) { e.printStackTrace(); }
+        } catch (Exception e) { ErrorReporter.unexpected("UI", e); }
     }
 
     private void loadTable() {

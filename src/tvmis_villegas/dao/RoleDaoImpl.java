@@ -9,6 +9,7 @@ import java.util.List;
 import tvmis_villegas.db.DatabaseConnection;
 import tvmis_villegas.model.Role;
 
+import tvmis_villegas.util.ErrorReporter;
 public class RoleDaoImpl implements RoleDao {
 
     @Override
@@ -18,7 +19,7 @@ public class RoleDaoImpl implements RoleDao {
         try (Connection conn = DatabaseConnection.getConnection(); PreparedStatement ps = conn.prepareStatement(sql);
              ResultSet rs = ps.executeQuery()) {
             while (rs.next()) list.add(map(rs));
-        } catch (SQLException e) { e.printStackTrace(); }
+        } catch (SQLException e) { ErrorReporter.sql("DAO", e); }
         return list;
     }
 
@@ -30,7 +31,7 @@ public class RoleDaoImpl implements RoleDao {
             try (ResultSet rs = ps.executeQuery()) {
                 if (rs.next()) return map(rs);
             }
-        } catch (SQLException e) { e.printStackTrace(); }
+        } catch (SQLException e) { ErrorReporter.sql("DAO", e); }
         return null;
     }
 
@@ -42,7 +43,7 @@ public class RoleDaoImpl implements RoleDao {
             try (ResultSet rs = ps.executeQuery()) {
                 if (rs.next()) return rs.getInt("role_id");
             }
-        } catch (SQLException e) { e.printStackTrace(); }
+        } catch (SQLException e) { ErrorReporter.sql("DAO", e); }
         return -1;
     }
 

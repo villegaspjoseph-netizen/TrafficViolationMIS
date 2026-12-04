@@ -12,6 +12,7 @@ import tvmis_villegas.region.LtoOffice;
 import tvmis_villegas.ui.UiKit;
 import tvmis_villegas.region.RegionXiService;
 import tvmis_villegas.region.RegistrationResult;
+import tvmis_villegas.util.ErrorReporter;
 
 /**
  * TVMIS registration screen — exclusive to LTO Region XI (Davao Region).
@@ -393,7 +394,8 @@ public class SignUp extends javax.swing.JFrame {
         }
         try {
             txtRegion.setText(RegionXiService.regionName());
-        } catch (SQLException ignored) {
+        } catch (SQLException e) {
+            ErrorReporter.unexpected("regionName()", e);
             txtRegion.setText("");
         }
     }

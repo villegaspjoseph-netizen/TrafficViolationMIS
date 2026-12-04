@@ -10,6 +10,7 @@ import java.util.ArrayList;
 import java.util.List;
 import tvmis_villegas.model.TopPermit;
 
+import tvmis_villegas.util.ErrorReporter;
 public class TopPermitDaoImpl extends GenericDao<TopPermit, Integer> implements TopPermitDao {
 
     @Override
@@ -19,7 +20,7 @@ public class TopPermitDaoImpl extends GenericDao<TopPermit, Integer> implements 
         try (Connection conn = conn(); PreparedStatement ps = conn.prepareStatement(sql);
              ResultSet rs = ps.executeQuery()) {
             while (rs.next()) list.add(map(rs));
-        } catch (SQLException e) { e.printStackTrace(); }
+        } catch (SQLException e) { ErrorReporter.sql("DAO", e); }
         return list;
     }
 
@@ -31,7 +32,7 @@ public class TopPermitDaoImpl extends GenericDao<TopPermit, Integer> implements 
             try (ResultSet rs = ps.executeQuery()) {
                 if (rs.next()) return map(rs);
             }
-        } catch (SQLException e) { e.printStackTrace(); }
+        } catch (SQLException e) { ErrorReporter.sql("DAO", e); }
         return null;
     }
 
@@ -43,7 +44,7 @@ public class TopPermitDaoImpl extends GenericDao<TopPermit, Integer> implements 
             try (ResultSet rs = ps.executeQuery()) {
                 if (rs.next()) return map(rs);
             }
-        } catch (SQLException e) { e.printStackTrace(); }
+        } catch (SQLException e) { ErrorReporter.sql("DAO", e); }
         return null;
     }
 
@@ -60,7 +61,7 @@ public class TopPermitDaoImpl extends GenericDao<TopPermit, Integer> implements 
             try (ResultSet rs = ps.executeQuery()) {
                 while (rs.next()) list.add(map(rs));
             }
-        } catch (SQLException e) { e.printStackTrace(); }
+        } catch (SQLException e) { ErrorReporter.sql("DAO", e); }
         return list;
     }
 
@@ -107,7 +108,7 @@ public class TopPermitDaoImpl extends GenericDao<TopPermit, Integer> implements 
                 }
             }
             return rows > 0;
-        } catch (SQLException e) { e.printStackTrace(); return false; }
+        } catch (SQLException e) { ErrorReporter.sql("DAO", e); return false; }
     }
 
     @Override
@@ -147,7 +148,7 @@ public class TopPermitDaoImpl extends GenericDao<TopPermit, Integer> implements 
             ps.setString(26, permit.getPaymentStatus());
             ps.setInt(27, permit.getTopPermitId());
             return ps.executeUpdate() > 0;
-        } catch (SQLException e) { e.printStackTrace(); return false; }
+        } catch (SQLException e) { ErrorReporter.sql("DAO", e); return false; }
     }
 
     @Override
@@ -156,7 +157,7 @@ public class TopPermitDaoImpl extends GenericDao<TopPermit, Integer> implements 
         try (Connection conn = conn(); PreparedStatement ps = conn.prepareStatement(sql)) {
             ps.setInt(1, id);
             return ps.executeUpdate() > 0;
-        } catch (SQLException e) { e.printStackTrace(); return false; }
+        } catch (SQLException e) { ErrorReporter.sql("DAO", e); return false; }
     }
 
     @Override
@@ -179,7 +180,7 @@ public class TopPermitDaoImpl extends GenericDao<TopPermit, Integer> implements 
                 }
             }
             return true;
-        } catch (SQLException e) { e.printStackTrace(); return false; }
+        } catch (SQLException e) { ErrorReporter.sql("DAO", e); return false; }
     }
 
     @Override
@@ -188,7 +189,7 @@ public class TopPermitDaoImpl extends GenericDao<TopPermit, Integer> implements 
         try (Connection conn = conn(); PreparedStatement ps = conn.prepareStatement(sql)) {
             ps.setInt(1, topPermitId);
             return ps.executeUpdate() >= 0;
-        } catch (SQLException e) { e.printStackTrace(); return false; }
+        } catch (SQLException e) { ErrorReporter.sql("DAO", e); return false; }
     }
 
     @Override
@@ -201,7 +202,7 @@ public class TopPermitDaoImpl extends GenericDao<TopPermit, Integer> implements 
             while (rs.next()) {
                 list.add(new Object[]{rs.getString(1), rs.getString(2), rs.getBigDecimal(3)});
             }
-        } catch (SQLException e) { e.printStackTrace(); }
+        } catch (SQLException e) { ErrorReporter.sql("DAO", e); }
         return list;
     }
 
@@ -219,7 +220,7 @@ public class TopPermitDaoImpl extends GenericDao<TopPermit, Integer> implements 
                     list.add(new Object[]{rs.getString(1), rs.getString(2), rs.getBigDecimal(3)});
                 }
             }
-        } catch (SQLException e) { e.printStackTrace(); }
+        } catch (SQLException e) { ErrorReporter.sql("DAO", e); }
         return list;
     }
 

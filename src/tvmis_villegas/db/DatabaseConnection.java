@@ -3,6 +3,7 @@ package tvmis_villegas.db;
 import java.sql.Connection;
 import java.sql.DriverManager;
 import java.sql.SQLException;
+import tvmis_villegas.util.ErrorReporter;
 
 /**
  * Single, reusable database connection point.
@@ -46,7 +47,8 @@ public class DatabaseConnection {
         if (connection != null) {
             try {
                 connection.close();
-            } catch (SQLException ignored) {
+            } catch (SQLException e) {
+                ErrorReporter.close("shared Connection", e);
             }
             connection = null;
         }

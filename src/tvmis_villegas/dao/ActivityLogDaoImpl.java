@@ -9,6 +9,7 @@ import java.util.List;
 import tvmis_villegas.db.DatabaseConnection;
 import tvmis_villegas.model.ActivityLog;
 
+import tvmis_villegas.util.ErrorReporter;
 public class ActivityLogDaoImpl implements ActivityLogDao {
 
     @Override
@@ -24,7 +25,7 @@ public class ActivityLogDaoImpl implements ActivityLogDao {
             ps.setString(5, oldValues);
             ps.setString(6, newValues);
             ps.executeUpdate();
-        } catch (SQLException e) { e.printStackTrace(); }
+        } catch (SQLException e) { ErrorReporter.sql("DAO", e); }
     }
 
     @Override
@@ -42,7 +43,7 @@ public class ActivityLogDaoImpl implements ActivityLogDao {
             try (ResultSet rs = ps.executeQuery()) {
                 while (rs.next()) list.add(map(rs));
             }
-        } catch (SQLException e) { e.printStackTrace(); }
+        } catch (SQLException e) { ErrorReporter.sql("DAO", e); }
         return list;
     }
 

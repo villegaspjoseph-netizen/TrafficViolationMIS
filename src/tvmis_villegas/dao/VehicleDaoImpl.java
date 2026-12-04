@@ -8,6 +8,7 @@ import java.util.ArrayList;
 import java.util.List;
 import tvmis_villegas.model.Vehicle;
 
+import tvmis_villegas.util.ErrorReporter;
 public class VehicleDaoImpl extends GenericDao<Vehicle, Integer> implements VehicleDao {
 
     @Override
@@ -17,7 +18,7 @@ public class VehicleDaoImpl extends GenericDao<Vehicle, Integer> implements Vehi
         try (Connection conn = conn(); PreparedStatement ps = conn.prepareStatement(sql);
              ResultSet rs = ps.executeQuery()) {
             while (rs.next()) list.add(map(rs));
-        } catch (SQLException e) { e.printStackTrace(); }
+        } catch (SQLException e) { ErrorReporter.sql("DAO", e); }
         return list;
     }
 
@@ -29,7 +30,7 @@ public class VehicleDaoImpl extends GenericDao<Vehicle, Integer> implements Vehi
             try (ResultSet rs = ps.executeQuery()) {
                 if (rs.next()) return map(rs);
             }
-        } catch (SQLException e) { e.printStackTrace(); }
+        } catch (SQLException e) { ErrorReporter.sql("DAO", e); }
         return null;
     }
 
@@ -41,7 +42,7 @@ public class VehicleDaoImpl extends GenericDao<Vehicle, Integer> implements Vehi
             try (ResultSet rs = ps.executeQuery()) {
                 if (rs.next()) return map(rs);
             }
-        } catch (SQLException e) { e.printStackTrace(); }
+        } catch (SQLException e) { ErrorReporter.sql("DAO", e); }
         return null;
     }
 
@@ -54,7 +55,7 @@ public class VehicleDaoImpl extends GenericDao<Vehicle, Integer> implements Vehi
             try (ResultSet rs = ps.executeQuery()) {
                 while (rs.next()) list.add(map(rs));
             }
-        } catch (SQLException e) { e.printStackTrace(); }
+        } catch (SQLException e) { ErrorReporter.sql("DAO", e); }
         return list;
     }
 
@@ -69,7 +70,7 @@ public class VehicleDaoImpl extends GenericDao<Vehicle, Integer> implements Vehi
             try (ResultSet rs = ps.executeQuery()) {
                 while (rs.next()) list.add(map(rs));
             }
-        } catch (SQLException e) { e.printStackTrace(); }
+        } catch (SQLException e) { ErrorReporter.sql("DAO", e); }
         return list;
     }
 
@@ -97,7 +98,7 @@ public class VehicleDaoImpl extends GenericDao<Vehicle, Integer> implements Vehi
                 }
             }
             return rows > 0;
-        } catch (SQLException e) { e.printStackTrace(); return false; }
+        } catch (SQLException e) { ErrorReporter.sql("DAO", e); return false; }
     }
 
     @Override
@@ -120,7 +121,7 @@ public class VehicleDaoImpl extends GenericDao<Vehicle, Integer> implements Vehi
             ps.setBoolean(14, vehicle.isActive());
             ps.setInt(15, vehicle.getVehicleId());
             return ps.executeUpdate() > 0;
-        } catch (SQLException e) { e.printStackTrace(); return false; }
+        } catch (SQLException e) { ErrorReporter.sql("DAO", e); return false; }
     }
 
     @Override
@@ -132,7 +133,7 @@ public class VehicleDaoImpl extends GenericDao<Vehicle, Integer> implements Vehi
         try (Connection conn = conn(); PreparedStatement ps = conn.prepareStatement(sql)) {
             ps.setInt(1, id);
             return ps.executeUpdate() > 0;
-        } catch (SQLException e) { e.printStackTrace(); return false; }
+        } catch (SQLException e) { ErrorReporter.sql("DAO", e); return false; }
     }
 
     @Override
@@ -146,7 +147,7 @@ public class VehicleDaoImpl extends GenericDao<Vehicle, Integer> implements Vehi
             try (ResultSet rs = ps.executeQuery()) {
                 if (rs.next()) return rs.getInt(1) > 0;
             }
-        } catch (SQLException e) { e.printStackTrace(); }
+        } catch (SQLException e) { ErrorReporter.sql("DAO", e); }
         return false;
     }
 

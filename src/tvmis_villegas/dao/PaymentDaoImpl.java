@@ -10,6 +10,7 @@ import java.util.ArrayList;
 import java.util.List;
 import tvmis_villegas.model.Payment;
 
+import tvmis_villegas.util.ErrorReporter;
 public class PaymentDaoImpl extends GenericDao<Payment, Integer> implements PaymentDao {
 
     @Override
@@ -19,7 +20,7 @@ public class PaymentDaoImpl extends GenericDao<Payment, Integer> implements Paym
         try (Connection conn = conn(); PreparedStatement ps = conn.prepareStatement(sql);
              ResultSet rs = ps.executeQuery()) {
             while (rs.next()) list.add(map(rs));
-        } catch (SQLException e) { e.printStackTrace(); }
+        } catch (SQLException e) { ErrorReporter.sql("DAO", e); }
         return list;
     }
 
@@ -31,7 +32,7 @@ public class PaymentDaoImpl extends GenericDao<Payment, Integer> implements Paym
             try (ResultSet rs = ps.executeQuery()) {
                 if (rs.next()) return map(rs);
             }
-        } catch (SQLException e) { e.printStackTrace(); }
+        } catch (SQLException e) { ErrorReporter.sql("DAO", e); }
         return null;
     }
 
@@ -43,7 +44,7 @@ public class PaymentDaoImpl extends GenericDao<Payment, Integer> implements Paym
             try (ResultSet rs = ps.executeQuery()) {
                 if (rs.next()) return map(rs);
             }
-        } catch (SQLException e) { e.printStackTrace(); }
+        } catch (SQLException e) { ErrorReporter.sql("DAO", e); }
         return null;
     }
 
@@ -66,7 +67,7 @@ public class PaymentDaoImpl extends GenericDao<Payment, Integer> implements Paym
                 }
             }
             return rows > 0;
-        } catch (SQLException e) { e.printStackTrace(); return false; }
+        } catch (SQLException e) { ErrorReporter.sql("DAO", e); return false; }
     }
 
     @Override
@@ -80,7 +81,7 @@ public class PaymentDaoImpl extends GenericDao<Payment, Integer> implements Paym
             ps.setString(4, payment.getPaymentStatus());
             ps.setInt(5, payment.getPaymentId());
             return ps.executeUpdate() > 0;
-        } catch (SQLException e) { e.printStackTrace(); return false; }
+        } catch (SQLException e) { ErrorReporter.sql("DAO", e); return false; }
     }
 
     @Override
@@ -89,7 +90,7 @@ public class PaymentDaoImpl extends GenericDao<Payment, Integer> implements Paym
         try (Connection conn = conn(); PreparedStatement ps = conn.prepareStatement(sql)) {
             ps.setInt(1, id);
             return ps.executeUpdate() > 0;
-        } catch (SQLException e) { e.printStackTrace(); return false; }
+        } catch (SQLException e) { ErrorReporter.sql("DAO", e); return false; }
     }
 
     @Override
@@ -108,7 +109,7 @@ public class PaymentDaoImpl extends GenericDao<Payment, Integer> implements Paym
         try (Connection conn = conn(); PreparedStatement ps = conn.prepareStatement(sql);
              ResultSet rs = ps.executeQuery()) {
             if (rs.next()) return rs.getDouble(1);
-        } catch (SQLException e) { e.printStackTrace(); }
+        } catch (SQLException e) { ErrorReporter.sql("DAO", e); }
         return 0;
     }
 
@@ -153,7 +154,7 @@ public class PaymentDaoImpl extends GenericDao<Payment, Integer> implements Paym
             return true;
         } catch (SQLException e) {
             try { if (conn != null) conn.rollback(); } catch (SQLException ignored) { }
-            e.printStackTrace();
+            ErrorReporter.sql("DAO", e);
             return false;
         } finally {
             if (conn != null) {
@@ -169,7 +170,7 @@ public class PaymentDaoImpl extends GenericDao<Payment, Integer> implements Paym
             try (ResultSet rs = ps.executeQuery()) {
                 if (rs.next()) return rs.getInt(1);
             }
-        } catch (SQLException e) { e.printStackTrace(); }
+        } catch (SQLException e) { ErrorReporter.sql("DAO", e); }
         return 0;
     }
 

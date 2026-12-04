@@ -8,6 +8,7 @@ import java.util.ArrayList;
 import java.util.List;
 import tvmis_villegas.model.Personnel;
 
+import tvmis_villegas.util.ErrorReporter;
 public class PersonnelDaoImpl extends GenericDao<Personnel, Integer> implements PersonnelDao {
 
     @Override
@@ -17,7 +18,7 @@ public class PersonnelDaoImpl extends GenericDao<Personnel, Integer> implements 
         try (Connection conn = conn(); PreparedStatement ps = conn.prepareStatement(sql);
              ResultSet rs = ps.executeQuery()) {
             while (rs.next()) list.add(map(rs));
-        } catch (SQLException e) { e.printStackTrace(); }
+        } catch (SQLException e) { ErrorReporter.sql("DAO", e); }
         return list;
     }
 
@@ -29,7 +30,7 @@ public class PersonnelDaoImpl extends GenericDao<Personnel, Integer> implements 
             try (ResultSet rs = ps.executeQuery()) {
                 if (rs.next()) return map(rs);
             }
-        } catch (SQLException e) { e.printStackTrace(); }
+        } catch (SQLException e) { ErrorReporter.sql("DAO", e); }
         return null;
     }
 
@@ -43,7 +44,7 @@ public class PersonnelDaoImpl extends GenericDao<Personnel, Integer> implements 
             try (ResultSet rs = ps.executeQuery()) {
                 while (rs.next()) list.add(map(rs));
             }
-        } catch (SQLException e) { e.printStackTrace(); }
+        } catch (SQLException e) { ErrorReporter.sql("DAO", e); }
         return list;
     }
 
@@ -62,7 +63,7 @@ public class PersonnelDaoImpl extends GenericDao<Personnel, Integer> implements 
                 }
             }
             return rows > 0;
-        } catch (SQLException e) { e.printStackTrace(); return false; }
+        } catch (SQLException e) { ErrorReporter.sql("DAO", e); return false; }
     }
 
     @Override
@@ -75,7 +76,7 @@ public class PersonnelDaoImpl extends GenericDao<Personnel, Integer> implements 
             ps.setString(4, personnel.getPosition());
             ps.setInt(5, personnel.getPersonnelId());
             return ps.executeUpdate() > 0;
-        } catch (SQLException e) { e.printStackTrace(); return false; }
+        } catch (SQLException e) { ErrorReporter.sql("DAO", e); return false; }
     }
 
     @Override
@@ -84,7 +85,7 @@ public class PersonnelDaoImpl extends GenericDao<Personnel, Integer> implements 
         try (Connection conn = conn(); PreparedStatement ps = conn.prepareStatement(sql)) {
             ps.setInt(1, id);
             return ps.executeUpdate() > 0;
-        } catch (SQLException e) { e.printStackTrace(); return false; }
+        } catch (SQLException e) { ErrorReporter.sql("DAO", e); return false; }
     }
 
     private Personnel map(ResultSet rs) throws SQLException {

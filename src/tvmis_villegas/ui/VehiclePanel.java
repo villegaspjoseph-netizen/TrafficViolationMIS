@@ -24,6 +24,7 @@ import tvmis_villegas.service.ServiceFactory;
 import tvmis_villegas.service.VehicleService;
 import tvmis_villegas.service.ViolatorService;
 
+import tvmis_villegas.util.ErrorReporter;
 public class VehiclePanel extends JPanel {
 
     private static final long serialVersionUID = 1L;
@@ -178,7 +179,7 @@ public class VehiclePanel extends JPanel {
             for (Violator v : list) {
                 cmbViolator.addItem(v.getViolatorId() + " - " + v.getFullName());
             }
-        } catch (Exception e) { e.printStackTrace(); }
+        } catch (Exception e) { ErrorReporter.unexpected("UI", e); }
     }
 
     private void loadTable() {

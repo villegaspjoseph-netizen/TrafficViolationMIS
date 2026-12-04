@@ -36,6 +36,7 @@ import tvmis_villegas.service.ViolationService;
 import tvmis_villegas.service.ViolationTypeService;
 import tvmis_villegas.service.ViolatorService;
 
+import tvmis_villegas.util.ErrorReporter;
 public class ViolationsPanel extends JPanel {
 
     private static final long serialVersionUID = 1L;
@@ -414,7 +415,7 @@ public class ViolationsPanel extends JPanel {
                         v.getViolationLocation(), v.getPaymentStatus()
                 });
             }
-        } catch (Exception ex) { ex.printStackTrace(); }
+        } catch (Exception ex) { ErrorReporter.unexpected("UI", ex); }
         loadStats();
     }
 
@@ -579,7 +580,7 @@ public class ViolationsPanel extends JPanel {
             btnUpdate.setEnabled(true);
             btnDelete.setEnabled(true);
         } catch (Exception ex) {
-            ex.printStackTrace();
+            ErrorReporter.unexpected("UI", ex);
         }
     }
 

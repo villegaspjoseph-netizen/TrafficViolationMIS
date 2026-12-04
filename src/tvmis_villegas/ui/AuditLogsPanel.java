@@ -29,6 +29,7 @@ import tvmis_villegas.service.ServiceFactory;
  *
  * <p>Agents cannot access this panel (enforced in MainApp.isAllowed()).</p>
  */
+import tvmis_villegas.util.ErrorReporter;
 public class AuditLogsPanel extends JPanel {
 
     private static final long serialVersionUID = 1L;
@@ -135,7 +136,7 @@ public class AuditLogsPanel extends JPanel {
                 });
             }
         } catch (Exception ex) {
-            ex.printStackTrace();
+            ErrorReporter.unexpected("UI", ex);
         }
     }
 }

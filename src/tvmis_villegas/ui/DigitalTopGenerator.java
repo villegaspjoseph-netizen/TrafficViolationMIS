@@ -3,8 +3,10 @@ package tvmis_villegas.ui;
 import java.awt.BorderLayout;
 import java.awt.Color;
 import java.awt.Component;
+import java.awt.Cursor;
 import java.awt.Dimension;
 import java.awt.Font;
+import java.awt.FlowLayout;
 import java.awt.GraphicsEnvironment;
 import java.awt.GridLayout;
 import java.awt.event.ActionEvent;
@@ -486,45 +488,30 @@ public class DigitalTopGenerator extends JPanel {
         toolbar.setBackground(Color.WHITE);
         toolbar.setBorder(new EmptyBorder(10, 16, 10, 16));
 
-        JButton btnLoad = UiKit.primaryButton("LOAD RECORD");
-        btnLoad.setFont(UiKit.F_BTN);
-        btnLoad.setMinimumSize(new Dimension(130, UiKit.BTN_HEIGHT));
-        btnLoad.setPreferredSize(new Dimension(150, UiKit.BTN_HEIGHT));
+        JButton btnLoad = makeToolbarButton("LOAD RECORD", UiKit.LTO_BLUE, UiKit.LTO_BLUE_H, 150);
         btnLoad.addActionListener(e -> onLoadRecord());
 
-        JButton btnGenerate = UiKit.primaryButton("GENERATE T.O.P.");
-        btnGenerate.setFont(UiKit.F_BTN);
-        btnGenerate.setMinimumSize(new Dimension(150, UiKit.BTN_HEIGHT));
-        btnGenerate.setPreferredSize(new Dimension(170, UiKit.BTN_HEIGHT));
+        JButton btnGenerate = makeToolbarButton("GENERATE T.O.P.", UiKit.LTO_BLUE, UiKit.LTO_BLUE_H, 170);
         btnGenerate.addActionListener(e -> onGenerateTop());
 
-        JButton btnSave = UiKit.successButton("SAVE T.O.P.");
-        btnSave.setFont(UiKit.F_BTN);
-        btnSave.setMinimumSize(new Dimension(120, UiKit.BTN_HEIGHT));
-        btnSave.setPreferredSize(new Dimension(140, UiKit.BTN_HEIGHT));
+        JButton btnSave = makeToolbarButton("SAVE T.O.P.", UiKit.EMERALD_700, new Color(4, 120, 87), 140);
         btnSave.addActionListener(e -> onSaveTop());
 
-        JButton btnPrint = UiKit.primaryButton("PRINT T.O.P.");
-        btnPrint.setFont(UiKit.F_BTN);
-        btnPrint.setMinimumSize(new Dimension(120, UiKit.BTN_HEIGHT));
-        btnPrint.setPreferredSize(new Dimension(140, UiKit.BTN_HEIGHT));
+        JButton btnPrint = makeToolbarButton("PRINT T.O.P.", UiKit.LTO_BLUE, UiKit.LTO_BLUE_H, 140);
         btnPrint.addActionListener(e -> onPrintTop());
 
-        JButton btnExport = UiKit.successButton("EXPORT PDF");
-        btnExport.setFont(UiKit.F_BTN);
-        btnExport.setMinimumSize(new Dimension(120, UiKit.BTN_HEIGHT));
-        btnExport.setPreferredSize(new Dimension(140, UiKit.BTN_HEIGHT));
+        JButton btnExport = makeToolbarButton("EXPORT PDF", UiKit.EMERALD_700, new Color(4, 120, 87), 140);
         btnExport.addActionListener(e -> onExportPdf());
 
-        JButton btnClear = UiKit.ghostButton("CLEAR");
-        btnClear.setFont(UiKit.F_BTN);
-        btnClear.setMinimumSize(new Dimension(90, UiKit.BTN_HEIGHT));
-        btnClear.setPreferredSize(new Dimension(110, UiKit.BTN_HEIGHT));
+        JButton btnClear = makeToolbarButton("CLEAR", UiKit.SLATE_700, UiKit.SLATE_500, 110);
         btnClear.addActionListener(e -> onClear());
 
         JComboBox<String> zoomCombo = new JComboBox<>(new String[]{"75%", "100%", "125%"});
         zoomCombo.setSelectedItem("100%");
         UiKit.setFieldHeight(zoomCombo);
+        zoomCombo.setMinimumSize(new Dimension(80, UiKit.BTN_HEIGHT));
+        zoomCombo.setPreferredSize(new Dimension(80, UiKit.BTN_HEIGHT));
+        zoomCombo.setMaximumSize(new Dimension(100, UiKit.BTN_HEIGHT));
         zoomCombo.addActionListener(e -> {
             String z = (String) zoomCombo.getSelectedItem();
             zoom = switch (z) {
@@ -536,16 +523,24 @@ public class DigitalTopGenerator extends JPanel {
             repaint();
         });
 
-        JPanel left = new JPanel(new java.awt.FlowLayout(java.awt.FlowLayout.LEFT, 8, 0));
+        // Left button row using BoxLayout for reliable button sizing
+        JPanel left = new JPanel();
+        left.setLayout(new BoxLayout(left, BoxLayout.X_AXIS));
         left.setBackground(Color.WHITE);
+        left.setBorder(new EmptyBorder(0, 0, 0, 0));
         left.add(btnLoad);
+        left.add(Box.createRigidArea(new Dimension(8, 0)));
         left.add(btnGenerate);
+        left.add(Box.createRigidArea(new Dimension(8, 0)));
         left.add(btnSave);
+        left.add(Box.createRigidArea(new Dimension(8, 0)));
         left.add(btnPrint);
+        left.add(Box.createRigidArea(new Dimension(8, 0)));
         left.add(btnExport);
+        left.add(Box.createRigidArea(new Dimension(8, 0)));
         left.add(btnClear);
 
-        JPanel right = new JPanel(new java.awt.FlowLayout(java.awt.FlowLayout.RIGHT, 8, 0));
+        JPanel right = new JPanel(new FlowLayout(FlowLayout.RIGHT, 8, 0));
         right.setBackground(Color.WHITE);
         JLabel zoomLabel = new JLabel("Zoom: ");
         zoomLabel.setFont(UiKit.F_STAT_LABEL);
@@ -556,6 +551,25 @@ public class DigitalTopGenerator extends JPanel {
         toolbar.add(left, BorderLayout.WEST);
         toolbar.add(right, BorderLayout.EAST);
         return toolbar;
+    }
+
+    private JButton makeToolbarButton(String text, Color bg, Color hover, int width) {
+        JButton b = new JButton(text);
+        b.setFont(UiKit.F_BTN);
+        b.setBackground(bg);
+        b.setForeground(Color.WHITE);
+        b.setCursor(Cursor.getPredefinedCursor(Cursor.HAND_CURSOR));
+        b.setFocusPainted(false);
+        b.setBorderPainted(false);
+        b.setMargin(UiKit.BTN_INSETS);
+        b.setMinimumSize(new Dimension(width - 20, UiKit.BTN_HEIGHT));
+        b.setPreferredSize(new Dimension(width, UiKit.BTN_HEIGHT));
+        b.setMaximumSize(new Dimension(width, UiKit.BTN_HEIGHT));
+        b.addMouseListener(new java.awt.event.MouseAdapter() {
+            @Override public void mouseEntered(java.awt.event.MouseEvent e) { b.setBackground(hover); }
+            @Override public void mouseExited(java.awt.event.MouseEvent e)  { b.setBackground(bg); }
+        });
+        return b;
     }
 
     /* ========================================================================

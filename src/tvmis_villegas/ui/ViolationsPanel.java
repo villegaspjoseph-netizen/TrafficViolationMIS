@@ -1,6 +1,7 @@
 package tvmis_villegas.ui;
 
 import java.awt.BorderLayout;
+import java.awt.Color;
 import java.awt.Dimension;
 import java.awt.FlowLayout;
 import java.awt.Font;
@@ -66,6 +67,9 @@ public class ViolationsPanel extends JPanel {
     private JButton btnDelete;
     private JButton btnClear;
     private JButton btnProceedTop;
+
+    // Repeat offense info label
+    private JLabel lblOffenseInfo;
 
     // Stat cards
     private JLabel statTotalVal;
@@ -185,6 +189,7 @@ public class ViolationsPanel extends JPanel {
             btnSave.setEnabled(false);
             btnUpdate.setEnabled(false);
             btnDelete.setEnabled(false);
+            updateOffenseInfo();
         });
 
         cmbVehicle.addItemListener((ItemEvent ie) -> {
@@ -258,14 +263,21 @@ public class ViolationsPanel extends JPanel {
         descRow.add(UiKit.labeled("Description", descScroll));
         body.add(descRow);
 
-        // Auto-fill fine when type changes
+        // Repeat offense info — shows offense number and tiered fine before saving
+        JPanel offenseRow = new JPanel(new FlowLayout(FlowLayout.LEFT, 16, 0));
+        offenseRow.setOpaque(false);
+        lblOffenseInfo = new JLabel("Select a violator and violation type to see repeat offense info.");
+        lblOffenseInfo.setFont(UiKit.F_LABEL.deriveFont(Font.PLAIN, 12f));
+        lblOffenseInfo.setForeground(UiKit.SLATE_500);
+        offenseRow.add(lblOffenseInfo);
+        body.add(offenseRow);
+
+        // Auto-fill fine when type changes — use tiered repeat-offender fine
         cmbViolationType.addItemListener((ItemEvent ie) -> {
             if (ie.getStateChange() != ItemEvent.SELECTED) return;
             String sel = (String) cmbViolationType.getSelectedItem();
             if (sel != null && !sel.equals("(load failed)")) {
-                int id = parseViolationTypeId(sel);
-                double fine = vtdao.getFineAmount(id);
-                txtFineAmount.setText(String.format("%.2f", fine));
+                updateOffenseInfo();
             }
         });
 
@@ -326,7 +338,7 @@ public class ViolationsPanel extends JPanel {
         searchRow.add(txtSearch);
         body.add(searchRow, BorderLayout.NORTH);
 
-        String[] cols = {"ID", "Violator", "Vehicle", "Type", "Fine", "Date", "Location", "Status"};
+        String[] cols = {"ID", "Violator", "Vehicle", "Type", "Offense", "Fine", "Date", "Location", "Status"};
         model = new DefaultTableModel(cols, 0) {
             @Override
             public boolean isCellEditable(int r, int c) {
@@ -337,7 +349,9 @@ public class ViolationsPanel extends JPanel {
         sorter = new TableRowSorter<>(model);
         table.setRowSorter(sorter);
         UiKit.styleTable(table);
-        table.getColumnModel().getColumn(7).setCellRenderer(new StatusBadgeRenderer());
+        table.getColumnModel().getColumn(4).setPreferredWidth(70);
+        table.getColumnModel().getColumn(4).setCellRenderer(new OffenseNumberRenderer());
+        table.getColumnModel().getColumn(8).setCellRenderer(new StatusBadgeRenderer());
         JScrollPane scroll = new JScrollPane(table);
         UiKit.styleScroll(scroll);
         body.add(scroll, BorderLayout.CENTER);
@@ -417,8 +431,13 @@ public class ViolationsPanel extends JPanel {
                 String violatorName = resolveViolatorName(v.getViolatorId());
                 String plate = resolvePlate(v.getVehicleId() != null ? v.getVehicleId() : 0);
                 String typeCode = resolveTypeCode(v.getViolationTypeId());
+                int offenseNumber = v.getOffenseNumber();
+                String offenseLabel = offenseNumber == 1 ? "1st"
+                    : offenseNumber == 2 ? "2nd"
+                    : offenseNumber == 3 ? "3rd"
+                    : offenseNumber + "th";
                 model.addRow(new Object[]{
-                        v.getViolationId(), violatorName, plate, typeCode,
+                        v.getViolationId(), violatorName, plate, typeCode, offenseLabel,
                         String.format("₱ %.2f", v.getFineAmount()), v.getViolationDate().toString().substring(0, 10),
                         v.getViolationLocation(), v.getPaymentStatus()
                 });
@@ -460,6 +479,70 @@ public class ViolationsPanel extends JPanel {
             statPendingVal.setText("—");
             statPaidVal.setText("—");
             statCollectedVal.setText("—");
+        }
+    }
+
+    /* ===================== Repeat Offense Info ===================== */
+
+    /**
+     * Calculates and displays the offense number and tiered fine for the
+     * currently selected violator + violation type combination.
+     * Called whenever the user picks a violator or a violation type.
+     */
+    private void updateOffenseInfo() {
+        if (selectedViolatorId == null) {
+            lblOffenseInfo.setText("Select a violator to see repeat offense info.");
+            lblOffenseInfo.setForeground(UiKit.SLATE_500);
+            return;
+        }
+        String sel = (String) cmbViolationType.getSelectedItem();
+        if (sel == null || sel.isEmpty() || sel.equals("(load failed)")) {
+            lblOffenseInfo.setText("Select a violation type to see repeat offense info.");
+            lblOffenseInfo.setForeground(UiKit.SLATE_500);
+            return;
+        }
+
+        int violationTypeId = parseViolationTypeId(sel);
+        if (violationTypeId <= 0) {
+            lblOffenseInfo.setText("Invalid violation type.");
+            lblOffenseInfo.setForeground(UiKit.SLATE_500);
+            return;
+        }
+
+        int priorCount;
+        try {
+            priorCount = dao.countPriorViolations(selectedViolatorId, violationTypeId);
+        } catch (Exception ex) {
+            lblOffenseInfo.setText("Could not load prior violations.");
+            lblOffenseInfo.setForeground(UiKit.SLATE_500);
+            return;
+        }
+
+        int offenseNumber = priorCount + 1;
+        Double tierFine = dao.getApplicableFine(violationTypeId, offenseNumber);
+
+        String offenseLabel;
+        switch (offenseNumber) {
+            case 1:  offenseLabel = "First offense"; break;
+            case 2:  offenseLabel = "Second offense — REPEAT"; break;
+            case 3:  offenseLabel = "Third offense — REPEAT"; break;
+            default: offenseLabel = offenseNumber + "th offense — REPEAT"; break;
+        }
+
+        String fineText = tierFine != null
+            ? String.format("₱ %.2f", tierFine)
+            : "—";
+        lblOffenseInfo.setText(offenseLabel + "   ·   Fine: " + fineText);
+
+        if (priorCount > 0) {
+            lblOffenseInfo.setForeground(UiKit.LTO_RED);
+        } else {
+            lblOffenseInfo.setForeground(UiKit.EMERALD_700);
+        }
+
+        // Auto-fill the fine amount field with the tiered fine
+        if (tierFine != null) {
+            txtFineAmount.setText(String.format("%.2f", tierFine));
         }
     }
 
@@ -752,6 +835,37 @@ public class ViolationsPanel extends JPanel {
             badge.setOpaque(true);
             badge.setBorder(new EmptyBorder(3, 10, 3, 10));
             return badge;
+        }
+    }
+
+    /**
+     * Table cell renderer that draws offense numbers as bold pills —
+     * repeat offenses (2nd, 3rd+) are highlighted in red.
+     */
+    private static class OffenseNumberRenderer extends javax.swing.table.DefaultTableCellRenderer {
+
+        private static final long serialVersionUID = 1L;
+
+        @Override
+        public java.awt.Component getTableCellRendererComponent(javax.swing.JTable table, Object value, boolean selected,
+                boolean focused, int row, int column) {
+            JLabel label = (JLabel) super.getTableCellRendererComponent(table, value, selected, focused, row, column);
+            label.setHorizontalAlignment(SwingConstants.CENTER);
+            label.setFont(UiKit.F_TABLE.deriveFont(Font.BOLD, 12f));
+            label.setBorder(new EmptyBorder(3, 10, 3, 10));
+            String text = value == null ? "" : value.toString();
+            if (text.startsWith("2") || text.startsWith("3")) {
+                label.setForeground(UiKit.LTO_RED);
+            } else {
+                label.setForeground(UiKit.EMERALD_700);
+            }
+            if (selected) {
+                label.setBackground(new Color(235, 245, 255));
+            } else {
+                label.setBackground(row % 2 == 0 ? UiKit.WHITE : UiKit.SLATE_50);
+            }
+            label.setOpaque(true);
+            return label;
         }
     }
 }

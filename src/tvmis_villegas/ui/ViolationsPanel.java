@@ -15,6 +15,7 @@ import javax.swing.BoxLayout;
 import javax.swing.RowFilter;
 import javax.swing.JButton;
 import javax.swing.JComboBox;
+import javax.swing.JDialog;
 import javax.swing.JLabel;
 import javax.swing.JOptionPane;
 import javax.swing.JPanel;
@@ -51,6 +52,7 @@ public class ViolationsPanel extends JPanel {
     private Integer selectedViolatorId = null;
     private Integer selectedVehicleId = null;
     private Integer editingId = null;
+    private Integer selectedHistoryViolatorId = null;
 
     // UI fields
     private JComboBox<String> cmbViolator;
@@ -67,6 +69,7 @@ public class ViolationsPanel extends JPanel {
     private JButton btnDelete;
     private JButton btnClear;
     private JButton btnProceedTop;
+    private JButton btnViolatorHistory;
 
     // Repeat offense info label
     private JLabel lblOffenseInfo;
@@ -308,10 +311,13 @@ public class ViolationsPanel extends JPanel {
         btnDelete.setEnabled(false);
         btnClear = UiKit.ghostButton("Clear Form");
         btnProceedTop = UiKit.primaryButton("Proceed to Digital T.O.P.");
+        btnViolatorHistory = UiKit.ghostButton("View Violator History");
+        btnViolatorHistory.setEnabled(false);
         secondaryRow.add(btnUpdate);
         secondaryRow.add(btnDelete);
         secondaryRow.add(btnClear);
         secondaryRow.add(btnProceedTop);
+        secondaryRow.add(btnViolatorHistory);
         body.add(secondaryRow);
 
         btnSave.addActionListener(e -> onSave());
@@ -319,6 +325,7 @@ public class ViolationsPanel extends JPanel {
         btnDelete.addActionListener(e -> onDelete());
         btnClear.addActionListener(e -> clearForm());
         btnProceedTop.addActionListener(e -> proceedToTop());
+        btnViolatorHistory.addActionListener(e -> showViolatorHistory());
 
         return section;
     }
@@ -360,7 +367,10 @@ public class ViolationsPanel extends JPanel {
         table.getSelectionModel().addListSelectionListener(e -> {
             if (e.getValueIsAdjusting()) return;
             int row = table.getSelectedRow();
-            if (row < 0) return;
+            if (row < 0) {
+                btnViolatorHistory.setEnabled(false);
+                return;
+            }
             int id;
             try {
                 id = Integer.parseInt(model.getValueAt(row, 0).toString());
@@ -369,6 +379,12 @@ public class ViolationsPanel extends JPanel {
                 return;
             }
             loadViolationForEdit(id);
+
+            // Enable violator history button — resolve violator ID from name column
+            String violatorName = String.valueOf(model.getValueAt(row, 1));
+            Integer vid = resolveViolatorIdByName(violatorName);
+            selectedHistoryViolatorId = vid;
+            btnViolatorHistory.setEnabled(vid != null);
         });
 
         // Search filter
@@ -817,6 +833,152 @@ public class ViolationsPanel extends JPanel {
     private void showMsg(String msg, boolean success) {
         JOptionPane.showMessageDialog(this, msg, success ? "Success" : "Error",
             success ? JOptionPane.INFORMATION_MESSAGE : JOptionPane.ERROR_MESSAGE);
+    }
+
+    /* ===================== Violator History Dialog ===================== */
+
+    /**
+     * Opens a dialog showing all past violations for the currently selected
+     * violator, with offense numbers and tiered fines — useful for spotting
+     * repeat offenders at a glance.
+     */
+    private void showViolatorHistory() {
+        if (selectedHistoryViolatorId == null) return;
+
+        // Resolve violator name for the dialog title
+        String violatorName = resolveViolatorNameById(selectedHistoryViolatorId);
+        String violatorLicense = resolveViolatorLicenseById(selectedHistoryViolatorId);
+
+        JDialog d = new JDialog();
+        d.setTitle("Violation History — " + violatorName + " (" + violatorLicense + ")");
+        d.setSize(900, 500);
+        d.setLocationRelativeTo(this);
+        d.setModal(true);
+        d.setLayout(new BorderLayout(12, 12));
+        d.getRootPane().setBorder(new EmptyBorder(12, 12, 12, 12));
+
+        // Header info
+        JPanel header = new JPanel(new BorderLayout(0, 8));
+        header.setOpaque(false);
+        JLabel hTitle = new JLabel("All Violations for " + violatorName);
+        hTitle.setFont(UiKit.F_TITLE.deriveFont(Font.BOLD, 18f));
+        hTitle.setForeground(UiKit.SLATE_900);
+        JLabel hSub = new JLabel("License: " + violatorLicense + "   ·   Violator #" + selectedHistoryViolatorId);
+        hSub.setFont(UiKit.F_PAGE_SUB);
+        hSub.setForeground(UiKit.SLATE_500);
+        header.add(hTitle, BorderLayout.NORTH);
+        header.add(hSub, BorderLayout.SOUTH);
+        d.add(header, BorderLayout.NORTH);
+
+        // History table
+        String[] cols = {"ID", "Violation Type", "Offense", "Fine", "Date", "Location", "Status"};
+        DefaultTableModel hmodel = new DefaultTableModel(cols, 0) {
+            @Override public boolean isCellEditable(int r, int c) { return false; }
+        };
+        JTable htable = new JTable(hmodel);
+        UiKit.styleTable(htable);
+        htable.getColumnModel().getColumn(2).setPreferredWidth(70);
+        htable.getColumnModel().getColumn(2).setCellRenderer(new OffenseNumberRenderer());
+        htable.getColumnModel().getColumn(6).setCellRenderer(new StatusBadgeRenderer());
+
+        int totalFines = 0;
+        int unpaidCount = 0;
+        try {
+            List<Violation> all = dao.findAll();
+            for (Violation v : all) {
+                if (v.getViolatorId() != selectedHistoryViolatorId) continue;
+                String typeCode = resolveTypeCode(v.getViolationTypeId());
+                int offenseNumber = v.getOffenseNumber();
+                String offenseLabel = offenseNumber == 1 ? "1st"
+                    : offenseNumber == 2 ? "2nd"
+                    : offenseNumber == 3 ? "3rd"
+                    : offenseNumber + "th";
+                double fine = v.getFineAmount();
+                totalFines += (int) fine;
+                if ("UNPAID".equalsIgnoreCase(v.getPaymentStatus())) unpaidCount++;
+                hmodel.addRow(new Object[]{
+                    v.getViolationId(), typeCode, offenseLabel,
+                    String.format("₱ %.2f", fine),
+                    v.getViolationDate().toString().substring(0, 10),
+                    v.getViolationLocation(), v.getPaymentStatus()
+                });
+            }
+        } catch (Exception ex) {
+            ErrorReporter.unexpected("UI", ex);
+        }
+
+        // Summary strip
+        JPanel summary = new JPanel(new FlowLayout(FlowLayout.LEFT, 16, 0));
+        summary.setOpaque(false);
+        JLabel totalLabel = new JLabel("Total violations: " + hmodel.getRowCount());
+        JLabel finesLabel = new JLabel("Total fines: ₱ " + String.format("%.2f", totalFines));
+        JLabel unpaidLabel = new JLabel("Unpaid: " + unpaidCount);
+        totalLabel.setFont(UiKit.F_TABLE.deriveFont(Font.BOLD, 12f));
+        finesLabel.setFont(UiKit.F_TABLE.deriveFont(Font.BOLD, 12f));
+        finesLabel.setForeground(UiKit.LTO_RED);
+        unpaidLabel.setFont(UiKit.F_TABLE.deriveFont(Font.BOLD, 12f));
+        unpaidLabel.setForeground(hmodel.getRowCount() > 0 && unpaidCount > 0 ? UiKit.LTO_RED : UiKit.EMERALD_700);
+        summary.add(totalLabel);
+        summary.add(finesLabel);
+        summary.add(unpaidLabel);
+
+        JPanel content = new JPanel(new BorderLayout(0, 12));
+        content.setOpaque(false);
+        content.add(summary, BorderLayout.NORTH);
+        JScrollPane scroll = new JScrollPane(htable);
+        UiKit.styleScroll(scroll);
+        content.add(scroll, BorderLayout.CENTER);
+        d.add(content, BorderLayout.CENTER);
+
+        // Close button
+        JPanel actions = new JPanel(new FlowLayout(FlowLayout.RIGHT, 8, 0));
+        actions.setOpaque(false);
+        JButton btnClose = UiKit.ghostButton("Close");
+        btnClose.addActionListener(ev -> d.dispose());
+        actions.add(btnClose);
+        d.add(actions, BorderLayout.SOUTH);
+
+        d.setVisible(true);
+    }
+
+    /**
+     * Looks up a violator's ID by their full name.
+     */
+    private Integer resolveViolatorIdByName(String name) {
+        if (name == null || name.isEmpty()) return null;
+        try {
+            List<Violator> list = violDao.findAll();
+            for (Violator v : list) {
+                if (name.equals(v.getFullName())) return v.getViolatorId();
+            }
+        } catch (Exception ignored) {}
+        return null;
+    }
+
+    /**
+     * Looks up a violator's full name by their ID.
+     */
+    private String resolveViolatorNameById(int id) {
+        try {
+            List<Violator> list = violDao.findAll();
+            for (Violator v : list) {
+                if (v.getViolatorId() == id) return v.getFullName();
+            }
+        } catch (Exception ignored) {}
+        return "#" + id;
+    }
+
+    /**
+     * Looks up a violator's license number by their ID.
+     */
+    private String resolveViolatorLicenseById(int id) {
+        try {
+            List<Violator> list = violDao.findAll();
+            for (Violator v : list) {
+                if (v.getViolatorId() == id) return v.getLicenseNumber();
+            }
+        } catch (Exception ignored) {}
+        return "—";
     }
 
     /**

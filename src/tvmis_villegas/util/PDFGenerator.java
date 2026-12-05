@@ -47,6 +47,7 @@ public final class PDFGenerator {
                                     String officerName,
                                     String officerId,
                                     String officerPosition,
+                                    String employeeNumber,
                                     String ltoOffice,
                                     String remarks) throws IOException {
 
@@ -96,7 +97,8 @@ public final class PDFGenerator {
         y = drawFieldPair(cs, y, "Violation Type", truncate(safe(violationType), 46), "Official Fine Amount", safe(fineAmount));
         y = drawFieldPair(cs, y, "Date & Time", safe(apprehensionDateTime), "Apprehension Location", truncate(safe(location), 46));
         y = drawFieldPair(cs, y, "LTO Region XI Office", truncate(safe(ltoOffice), 46), "Personnel ID / Position", safe(officerId) + " - " + safe(officerPosition));
-        y = drawFieldPair(cs, y, "Apprehending Officer", safe(officerName), "Remarks", truncate(safe(remarks), 46));
+        y = drawFieldPair(cs, y, "Apprehending Officer", safe(officerName), "Employee ID No.", safe(employeeNumber));
+        y = drawFieldPair(cs, y, "Remarks", truncate(safe(remarks), 46), "", "");
         y -= 28;
 
         // Signatures

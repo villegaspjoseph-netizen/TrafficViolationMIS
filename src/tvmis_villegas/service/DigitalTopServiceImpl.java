@@ -273,6 +273,7 @@ public class DigitalTopServiceImpl implements DigitalTopService {
             details.officerName != null ? details.officerName : Session.getInstance().getFullName(),
             String.valueOf(details.personnelId),
             details.officerPosition != null ? details.officerPosition : Session.getInstance().getPosition(),
+            Session.getInstance().getEmployeeNumber(),
             details.officeBranch != null ? details.officeBranch : Session.getInstance().getOfficeName(),
             details.remarks != null ? details.remarks : "-"
         );

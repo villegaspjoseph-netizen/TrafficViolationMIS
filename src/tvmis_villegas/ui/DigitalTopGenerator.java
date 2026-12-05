@@ -30,6 +30,7 @@ import javax.swing.border.EmptyBorder;
 import javax.swing.border.LineBorder;
 import tvmis_villegas.dao.ViolationSummary;
 import tvmis_villegas.model.DigitalTop;
+import tvmis_villegas.model.Session;
 import tvmis_villegas.util.ErrorReporter;
 
 /**
@@ -76,7 +77,7 @@ public class DigitalTopGenerator extends JPanel {
     private JLabel lblS2Plate, lblS2Type, lblS2MakeModel, lblS2BodyColorYear,
                    lblS2Engine, lblS2Chassis, lblS2MvFile, lblS2FuelClass;
     private JLabel lblS3ViolationId, lblS3ViolationType, lblS3OffenseNumber, lblS3Fine,
-                   lblS3DateTime, lblS3Location, lblS3Officer, lblS3Office;
+                   lblS3DateTime, lblS3Location, lblS3Officer, lblS3Office, lblS3EmployeeId;
     private JLabel lblS4Fine, lblS4SettlementInstructions;
     private JLabel lblSigOfficer, lblSigDriver;
     private JLabel lblFooterTopNumber, lblFooterApprehensionId, lblFooterOffice, lblFooterGenerated;
@@ -375,7 +376,8 @@ public class DigitalTopGenerator extends JPanel {
                 {"Location", lblS3Location = new JLabel("—")},
                 {"Officer", lblS3Officer = new JLabel("—")},
                 {"Office", lblS3Office = new JLabel("—")},
-            }, new int[]{1, 1, 1, 1, 1, 1, 1, 1}));
+                {"Employee ID No.", lblS3EmployeeId = new JLabel("—")},
+            }, new int[]{1, 1, 1, 1, 1, 1, 1, 1, 1}));
 
         // --- Section 4: Settlement ---
         sheet.add(docSection("Section 4 — Settlement Information",
@@ -717,6 +719,9 @@ public class DigitalTopGenerator extends JPanel {
         lblS3Location.setText(s.location != null ? s.location : "—");
         lblS3Officer.setText(s.officerName != null ? s.officerName : "—");
         lblS3Office.setText(s.officeBranch != null ? s.officeBranch : "LTO Region XI");
+        lblS3EmployeeId.setText(Session.getInstance().getEmployeeNumber() != null
+            && !Session.getInstance().getEmployeeNumber().isEmpty()
+            ? Session.getInstance().getEmployeeNumber() : "—");
 
         // Section 4
         lblS4Fine.setText(String.format("₱ %.2f", s.fineAmount));
@@ -896,7 +901,7 @@ public class DigitalTopGenerator extends JPanel {
         lblS3ViolationId.setText("—"); lblS3ViolationType.setText("—");
         lblS3OffenseNumber.setText("—"); lblS3Fine.setText("—");
         lblS3DateTime.setText("—"); lblS3Location.setText("—");
-        lblS3Officer.setText("—"); lblS3Office.setText("—");
+        lblS3Officer.setText("—"); lblS3Office.setText("—"); lblS3EmployeeId.setText("—");
         lblS4Fine.setText("—");
         lblSigOfficer.setText("____________________________");
         lblSigDriver.setText("____________________________");

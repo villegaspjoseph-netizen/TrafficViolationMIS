@@ -95,6 +95,7 @@ public class DigitalTopGenerator extends JPanel {
     private ViolationSummary currentSummary = null;
     private DigitalTop currentTop = null;
     private double zoom = 1.0;
+    private JPanel topSheet; // scaled by the zoom combo
     private java.lang.Runnable onTopGenerated;
 
     /** Callback invoked after a T.O.P. is successfully generated/saved.
@@ -274,6 +275,7 @@ public class DigitalTopGenerator extends JPanel {
             new EmptyBorder(24, 24, 24, 24)));
         shadow.add(sheet, BorderLayout.CENTER);
         panel.add(shadow);
+        topSheet = sheet;
 
         // --- Document header ---
         JPanel header = new JPanel(new BorderLayout(0, 8));
@@ -548,13 +550,20 @@ public class DigitalTopGenerator extends JPanel {
         zoomCombo.setMaximumSize(new Dimension(100, UiKit.BTN_HEIGHT));
         zoomCombo.addActionListener(e -> {
             String z = (String) zoomCombo.getSelectedItem();
-            zoom = switch (z) {
+            double newZoom = switch (z) {
                 case "75%" -> 0.75;
                 case "125%" -> 1.25;
                 default -> 1.0;
             };
-            revalidate();
-            repaint();
+            if (newZoom != zoom && topSheet != null) {
+                zoom = newZoom;
+                int scaledWidth = (int) (A4_WIDTH_PX * zoom);
+                int scaledHeight = (int) (A4_HEIGHT_PX * zoom);
+                topSheet.setPreferredSize(new Dimension(scaledWidth, scaledHeight));
+                topSheet.setMaximumSize(new Dimension(scaledWidth, Integer.MAX_VALUE));
+                topSheet.revalidate();
+                repaint();
+            }
         });
 
         // Left button row using BoxLayout for reliable button sizing

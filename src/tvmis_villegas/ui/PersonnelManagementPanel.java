@@ -1396,7 +1396,8 @@ public class PersonnelManagementPanel extends JPanel {
             b.setEnabled(enabled);
             b.setFont(UiKit.F_BTN.deriveFont(Font.PLAIN, 11f));
             b.setFocusPainted(false);
-            b.setBorderPainted(false);
+            // UiKit factory methods already set appropriate borders per variant:
+            // success/primary -> borderPainted(false), danger/ghost -> LineBorder visible.
             return b;
         }
 

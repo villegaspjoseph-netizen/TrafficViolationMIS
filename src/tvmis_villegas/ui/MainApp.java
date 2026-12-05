@@ -52,6 +52,7 @@ public class MainApp extends JFrame {
     private JLabel pageTitle;
     private JLabel breadcrumbLabel;
     private AuditLogsPanel auditLogsPanel;
+    private ViolationsPanel violationsPanel;
     private final Map<String, NavButton> navButtons = new java.util.HashMap<>();
 
     // Sidebar colors per professional navy theme spec
@@ -144,6 +145,7 @@ public class MainApp extends JFrame {
             {"Dashboard", "dashboard"},
             {"Personnel Approval", "personnelapproval"},
             {"Traffic Apprehension", "unifiedviolators"},
+            {"Violation Records", "violationrecords"},
             {"Digital T.O.P. Generation", "digitop"},
             {"Digital T.O.P. Records", "digitoprecords"},
             {"Personnel Management", "personnelmanagement"},
@@ -396,6 +398,8 @@ public class MainApp extends JFrame {
         content.add(new PersonnelApprovalFrame(), "personnelapproval");
         content.add(new PersonnelManagementPanel(), "personnelmanagement");
         content.add(new ViolationFineManagementPanel(), "violationfine");
+        violationsPanel = new ViolationsPanel();
+        content.add(violationsPanel, "violationrecords");
         auditLogsPanel = new AuditLogsPanel();
         content.add(auditLogsPanel, "auditlogs");
 
@@ -437,6 +441,7 @@ public class MainApp extends JFrame {
             case "personnelapproval": return Icons.Kind.REGISTER;
             case "personnelmanagement": return Icons.Kind.PERSONNEL;
             case "violationfine": return Icons.Kind.FINE;
+            case "violationrecords": return Icons.Kind.DOCUMENT;
             case "auditlogs": return Icons.Kind.ARCHIVE;
             default: return Icons.Kind.DASHBOARD;
         }
@@ -453,6 +458,7 @@ public class MainApp extends JFrame {
             case "personnelapproval": return s.isAdministrator();
             case "personnelmanagement": return s.isAdministrator();
             case "violationfine": return s.isAdministrator();
+            case "violationrecords": return s.isAdministrator() || s.isFieldOfficer() || s.isEnforcer();
             case "auditlogs": return s.isAdministrator();
             case "logout": return true;
             default: return true;
@@ -509,6 +515,7 @@ public class MainApp extends JFrame {
             case "personnelapproval": return "Personnel Approval";
             case "personnelmanagement": return "Personnel Management";
             case "violationfine": return "Violation & Fine Schedule";
+            case "violationrecords": return "Violation Records";
             case "auditlogs": return "Audit Logs";
             default: return target;
         }
@@ -523,6 +530,7 @@ public class MainApp extends JFrame {
             case "personnelapproval": return "Personnel Approval — LTO Region XI";
             case "personnelmanagement": return "LTO Region XI Authorized Personnel";
             case "violationfine": return "Violation Types & Fine Schedule";
+            case "violationrecords": return "Violation Records — LTO Region XI";
             case "auditlogs": return "System Security & Activity Audit Trail";
             default: return capitalize(target);
         }

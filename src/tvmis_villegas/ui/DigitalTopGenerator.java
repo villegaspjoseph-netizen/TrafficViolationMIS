@@ -63,7 +63,6 @@ public class DigitalTopGenerator extends JPanel {
 
     // ---- Selection ----
     private JComboBox<String> cmbSelectRecord;
-    private JLabel lblStatusPill;
     private java.awt.event.ActionListener recordListener;
 
     // ---- Left info card labels (read-only) ----
@@ -154,15 +153,6 @@ public class DigitalTopGenerator extends JPanel {
         UiKit.setFieldHeight(cmbSelectRecord);
         body.add(cmbSelectRecord);
         body.add(Box.createVerticalStrut(8));
-
-        lblStatusPill = new JLabel("NO VALID APPREHENSION");
-        lblStatusPill.setFont(UiKit.F_SECTION);
-        lblStatusPill.setForeground(new Color(180, 83, 9));
-        lblStatusPill.setBackground(new Color(254, 243, 199));
-        lblStatusPill.setOpaque(true);
-        lblStatusPill.setHorizontalAlignment(SwingConstants.CENTER);
-        lblStatusPill.setBorder(new EmptyBorder(6, 12, 6, 12));
-        body.add(lblStatusPill);
 
         panel.add(selectCard);
         panel.add(Box.createVerticalStrut(12));
@@ -684,11 +674,6 @@ public class DigitalTopGenerator extends JPanel {
         lblOfficerName.setText(s.officerName != null ? s.officerName : "—");
         lblOfficerPosition.setText(s.officerPosition != null ? s.officerPosition : "—");
         lblOfficeBranch.setText(s.officeBranch != null ? s.officeBranch : "LTO Region XI");
-
-        boolean paid = s.paymentStatus != null && s.paymentStatus.equalsIgnoreCase("PAID");
-        lblStatusPill.setText("RECORD LOADED • " + (s.paymentStatus != null ? s.paymentStatus : "UNPAID"));
-        lblStatusPill.setForeground(paid ? new Color(4, 120, 87) : new Color(180, 83, 9));
-        lblStatusPill.setBackground(paid ? new Color(209, 250, 229) : new Color(254, 243, 199));
     }
 
     private void populateRightDocument(ViolationSummary s, DigitalTop top) {
@@ -1093,9 +1078,6 @@ public class DigitalTopGenerator extends JPanel {
         lblFooterApprehensionId.setText("Apprehension ID: —");
         lblFooterOffice.setText("Issuing Office: —");
         lblFooterGenerated.setText("Generated: —");
-        lblStatusPill.setText("NO VALID APPREHENSION");
-        lblStatusPill.setForeground(new Color(180, 83, 9));
-        lblStatusPill.setBackground(new Color(254, 243, 199));
         lblSettlementCountdown.setText("—");
         lblSettlementCountdown.setForeground(UiKit.SLATE_500);
         stopSettlementTimer();

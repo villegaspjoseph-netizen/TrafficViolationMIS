@@ -168,7 +168,7 @@ public class SignUp extends javax.swing.JFrame {
         y += STEP;
 
         cmbPosition = new javax.swing.JComboBox<>(new String[]{"",
-                "Administrator", "LTO Field Officer", "LTO Traffic Enforcer", "LTO REGIONAL PERSONNEL"});
+                "Administrator", "LTO Field Officer", "LTO Traffic Enforcer"});
         login.styleCombo(cmbPosition, "Select position / designation");
         cmbPosition.setToolTipText("Select your position or designation");
         addRow(background, "Position / Designation :", cmbPosition, LEFT_LABEL_X, LEFT_LABEL_W,

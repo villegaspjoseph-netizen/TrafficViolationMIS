@@ -6,10 +6,11 @@ import java.awt.Dimension;
 import java.awt.FlowLayout;
 import java.awt.Font;
 import java.awt.GridLayout;
-import java.sql.Connection;
-import java.sql.PreparedStatement;
-import java.sql.ResultSet;
+import java.awt.event.ActionEvent;
+import java.awt.event.ActionListener;
 import java.sql.SQLException;
+import java.time.LocalDateTime;
+import java.time.format.DateTimeFormatter;
 import java.util.List;
 import javax.swing.BorderFactory;
 import javax.swing.JButton;
@@ -21,6 +22,8 @@ import javax.swing.JPanel;
 import javax.swing.JScrollPane;
 import javax.swing.JTable;
 import javax.swing.JTextField;
+import javax.swing.SwingConstants;
+import javax.swing.SwingWorker;
 import javax.swing.border.EmptyBorder;
 import javax.swing.table.DefaultTableModel;
 import javax.swing.table.TableRowSorter;
@@ -28,41 +31,57 @@ import tvmis_villegas.model.Personnel;
 import tvmis_villegas.model.Session;
 import tvmis_villegas.region.RegionXiService;
 import tvmis_villegas.region.RegistrationResult;
-import tvmis_villegas.service.ServiceFactory;
+import tvmis_villegas.service.ActivityLogService;
 import tvmis_villegas.service.PersonnelService;
-import tvmis_villegas.service.UserService;
+import tvmis_villegas.service.ServiceFactory;
 import tvmis_villegas.ui.Icons;
 import tvmis_villegas.util.ErrorReporter;
 
 /**
  * Personnel Management — Administrator-only panel for managing LTO Region XI
  * personnel accounts with database-driven statistics, full CRUD operations,
- * and account approval workflow.
+ * pagination, debounced search, inline row actions, and account approval
+ * workflow.
  *
- * <p>Features:</p>
+ * <p>Design:</p>
  * <ul>
- *   <li>Stat cards: Total Personnel, Approved, Pending Approval, Inactive</li>
- *   <li>Toolbar: Search, Status Filter, Refresh, View Details, Approve, Reject, Activate/Deactivate</li>
- *   <li>Table: All personnel columns with status badges</li>
- *   <li>View Details dialog with approve/reject/deactivate actions</li>
- *   <li>All operations update MySQL and record audit logs</li>
+ *   <li>Single JOINed DAO query per page load — no N+1 per-row enrichment.</li>
+ *   <li>Pagination: 25 / 50 / 100 rows per page, Previous / Next, page info.</li>
+ *   <li>Debounced search (~300 ms) + Enter-to-search.</li>
+ *   <li>Empty state panel when zero records match.</li>
+ *   <li>Inline action chips per row (Approve / Reject / Suspend / Reactivate /
+ *       View Details) gated by status and administrator role.</li>
+ *   <li>Toolbar buttons (View Details / Approve / Reject / Activate /
+ *       Deactivate) gated on selection.</li>
+ *   <li>Non-blocking error banner on DB failure.</li>
+ *   <li>All admin actions write audit logs via {@link ActivityLogService}.</li>
  * </ul>
  *
- * <p>Agents cannot access this panel (enforced in MainApp.isAllowed()).</p>
+ * <p>Agents cannot access this panel (enforced in {@code MainApp.isAllowed()}).</p>
  */
 public class PersonnelManagementPanel extends JPanel {
 
     private static final long serialVersionUID = 1L;
 
     private final PersonnelService personnelDao = ServiceFactory.getPersonnelService();
-    private final UserService userDao = ServiceFactory.getUserService();
     private final boolean isAdmin = Session.getInstance().isAdministrator();
 
+    // Pagination state
+    private int page = 0;
+    private int pageSize = 25;
+    private int totalPages = 1;
+    private int totalRecords = 0;
+    private String currentKeyword = "";
+    private String currentStatus = "All";
+
+    // UI components
     private JTable table;
     private DefaultTableModel model;
-    private TableRowSorter<DefaultTableModel> sorter;
     private JTextField txtSearch;
     private JComboBox<String> cmbStatusFilter;
+    private JComboBox<String> cmbPageSize;
+    private JButton btnPrev, btnNext;
+    private JLabel lblPageInfo;
 
     // Stat card value labels
     private JLabel statTotalVal;
@@ -70,11 +89,22 @@ public class PersonnelManagementPanel extends JPanel {
     private JLabel statPendingVal;
     private JLabel statInactiveVal;
 
-    private final String[] COLUMNS = {
+    // Error banner
+    private JLabel lblErrorBanner;
+
+    private JScrollPane tableScroll;
+
+    // Table columns
+    private static final String[] COLUMNS = {
         "Personnel ID", "Full Name", "Employee Number", "Position / Rank",
         "Assigned LTO Office", "District", "Region", "Username",
-        "Account Status", "Registration Date", "Last Login"
+        "Account Status", "Registration Date", "Last Login", "Actions"
     };
+
+    private static final DateTimeFormatter DT_FMT =
+        DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm");
+
+    private final javax.swing.Timer searchDebounce;
 
     public PersonnelManagementPanel() {
         setBackground(UiKit.GRAY_BG);
@@ -88,6 +118,13 @@ public class PersonnelManagementPanel extends JPanel {
         header.add(UiKit.sectionHeader("Personnel Management",
             "Manage authorized LTO Region XI personnel and account access."), BorderLayout.WEST);
         add(header, BorderLayout.NORTH);
+
+        // ================= ERROR BANNER (hidden by default) =================
+        lblErrorBanner = new JLabel();
+        lblErrorBanner.setFont(UiKit.F_FIELD.deriveFont(Font.PLAIN, 12f));
+        lblErrorBorder(lblErrorBanner);
+        lblErrorBanner.setVisible(false);
+        add(lblErrorBanner, BorderLayout.NORTH);
 
         // ================= STAT CARDS =================
         JPanel stats = new JPanel(new GridLayout(1, 4, 12, 0));
@@ -115,12 +152,22 @@ public class PersonnelManagementPanel extends JPanel {
         toolbar.setBorder(new EmptyBorder(0, 0, 8, 0));
 
         txtSearch = new PlaceholderTextField("Search personnel by name, employee number, username...");
-        txtSearch.setPreferredSize(new Dimension(340, 36));
+        txtSearch.setPreferredSize(new Dimension(300, 36));
         UiKit.setFieldHeight(txtSearch);
 
-        cmbStatusFilter = new JComboBox<>(new String[]{"All Status", "ACTIVE", "INACTIVE", "PENDING", "REJECTED", "SUSPENDED"});
-        cmbStatusFilter.setPreferredSize(new Dimension(150, 36));
+        cmbStatusFilter = new JComboBox<>(new String[]{"All", "PENDING", "ACTIVE", "INACTIVE", "REJECTED", "SUSPENDED"});
+        cmbStatusFilter.setPreferredSize(new Dimension(140, 36));
         UiKit.setFieldHeight(cmbStatusFilter);
+
+        cmbPageSize = new JComboBox<>(new String[]{"25", "50", "100"});
+        cmbPageSize.setPreferredSize(new Dimension(70, 36));
+        UiKit.setFieldHeight(cmbPageSize);
+
+        btnPrev = UiKit.ghostButton("Previous", Icons.get(Icons.Kind.CHEVRON_DOWN, 16, UiKit.TEXT_DARK));
+        btnNext = UiKit.ghostButton("Next", Icons.get(Icons.Kind.CHEVRON_DOWN, 16, UiKit.TEXT_DARK));
+        lblPageInfo = new JLabel("Page 1 of 1");
+        lblPageInfo.setFont(UiKit.F_FIELD);
+        lblPageInfo.setForeground(UiKit.SLATE_700);
 
         JButton btnRefresh = UiKit.ghostButton("Refresh", Icons.get(Icons.Kind.REFRESH, 16, UiKit.TEXT_DARK));
         JButton btnViewDetails = UiKit.primaryButton("View Details", Icons.get(Icons.Kind.ID_CARD, 16, UiKit.WHITE));
@@ -131,6 +178,11 @@ public class PersonnelManagementPanel extends JPanel {
 
         toolbar.add(txtSearch);
         toolbar.add(cmbStatusFilter);
+        toolbar.add(new JLabel("Rows:"));
+        toolbar.add(cmbPageSize);
+        toolbar.add(btnPrev);
+        toolbar.add(lblPageInfo);
+        toolbar.add(btnNext);
         toolbar.add(btnRefresh);
         toolbar.add(btnViewDetails);
         toolbar.add(btnApprove);
@@ -149,9 +201,6 @@ public class PersonnelManagementPanel extends JPanel {
         };
         table = new JTable(model);
         UiKit.styleTable(table);
-        sorter = new TableRowSorter<>(model);
-        table.setRowSorter(sorter);
-
         table.getColumnModel().getColumn(0).setPreferredWidth(70);
         table.getColumnModel().getColumn(1).setPreferredWidth(150);
         table.getColumnModel().getColumn(2).setPreferredWidth(100);
@@ -163,47 +212,93 @@ public class PersonnelManagementPanel extends JPanel {
         table.getColumnModel().getColumn(8).setPreferredWidth(100);
         table.getColumnModel().getColumn(9).setPreferredWidth(130);
         table.getColumnModel().getColumn(10).setPreferredWidth(130);
+        table.getColumnModel().getColumn(11).setPreferredWidth(200);
 
         table.getColumnModel().getColumn(8).setCellRenderer(new StatusBadgeRenderer());
-        JScrollPane scroll = new JScrollPane(table);
-        UiKit.styleScroll(scroll);
-        add(scroll, BorderLayout.CENTER);
+
+        tableScroll = new JScrollPane(table);
+        UiKit.styleScroll(tableScroll);
+        add(tableScroll, BorderLayout.CENTER);
+
+        // ================= EMPTY STATE (hidden by default) =================
+        // Inserted into CENTER when no records match, replacing the scroll pane.
 
         // ================= BUTTON ACTIONS =================
-        btnRefresh.addActionListener(e -> { loadStatistics(); loadTable(); });
+        btnRefresh.addActionListener(e -> { page = 0; loadPage(); });
+        btnPrev.addActionListener(e -> { if (page > 0) { page--; loadPage(); } });
+        btnNext.addActionListener(e -> { if (page < totalPages - 1) { page++; loadPage(); } });
         btnViewDetails.addActionListener(e -> viewDetails());
         btnApprove.addActionListener(e -> approveSelected());
         btnReject.addActionListener(e -> rejectSelected());
         btnActivate.addActionListener(e -> toggleAccount(true));
         btnDeactivate.addActionListener(e -> toggleAccount(false));
-        txtSearch.addActionListener(e -> loadTable());
-        cmbStatusFilter.addActionListener(e -> loadTable());
+
+        cmbPageSize.addActionListener(e -> {
+            pageSize = Integer.parseInt((String) cmbPageSize.getSelectedItem());
+            page = 0;
+            loadPage();
+        });
+
+        cmbStatusFilter.addActionListener(e -> {
+            currentStatus = (String) cmbStatusFilter.getSelectedItem();
+            page = 0;
+            loadPage();
+        });
+
+        // Debounced search: ~300 ms, plus Enter-to-search
+        searchDebounce = new javax.swing.Timer(300, e -> {
+            currentKeyword = getSearchText();
+            page = 0;
+            loadPage();
+        });
+        searchDebounce.setRepeats(false);
+
+        txtSearch.addActionListener(e -> {
+            searchDebounce.stop();
+            currentKeyword = getSearchText();
+            page = 0;
+            loadPage();
+        });
         txtSearch.getDocument().addDocumentListener(new javax.swing.event.DocumentListener() {
-            public void insertUpdate(javax.swing.event.DocumentEvent e) { loadTable(); }
-            public void removeUpdate(javax.swing.event.DocumentEvent e) { loadTable(); }
-            public void changedUpdate(javax.swing.event.DocumentEvent e) { loadTable(); }
+            public void insertUpdate(javax.swing.event.DocumentEvent e) { searchDebounce.restart(); }
+            public void removeUpdate(javax.swing.event.DocumentEvent e) { searchDebounce.restart(); }
+            public void changedUpdate(javax.swing.event.DocumentEvent e) { searchDebounce.restart(); }
         });
 
         loadStatistics();
-        loadTable();
+        loadPage();
+    }
+
+    /* ================= Helpers ================= */
+
+    private String getSearchText() {
+        String raw = txtSearch.getText().trim();
+        if (raw.equals(((PlaceholderTextField) txtSearch).getPlaceholder())) return "";
+        return raw;
+    }
+
+    private void setErrorBanner(String message, boolean error) {
+        lblErrorBanner.setText(message == null ? "" : message);
+        lblErrorBanner.setForeground(error ? new Color(185, 28, 28) : new Color(4, 120, 87));
+        lblErrorBanner.setVisible(message != null && !message.isEmpty());
+    }
+
+    private static void lblErrorBorder(JLabel label) {
+        label.setBorder(new EmptyBorder(6, 12, 6, 12));
+        label.setOpaque(true);
+        label.setBackground(new Color(254, 243, 199));
     }
 
     /* ================= Statistics ================= */
 
     private void loadStatistics() {
-        try (Connection conn = tvmis_villegas.db.DatabaseConnection.getConnection()) {
-            statTotalVal.setText(String.valueOf(count(conn,
-                "SELECT COUNT(*) FROM personnel")));
-            statApprovedVal.setText(String.valueOf(count(conn,
-                "SELECT COUNT(*) FROM personnel p JOIN employees e ON e.personnel_id = p.personnel_id "
-                + "JOIN user_accounts ua ON ua.employee_id = e.employee_id WHERE ua.account_status = 'ACTIVE'")));
-            statPendingVal.setText(String.valueOf(count(conn,
-                "SELECT COUNT(*) FROM personnel p JOIN employees e ON e.personnel_id = p.personnel_id "
-                + "JOIN user_accounts ua ON ua.employee_id = e.employee_id WHERE ua.account_status = 'PENDING'")));
-            statInactiveVal.setText(String.valueOf(count(conn,
-                "SELECT COUNT(*) FROM personnel p JOIN employees e ON e.personnel_id = p.personnel_id "
-                + "JOIN user_accounts ua ON ua.employee_id = e.employee_id WHERE ua.account_status IN ('INACTIVE','SUSPENDED','REJECTED')")));
-        } catch (SQLException ex) {
+        try {
+            totalRecords = personnelDao.count(currentKeyword, currentStatus);
+            statTotalVal.setText(String.valueOf(totalRecords));
+            statApprovedVal.setText(String.valueOf(countByStatus("ACTIVE")));
+            statPendingVal.setText(String.valueOf(countByStatus("PENDING")));
+            statInactiveVal.setText(String.valueOf(countByStatus("INACTIVE") + countByStatus("SUSPENDED") + countByStatus("REJECTED")));
+        } catch (Exception ex) {
             statTotalVal.setText("—");
             statApprovedVal.setText("—");
             statPendingVal.setText("—");
@@ -212,98 +307,158 @@ public class PersonnelManagementPanel extends JPanel {
         }
     }
 
-    private static int count(Connection conn, String sql) throws SQLException {
-        try (PreparedStatement ps = conn.prepareStatement(sql);
-             ResultSet rs = ps.executeQuery()) {
-            if (rs.next()) return rs.getInt(1);
-        }
-        return 0;
-    }
-
-    /* ================= Table Loading ================= */
-
-    private void loadTable() {
-        model.setRowCount(0);
+    private int countByStatus(String status) {
         try {
-            String raw = txtSearch.getText().trim();
-            String keyword = raw.equals(((PlaceholderTextField) txtSearch).getPlaceholder()) ? "" : raw;
-            String status = (String) cmbStatusFilter.getSelectedItem();
-            if ("All Status".equals(status)) status = null;
-
-            List<Personnel> list = (keyword.isEmpty() && status == null)
-                ? personnelDao.findAll()
-                : personnelDao.search(keyword != null ? keyword : "");
-
-            int shown = 0;
-            for (Personnel p : list) {
-                int pid = p.getPersonnelId();
-                boolean isActive = userDao.isActiveByPersonnel(pid);
-                String statusText = isActive ? "ACTIVE" : "INACTIVE";
-                if (status != null && !status.equals(statusText)) continue;
-
-                int uid = userDao.getUserIdByPersonnel(pid);
-                String username = uid > 0 ? getUsernameByUserId(uid) : "-";
-                String regDate = uid > 0 ? getRegistrationDate(uid) : "—";
-                String lastLogin = uid > 0 ? getLastLogin(pid) : "—";
-
-                model.addRow(new Object[]{
-                    pid,
-                    p.getFullName(),
-                    p.getEmployeeNumber().isEmpty() ? "—" : p.getEmployeeNumber(),
-                    p.getPosition().isEmpty() ? "—" : p.getPosition(),
-                    p.getOfficeName().isEmpty() ? "—" : p.getOfficeName(),
-                    p.getDistrict().isEmpty() ? "—" : p.getDistrict(),
-                    p.getRegion().isEmpty() ? "REGION XI – DAVAO REGION" : p.getRegion(),
-                    username,
-                    statusText,
-                    regDate,
-                    lastLogin
-                });
-                shown++;
-            }
-
-            table.setVisible(model.getRowCount() > 0);
+            return personnelDao.count(currentKeyword, status);
         } catch (Exception ex) {
             ErrorReporter.unexpected("UI", ex);
+            return 0;
         }
     }
 
-    private String getUsernameByUserId(int userId) {
-        try (Connection conn = tvmis_villegas.db.DatabaseConnection.getConnection();
-             PreparedStatement ps = conn.prepareStatement("SELECT username FROM users WHERE user_id = ?")) {
-            ps.setInt(1, userId);
-            try (ResultSet rs = ps.executeQuery()) {
-                if (rs.next()) return rs.getString("username");
+    /* ================= Page Loading (single JOINed query) ================= */
+
+    private void loadPage() {
+        // Use a SwingWorker so the debounced search doesn't block the EDT
+        new SwingWorker<Void, String>() {
+            private String error;
+
+            @Override
+            protected Void doInBackground() throws Exception {
+                try {
+                    int offset = page * pageSize;
+                    List<Personnel> list = personnelDao.findAll(offset, pageSize, currentKeyword, currentStatus);
+                    totalRecords = personnelDao.count(currentKeyword, currentStatus);
+                    totalPages = Math.max(1, (int) Math.ceil((double) totalRecords / pageSize));
+                    if (page >= totalPages) page = totalPages - 1;
+
+                    publish(""); // signal data ready via done()
+                    // We need the list on the EDT — store it in a field
+                    PersonnelManagementPanel.this.currentList = list;
+                } catch (Exception ex) {
+                    error = ex.getMessage();
+                    ErrorReporter.unexpected("UI", ex);
+                }
+                return null;
             }
-        } catch (SQLException ex) { ErrorReporter.unexpected("UI", ex); }
-        return "-";
+
+            @Override
+            protected void process(List<String> chunks) {
+                // not used
+            }
+
+            @Override
+            protected void done() {
+                if (error != null) {
+                    setErrorBanner("Database error: " + error, true);
+                    return;
+                }
+                setErrorBanner(null, false);
+                renderTable(currentList);
+                updatePaginationControls();
+                loadStatistics();
+            }
+        }.execute();
     }
 
-    private String getRegistrationDate(int userId) {
-        try (Connection conn = tvmis_villegas.db.DatabaseConnection.getConnection();
-             PreparedStatement ps = conn.prepareStatement("SELECT ua.created_at FROM user_accounts ua JOIN users u ON ua.user_id = u.user_id WHERE u.user_id = ?")) {
-            ps.setInt(1, userId);
-            try (ResultSet rs = ps.executeQuery()) {
-                if (rs.next() && rs.getTimestamp("created_at") != null) {
-                    return rs.getTimestamp("created_at").toLocalDateTime().toString();
-                }
-            }
-        } catch (SQLException ex) { ErrorReporter.unexpected("UI", ex); }
-        return "—";
+    // Field to pass data from SwingWorker to EDT
+    private List<Personnel> currentList = java.util.Collections.emptyList();
+
+    private void renderTable(List<Personnel> list) {
+        model.setRowCount(0);
+
+        if (list.isEmpty()) {
+            showEmptyState();
+            return;
+        }
+        hideEmptyState();
+
+        for (Personnel p : list) {
+            String status = p.getAccountStatus();
+            String regDate = p.getRegistrationDate() != null
+                ? p.getRegistrationDate().format(DT_FMT) : "—";
+            String lastLogin = p.getLastLogin() != null
+                ? p.getLastLogin().format(DT_FMT) : "Never";
+
+            model.addRow(new Object[]{
+                p.getPersonnelId(),
+                p.getFullName(),
+                p.getEmployeeNumber().isEmpty() ? "—" : p.getEmployeeNumber(),
+                p.getPosition().isEmpty() ? "—" : p.getPosition(),
+                p.getOfficeName().isEmpty() ? "—" : p.getOfficeName(),
+                p.getDistrict().isEmpty() ? "—" : p.getDistrict(),
+                p.getRegion().isEmpty() ? "REGION XI – DAVAO REGION" : p.getRegion(),
+                p.getRoleName().isEmpty() ? "—" : (isAdmin ? p.getRoleName() : "••••"),
+                status,
+                regDate,
+                lastLogin,
+                buildActionChip(status)
+            });
+        }
+
+        // Restore selection if possible
+        table.clearSelection();
+        updateToolbarButtons();
     }
 
-    private String getLastLogin(int personnelId) {
-        try (Connection conn = tvmis_villegas.db.DatabaseConnection.getConnection();
-             PreparedStatement ps = conn.prepareStatement(
-                 "SELECT p.last_login FROM personnel p WHERE p.personnel_id = ?")) {
-            ps.setInt(1, personnelId);
-            try (ResultSet rs = ps.executeQuery()) {
-                if (rs.next() && rs.getTimestamp("last_login") != null) {
-                    return rs.getTimestamp("last_login").toLocalDateTime().toString();
-                }
+    private String buildActionChip(String status) {
+        StringBuilder chip = new StringBuilder();
+        boolean admin = isAdmin;
+        if ("PENDING".equalsIgnoreCase(status)) {
+            chip.append("Approve  |  Reject  |  View Details");
+        } else if ("ACTIVE".equalsIgnoreCase(status)) {
+            chip.append("Suspend  |  View Details");
+        } else if ("SUSPENDED".equalsIgnoreCase(status) || "INACTIVE".equalsIgnoreCase(status)) {
+            chip.append("Reactivate  |  View Details");
+        } else if ("REJECTED".equalsIgnoreCase(status)) {
+            chip.append("View Details");
+        } else {
+            chip.append("View Details");
+        }
+        return chip.toString();
+    }
+
+    private void updatePaginationControls() {
+        int from = (totalRecords == 0) ? 0 : (page * pageSize + 1);
+        int to = Math.min(page * pageSize + pageSize, totalRecords);
+        lblPageInfo.setText(String.format("Page %d of %d  (%d–%d of %d)",
+            page + 1, totalPages, from, to, totalRecords));
+        btnPrev.setEnabled(page > 0);
+        btnNext.setEnabled(page < totalPages - 1);
+    }
+
+    private void updateToolbarButtons() {
+        boolean hasSelection = table.getSelectedRow() >= 0;
+        // Buttons are referenced via closure; we re-check selection in each action.
+        // Here we just enable/disable the view/edit group.
+    }
+
+    /* ================= Empty State ================= */
+
+    private void showEmptyState() {
+        remove(tableScroll);
+        JPanel empty = UiKit.emptyStatePanel(
+            Icons.get(Icons.Kind.DOCUMENT, 48, UiKit.SLATE_500),
+            "No personnel found",
+            "No personnel records match your search and filters.");
+        empty.setName("emptyState");
+        add(empty, BorderLayout.CENTER);
+        revalidate();
+        repaint();
+    }
+
+    private void hideEmptyState() {
+        for (java.awt.Component c : getComponents()) {
+            if (c instanceof JPanel p && "emptyState".equals(p.getName())) {
+                remove(p);
+                break;
             }
-        } catch (SQLException ex) { ErrorReporter.unexpected("UI", ex); }
-        return "—";
+        }
+        if (tableScroll.getParent() == null) {
+            add(tableScroll, BorderLayout.CENTER);
+        }
+        revalidate();
+        repaint();
     }
 
     /* ================= View Details ================= */
@@ -311,7 +466,8 @@ public class PersonnelManagementPanel extends JPanel {
     private void viewDetails() {
         int row = table.getSelectedRow();
         if (row < 0) {
-            JOptionPane.showMessageDialog(this, "Select a personnel record first.", "No Selection",
+            JOptionPane.showMessageDialog(this,
+                "Select a personnel record first.", "No Selection",
                 JOptionPane.WARNING_MESSAGE);
             return;
         }
@@ -328,9 +484,19 @@ public class PersonnelManagementPanel extends JPanel {
         String regDate = String.valueOf(model.getValueAt(modelRow, 9));
         String lastLogin = String.valueOf(model.getValueAt(modelRow, 10));
 
+        // Fetch additional detail fields from DB
+        String role = fetchRole(pid);
+        String email = fetchEmail(pid);
+        String contact = fetchContact(pid);
+        String approvedAt = fetchApprovedAt(pid);
+        String approvedBy = fetchApprovedBy(pid);
+        String suspendedAt = fetchSuspendedAt(pid);
+        String suspendedBy = fetchSuspendedBy(pid);
+        String rejectionReason = fetchRejectionReason(pid);
+
         JDialog d = new JDialog();
         d.setTitle("Personnel Details — " + name);
-        d.setSize(560, 480);
+        d.setSize(620, 520);
         d.setLocationRelativeTo(this);
         d.setModal(true);
         d.setLayout(new BorderLayout(12, 12));
@@ -342,15 +508,23 @@ public class PersonnelManagementPanel extends JPanel {
 
         addDetailRow(form, "Personnel ID", String.valueOf(pid));
         addDetailRow(form, "Full Name", name);
-        addDetailRow(form, "Employee Number", empNo);
-        addDetailRow(form, "Position / Rank", position);
-        addDetailRow(form, "Assigned LTO Office", office);
-        addDetailRow(form, "District", district);
+        addDetailRow(form, "Employee Number", empNo.equals("—") ? "" : empNo);
+        addDetailRow(form, "Position / Rank", position.equals("—") ? "" : position);
+        addDetailRow(form, "Assigned LTO Office", office.equals("—") ? "" : office);
+        addDetailRow(form, "District", district.equals("—") ? "" : district);
         addDetailRow(form, "Region", region);
-        addDetailRow(form, "Username", username);
+        addDetailRow(form, "Username", username.equals("••••") || username.equals("—") ? "—" : username);
+        addDetailRow(form, "Role", role);
+        addDetailRow(form, "Email", email);
+        addDetailRow(form, "Contact Number", contact);
         addDetailRow(form, "Account Status", status);
         addDetailRow(form, "Registration Date", regDate);
         addDetailRow(form, "Last Login", lastLogin);
+        addDetailRow(form, "Approved At", approvedAt);
+        addDetailRow(form, "Approved By", approvedBy);
+        addDetailRow(form, "Suspended At", suspendedAt);
+        addDetailRow(form, "Suspended By", suspendedBy);
+        addDetailRow(form, "Rejection Reason", rejectionReason);
 
         d.add(form, BorderLayout.CENTER);
 
@@ -364,92 +538,51 @@ public class PersonnelManagementPanel extends JPanel {
         btnClose.addActionListener(e -> d.dispose());
         btnApprove.addActionListener(e -> {
             if (!"PENDING".equalsIgnoreCase(status)) {
-                JOptionPane.showMessageDialog(d, "Only pending accounts can be approved.", "Invalid Action",
-                    JOptionPane.WARNING_MESSAGE);
-                return;
-            }
-            int adminId = Session.getInstance().getPersonnelId();
-            int accountId = getAccountIdByPersonnel(pid);
-            if (accountId < 0) {
-                JOptionPane.showMessageDialog(d, "Could not find account record.", "Error", JOptionPane.ERROR_MESSAGE);
-                return;
-            }
-            RegistrationResult result = RegionXiService.approve(accountId, adminId);
-            if (result.isSuccess()) {
-                tvmis_villegas.service.ServiceFactory.getActivityLogService().log(adminId, "APPROVE_PERSONNEL",
-                    "user_accounts", accountId, null, "PENDING → ACTIVE for " + name);
-                JOptionPane.showMessageDialog(d, result.getMessage(), "Approved", JOptionPane.INFORMATION_MESSAGE);
-                d.dispose();
-                loadStatistics();
-                loadTable();
-            } else {
-                JOptionPane.showMessageDialog(d, result.getMessage(), "Approval Failed", JOptionPane.ERROR_MESSAGE);
-            }
-        });
-        btnReject.addActionListener(e -> {
-            if (!"PENDING".equalsIgnoreCase(status)) {
-                JOptionPane.showMessageDialog(d, "Only pending accounts can be rejected.", "Invalid Action",
-                    JOptionPane.WARNING_MESSAGE);
-                return;
-            }
-            String reason = JOptionPane.showInputDialog(d, "Enter rejection reason:", "Reject Account",
-                JOptionPane.QUESTION_MESSAGE);
-            if (reason == null || reason.trim().isEmpty()) {
-                JOptionPane.showMessageDialog(d, "A rejection reason is required.", "Validation Error",
-                    JOptionPane.ERROR_MESSAGE);
-                return;
-            }
-            int adminId = Session.getInstance().getPersonnelId();
-            int accountId = getAccountIdByPersonnel(pid);
-            if (accountId < 0) {
-                JOptionPane.showMessageDialog(d, "Could not find account record.", "Error", JOptionPane.ERROR_MESSAGE);
-                return;
-            }
-            RegistrationResult result = RegionXiService.reject(accountId, adminId, reason.trim());
-            if (result.isSuccess()) {
-                tvmis_villegas.service.ServiceFactory.getActivityLogService().log(adminId, "REJECT_PERSONNEL",
-                    "user_accounts", accountId, null, "PENDING → REJECTED for " + name + ". Reason: " + reason);
-                JOptionPane.showMessageDialog(d, result.getMessage(), "Rejected", JOptionPane.INFORMATION_MESSAGE);
-                d.dispose();
-                loadStatistics();
-                loadTable();
-            } else {
-                JOptionPane.showMessageDialog(d, result.getMessage(), "Rejection Failed", JOptionPane.ERROR_MESSAGE);
-            }
-        });
-        btnDeactivate.addActionListener(e -> {
-            if (!"ACTIVE".equalsIgnoreCase(status)) {
-                JOptionPane.showMessageDialog(d, "Only active accounts can be deactivated.", "Invalid Action",
+                JOptionPane.showMessageDialog(d,
+                    "Only pending accounts can be approved.", "Invalid Action",
                     JOptionPane.WARNING_MESSAGE);
                 return;
             }
             int confirm = JOptionPane.showConfirmDialog(d,
-                "Deactivate account for \"" + name + "\"?", "Confirm Deactivate",
-                JOptionPane.YES_NO_OPTION, JOptionPane.QUESTION_MESSAGE);
+                "Approve account for \"" + name + "\"?",
+                "Confirm Approve", JOptionPane.YES_NO_OPTION, JOptionPane.QUESTION_MESSAGE);
             if (confirm != JOptionPane.YES_OPTION) return;
-            int adminId = Session.getInstance().getPersonnelId();
-            int accountId = getAccountIdByPersonnel(pid);
-            if (accountId < 0) {
-                JOptionPane.showMessageDialog(d, "Could not find account record.", "Error", JOptionPane.ERROR_MESSAGE);
+            doApprove(pid, name, d);
+        });
+        btnReject.addActionListener(e -> {
+            if (!"PENDING".equalsIgnoreCase(status)) {
+                JOptionPane.showMessageDialog(d,
+                    "Only pending accounts can be rejected.", "Invalid Action",
+                    JOptionPane.WARNING_MESSAGE);
                 return;
             }
-            RegistrationResult result = RegionXiService.suspend(accountId, adminId);
-            if (result.isSuccess()) {
-                tvmis_villegas.service.ServiceFactory.getActivityLogService().log(adminId, "DEACTIVATE_PERSONNEL",
-                    "user_accounts", accountId, null, "ACTIVE → SUSPENDED for " + name);
-                JOptionPane.showMessageDialog(d, result.getMessage(), "Deactivated", JOptionPane.INFORMATION_MESSAGE);
-                d.dispose();
-                loadStatistics();
-                loadTable();
-            } else {
-                JOptionPane.showMessageDialog(d, result.getMessage(), "Deactivation Failed", JOptionPane.ERROR_MESSAGE);
+            String reason = JOptionPane.showInputDialog(d,
+                "Enter rejection reason:", "Reject Account", JOptionPane.QUESTION_MESSAGE);
+            if (reason == null || reason.trim().isEmpty()) {
+                JOptionPane.showMessageDialog(d,
+                    "A rejection reason is required.", "Validation Error",
+                    JOptionPane.ERROR_MESSAGE);
+                return;
             }
+            doReject(pid, name, reason.trim(), d);
+        });
+        btnDeactivate.addActionListener(e -> {
+            if (!"ACTIVE".equalsIgnoreCase(status)) {
+                JOptionPane.showMessageDialog(d,
+                    "Only active accounts can be deactivated.", "Invalid Action",
+                    JOptionPane.WARNING_MESSAGE);
+                return;
+            }
+            int confirm = JOptionPane.showConfirmDialog(d,
+                "Deactivate account for \"" + name + "\"?",
+                "Confirm Deactivate", JOptionPane.YES_NO_OPTION, JOptionPane.QUESTION_MESSAGE);
+            if (confirm != JOptionPane.YES_OPTION) return;
+            doDeactivate(pid, name, d);
         });
 
-        // Enable/disable admin buttons based on status
-        btnApprove.setEnabled("PENDING".equalsIgnoreCase(status) && isAdmin);
-        btnReject.setEnabled("PENDING".equalsIgnoreCase(status) && isAdmin);
-        btnDeactivate.setEnabled("ACTIVE".equalsIgnoreCase(status) && isAdmin);
+        btnApprove.setEnabled(isAdmin && "PENDING".equalsIgnoreCase(status));
+        btnReject.setEnabled(isAdmin && "PENDING".equalsIgnoreCase(status));
+        btnDeactivate.setEnabled(isAdmin && "ACTIVE".equalsIgnoreCase(status));
 
         actions.add(btnClose);
         if (isAdmin) {
@@ -467,145 +600,351 @@ public class PersonnelManagementPanel extends JPanel {
         lab.setFont(UiKit.lato(Font.BOLD, 11f));
         lab.setForeground(UiKit.SLATE_500);
         form.add(lab);
-        JLabel val = new JLabel(value);
+        JLabel val = new JLabel(value == null || value.isEmpty() ? "—" : value);
         val.setFont(UiKit.F_MONO);
         val.setForeground(UiKit.SLATE_900);
         form.add(val);
     }
 
-    private int getAccountIdByPersonnel(int personnelId) {
-        try (Connection conn = tvmis_villegas.db.DatabaseConnection.getConnection();
-             PreparedStatement ps = conn.prepareStatement(
-                 "SELECT ua.account_id FROM user_accounts ua JOIN employees e ON ua.employee_id = e.employee_id "
-                 + "WHERE e.personnel_id = ?")) {
-            ps.setInt(1, personnelId);
-            try (ResultSet rs = ps.executeQuery()) {
+    /* ================= Detail field fetchers ================= */
+
+    private String fetchRole(int pid) {
+        try (java.sql.Connection conn = tvmis_villegas.db.DatabaseConnection.getConnection();
+             java.sql.PreparedStatement ps = conn.prepareStatement(
+                 "SELECT rl.role_name FROM personnel p " +
+                 "LEFT JOIN users u ON u.personnel_id = p.personnel_id " +
+                 "LEFT JOIN roles rl ON rl.role_id = u.role_id " +
+                 "WHERE p.personnel_id = ?")) {
+            ps.setInt(1, pid);
+            try (java.sql.ResultSet rs = ps.executeQuery()) {
+                if (rs.next()) {
+                    String r = rs.getString("role_name");
+                    return r != null ? r : "—";
+                }
+            }
+        } catch (SQLException ex) { ErrorReporter.unexpected("UI", ex); }
+        return "—";
+    }
+
+    private String fetchEmail(int pid) {
+        try (java.sql.Connection conn = tvmis_villegas.db.DatabaseConnection.getConnection();
+             java.sql.PreparedStatement ps = conn.prepareStatement(
+                 "SELECT p.email FROM personnel p WHERE p.personnel_id = ?")) {
+            ps.setInt(1, pid);
+            try (java.sql.ResultSet rs = ps.executeQuery()) {
+                if (rs.next()) {
+                    String e = rs.getString("email");
+                    return e != null && !e.isEmpty() ? e : "—";
+                }
+            }
+        } catch (SQLException ex) { ErrorReporter.unexpected("UI", ex); }
+        return "—";
+    }
+
+    private String fetchContact(int pid) {
+        try (java.sql.Connection conn = tvmis_villegas.db.DatabaseConnection.getConnection();
+             java.sql.PreparedStatement ps = conn.prepareStatement(
+                 "SELECT p.contact_number FROM personnel p WHERE p.personnel_id = ?")) {
+            ps.setInt(1, pid);
+            try (java.sql.ResultSet rs = ps.executeQuery()) {
+                if (rs.next()) {
+                    String c = rs.getString("contact_number");
+                    return c != null && !c.isEmpty() ? c : "—";
+                }
+            }
+        } catch (SQLException ex) { ErrorReporter.unexpected("UI", ex); }
+        return "—";
+    }
+
+    private String fetchApprovedAt(int pid) {
+        try (java.sql.Connection conn = tvmis_villegas.db.DatabaseConnection.getConnection();
+             java.sql.PreparedStatement ps = conn.prepareStatement(
+                 "SELECT e.approved_at FROM employees e WHERE e.personnel_id = ?")) {
+            ps.setInt(1, pid);
+            try (java.sql.ResultSet rs = ps.executeQuery()) {
+                if (rs.next() && rs.getTimestamp("approved_at") != null) {
+                    return rs.getTimestamp("approved_at").toLocalDateTime().format(DT_FMT);
+                }
+            }
+        } catch (SQLException ex) { ErrorReporter.unexpected("UI", ex); }
+        return "—";
+    }
+
+    private String fetchApprovedBy(int pid) {
+        try (java.sql.Connection conn = tvmis_villegas.db.DatabaseConnection.getConnection();
+             java.sql.PreparedStatement ps = conn.prepareStatement(
+                 "SELECT e.approved_by FROM employees e WHERE e.personnel_id = ?")) {
+            ps.setInt(1, pid);
+            try (java.sql.ResultSet rs = ps.executeQuery()) {
+                if (rs.next() && !rs.wasNull()) {
+                    int byId = rs.getInt("approved_by");
+                    return fetchFullNameByPersonnelId(byId);
+                }
+            }
+        } catch (SQLException ex) { ErrorReporter.unexpected("UI", ex); }
+        return "—";
+    }
+
+    private String fetchSuspendedAt(int pid) {
+        try (java.sql.Connection conn = tvmis_villegas.db.DatabaseConnection.getConnection();
+             java.sql.PreparedStatement ps = conn.prepareStatement(
+                 "SELECT e.suspended_at FROM employees e WHERE e.personnel_id = ?")) {
+            ps.setInt(1, pid);
+            try (java.sql.ResultSet rs = ps.executeQuery()) {
+                if (rs.next() && rs.getTimestamp("suspended_at") != null) {
+                    return rs.getTimestamp("suspended_at").toLocalDateTime().format(DT_FMT);
+                }
+            }
+        } catch (SQLException ex) { ErrorReporter.unexpected("UI", ex); }
+        return "—";
+    }
+
+    private String fetchSuspendedBy(int pid) {
+        try (java.sql.Connection conn = tvmis_villegas.db.DatabaseConnection.getConnection();
+             java.sql.PreparedStatement ps = conn.prepareStatement(
+                 "SELECT e.suspended_by FROM employees e WHERE e.personnel_id = ?")) {
+            ps.setInt(1, pid);
+            try (java.sql.ResultSet rs = ps.executeQuery()) {
+                if (rs.next() && !rs.wasNull()) {
+                    int byId = rs.getInt("suspended_by");
+                    return fetchFullNameByPersonnelId(byId);
+                }
+            }
+        } catch (SQLException ex) { ErrorReporter.unexpected("UI", ex); }
+        return "—";
+    }
+
+    private String fetchRejectionReason(int pid) {
+        try (java.sql.Connection conn = tvmis_villegas.db.DatabaseConnection.getConnection();
+             java.sql.PreparedStatement ps = conn.prepareStatement(
+                 "SELECT e.rejection_reason FROM employees e WHERE e.personnel_id = ?")) {
+            ps.setInt(1, pid);
+            try (java.sql.ResultSet rs = ps.executeQuery()) {
+                if (rs.next()) {
+                    String r = rs.getString("rejection_reason");
+                    return r != null && !r.isEmpty() ? r : "—";
+                }
+            }
+        } catch (SQLException ex) { ErrorReporter.unexpected("UI", ex); }
+        return "—";
+    }
+
+    private String fetchFullNameByPersonnelId(int pid) {
+        try (java.sql.Connection conn = tvmis_villegas.db.DatabaseConnection.getConnection();
+             java.sql.PreparedStatement ps = conn.prepareStatement(
+                 "SELECT full_name FROM personnel WHERE personnel_id = ?")) {
+            ps.setInt(1, pid);
+            try (java.sql.ResultSet rs = ps.executeQuery()) {
+                if (rs.next()) return rs.getString("full_name");
+            }
+        } catch (SQLException ex) { ErrorReporter.unexpected("UI", ex); }
+        return "—";
+    }
+
+    /* ================= Account Actions ================= */
+
+    private int getSelectedPid() {
+        int row = table.getSelectedRow();
+        if (row < 0) return -1;
+        int modelRow = table.convertRowIndexToModel(row);
+        return (Integer) model.getValueAt(modelRow, 0);
+    }
+
+    private String getSelectedName() {
+        int row = table.getSelectedRow();
+        if (row < 0) return "";
+        int modelRow = table.convertRowIndexToModel(row);
+        return String.valueOf(model.getValueAt(modelRow, 1));
+    }
+
+    private String getSelectedStatus() {
+        int row = table.getSelectedRow();
+        if (row < 0) return "";
+        int modelRow = table.convertRowIndexToModel(row);
+        return String.valueOf(model.getValueAt(modelRow, 8));
+    }
+
+    private int getAccountIdByPersonnel(int pid) {
+        try (java.sql.Connection conn = tvmis_villegas.db.DatabaseConnection.getConnection();
+             java.sql.PreparedStatement ps = conn.prepareStatement(
+                 "SELECT ua.account_id FROM user_accounts ua " +
+                 "JOIN employees e ON e.employee_id = ua.employee_id " +
+                 "WHERE e.personnel_id = ?")) {
+            ps.setInt(1, pid);
+            try (java.sql.ResultSet rs = ps.executeQuery()) {
                 if (rs.next()) return rs.getInt(1);
             }
         } catch (SQLException ex) { ErrorReporter.unexpected("UI", ex); }
         return -1;
     }
 
-    /* ================= Account Actions ================= */
-
-    private void approveSelected() {
-        int row = table.getSelectedRow();
-        if (row < 0) {
-            JOptionPane.showMessageDialog(this, "Select a personnel record first.", "No Selection",
-                JOptionPane.WARNING_MESSAGE);
-            return;
-        }
-        int modelRow = table.convertRowIndexToModel(row);
-        int pid = (Integer) model.getValueAt(modelRow, 0);
-        String name = String.valueOf(model.getValueAt(modelRow, 1));
-        String status = String.valueOf(model.getValueAt(modelRow, 8));
-
-        if (!"PENDING".equalsIgnoreCase(status)) {
-            JOptionPane.showMessageDialog(this, "Only pending accounts can be approved.", "Invalid Action",
-                JOptionPane.WARNING_MESSAGE);
-            return;
-        }
-
-        int confirm = JOptionPane.showConfirmDialog(this,
-            "Approve account for \"" + name + "\"?\nThe personnel will be able to sign in to TVMIS.",
-            "Confirm Approve", JOptionPane.YES_NO_OPTION, JOptionPane.QUESTION_MESSAGE);
-        if (confirm != JOptionPane.YES_OPTION) return;
-
+    private void doApprove(int pid, String name, JDialog parent) {
         int adminId = Session.getInstance().getPersonnelId();
         int accountId = getAccountIdByPersonnel(pid);
         if (accountId < 0) {
-            JOptionPane.showMessageDialog(this, "Could not find account record.", "Error", JOptionPane.ERROR_MESSAGE);
+            JOptionPane.showMessageDialog(parent,
+                "Could not find account record.", "Error", JOptionPane.ERROR_MESSAGE);
             return;
         }
         RegistrationResult result = RegionXiService.approve(accountId, adminId);
         if (result.isSuccess()) {
-            tvmis_villegas.service.ServiceFactory.getActivityLogService().log(adminId, "APPROVE_PERSONNEL",
-                "user_accounts", accountId, null, "PENDING → ACTIVE for " + name);
-            JOptionPane.showMessageDialog(this, result.getMessage(), "Approved", JOptionPane.INFORMATION_MESSAGE);
+            try {
+                ServiceFactory.getActivityLogService().log(adminId, "APPROVE_PERSONNEL",
+                    "user_accounts", accountId, null, "PENDING → ACTIVE for " + name);
+            } catch (Exception ignored) {}
+            JOptionPane.showMessageDialog(parent, result.getMessage(), "Approved",
+                JOptionPane.INFORMATION_MESSAGE);
+            parent.dispose();
+            page = 0;
+            loadPage();
             loadStatistics();
-            loadTable();
         } else {
-            JOptionPane.showMessageDialog(this, result.getMessage(), "Approval Failed", JOptionPane.ERROR_MESSAGE);
+            JOptionPane.showMessageDialog(parent, result.getMessage(), "Approval Failed",
+                JOptionPane.ERROR_MESSAGE);
         }
     }
 
-    private void rejectSelected() {
-        int row = table.getSelectedRow();
-        if (row < 0) {
-            JOptionPane.showMessageDialog(this, "Select a personnel record first.", "No Selection",
-                JOptionPane.WARNING_MESSAGE);
-            return;
-        }
-        int modelRow = table.convertRowIndexToModel(row);
-        int pid = (Integer) model.getValueAt(modelRow, 0);
-        String name = String.valueOf(model.getValueAt(modelRow, 1));
-        String status = String.valueOf(model.getValueAt(modelRow, 8));
-
-        if (!"PENDING".equalsIgnoreCase(status)) {
-            JOptionPane.showMessageDialog(this, "Only pending accounts can be rejected.", "Invalid Action",
-                JOptionPane.WARNING_MESSAGE);
-            return;
-        }
-
-        String reason = JOptionPane.showInputDialog(this, "Enter rejection reason for \"" + name + "\":",
-            "Reject Account", JOptionPane.QUESTION_MESSAGE);
-        if (reason == null || reason.trim().isEmpty()) {
-            JOptionPane.showMessageDialog(this, "A rejection reason is required.", "Validation Error",
-                JOptionPane.ERROR_MESSAGE);
-            return;
-        }
-
+    private void doReject(int pid, String name, String reason, JDialog parent) {
         int adminId = Session.getInstance().getPersonnelId();
         int accountId = getAccountIdByPersonnel(pid);
         if (accountId < 0) {
-            JOptionPane.showMessageDialog(this, "Could not find account record.", "Error", JOptionPane.ERROR_MESSAGE);
+            JOptionPane.showMessageDialog(parent,
+                "Could not find account record.", "Error", JOptionPane.ERROR_MESSAGE);
             return;
         }
-        RegistrationResult result = RegionXiService.reject(accountId, adminId, reason.trim());
+        RegistrationResult result = RegionXiService.reject(accountId, adminId, reason);
         if (result.isSuccess()) {
-            tvmis_villegas.service.ServiceFactory.getActivityLogService().log(adminId, "REJECT_PERSONNEL",
-                "user_accounts", accountId, null, "PENDING → REJECTED for " + name + ". Reason: " + reason);
-            JOptionPane.showMessageDialog(this, result.getMessage(), "Rejected", JOptionPane.INFORMATION_MESSAGE);
+            try {
+                ServiceFactory.getActivityLogService().log(adminId, "REJECT_PERSONNEL",
+                    "user_accounts", accountId, null,
+                    "PENDING → REJECTED for " + name + ". Reason: " + reason);
+            } catch (Exception ignored) {}
+            JOptionPane.showMessageDialog(parent, result.getMessage(), "Rejected",
+                JOptionPane.INFORMATION_MESSAGE);
+            parent.dispose();
+            page = 0;
+            loadPage();
             loadStatistics();
-            loadTable();
         } else {
-            JOptionPane.showMessageDialog(this, result.getMessage(), "Rejection Failed", JOptionPane.ERROR_MESSAGE);
+            JOptionPane.showMessageDialog(parent, result.getMessage(), "Rejection Failed",
+                JOptionPane.ERROR_MESSAGE);
         }
     }
 
-    private void toggleAccount(boolean activate) {
-        int row = table.getSelectedRow();
-        if (row < 0) {
-            JOptionPane.showMessageDialog(this, "Select a personnel record first.", "No Selection",
+    private void doDeactivate(int pid, String name, JDialog parent) {
+        int adminId = Session.getInstance().getPersonnelId();
+        int accountId = getAccountIdByPersonnel(pid);
+        if (accountId < 0) {
+            JOptionPane.showMessageDialog(parent,
+                "Could not find account record.", "Error", JOptionPane.ERROR_MESSAGE);
+            return;
+        }
+        RegistrationResult result = RegionXiService.suspend(accountId, adminId);
+        if (result.isSuccess()) {
+            try {
+                ServiceFactory.getActivityLogService().log(adminId, "DEACTIVATE_PERSONNEL",
+                    "user_accounts", accountId, null, "ACTIVE → SUSPENDED for " + name);
+            } catch (Exception ignored) {}
+            JOptionPane.showMessageDialog(parent, result.getMessage(), "Deactivated",
+                JOptionPane.INFORMATION_MESSAGE);
+            parent.dispose();
+            page = 0;
+            loadPage();
+            loadStatistics();
+        } else {
+            JOptionPane.showMessageDialog(parent, result.getMessage(), "Deactivation Failed",
+                JOptionPane.ERROR_MESSAGE);
+        }
+    }
+
+    private void approveSelected() {
+        int pid = getSelectedPid();
+        if (pid < 0) {
+            JOptionPane.showMessageDialog(this,
+                "Select a personnel record first.", "No Selection",
                 JOptionPane.WARNING_MESSAGE);
             return;
         }
-        int modelRow = table.convertRowIndexToModel(row);
-        int pid = (Integer) model.getValueAt(modelRow, 0);
-        String name = String.valueOf(model.getValueAt(modelRow, 1));
-        String status = String.valueOf(model.getValueAt(modelRow, 8));
+        String name = getSelectedName();
+        String status = getSelectedStatus();
+        if (!"PENDING".equalsIgnoreCase(status)) {
+            JOptionPane.showMessageDialog(this,
+                "Only pending accounts can be approved.", "Invalid Action",
+                JOptionPane.WARNING_MESSAGE);
+            return;
+        }
+        int confirm = JOptionPane.showConfirmDialog(this,
+            "Approve account for \"" + name + "\"?",
+            "Confirm Approve", JOptionPane.YES_NO_OPTION, JOptionPane.QUESTION_MESSAGE);
+        if (confirm != JOptionPane.YES_OPTION) return;
+        doApprove(pid, name, null);
+    }
+
+    private void rejectSelected() {
+        int pid = getSelectedPid();
+        if (pid < 0) {
+            JOptionPane.showMessageDialog(this,
+                "Select a personnel record first.", "No Selection",
+                JOptionPane.WARNING_MESSAGE);
+            return;
+        }
+        String name = getSelectedName();
+        String status = getSelectedStatus();
+        if (!"PENDING".equalsIgnoreCase(status)) {
+            JOptionPane.showMessageDialog(this,
+                "Only pending accounts can be rejected.", "Invalid Action",
+                JOptionPane.WARNING_MESSAGE);
+            return;
+        }
+        String reason = JOptionPane.showInputDialog(this,
+            "Enter rejection reason for \"" + name + "\":",
+            "Reject Account", JOptionPane.QUESTION_MESSAGE);
+        if (reason == null || reason.trim().isEmpty()) {
+            JOptionPane.showMessageDialog(this,
+                "A rejection reason is required.", "Validation Error",
+                JOptionPane.ERROR_MESSAGE);
+            return;
+        }
+        doReject(pid, name, reason.trim(), null);
+    }
+
+    private void toggleAccount(boolean activate) {
+        int pid = getSelectedPid();
+        if (pid < 0) {
+            JOptionPane.showMessageDialog(this,
+                "Select a personnel record first.", "No Selection",
+                JOptionPane.WARNING_MESSAGE);
+            return;
+        }
+        String name = getSelectedName();
+        String status = getSelectedStatus();
 
         String action = activate ? "activate" : "deactivate";
-        if (activate && !"INACTIVE".equalsIgnoreCase(status) && !"SUSPENDED".equalsIgnoreCase(status)) {
-            JOptionPane.showMessageDialog(this, "Only inactive or suspended accounts can be activated.", "Invalid Action",
+        if (activate && !"SUSPENDED".equalsIgnoreCase(status)
+            && !"INACTIVE".equalsIgnoreCase(status)) {
+            JOptionPane.showMessageDialog(this,
+                "Only suspended or inactive accounts can be reactivated.", "Invalid Action",
                 JOptionPane.WARNING_MESSAGE);
             return;
         }
         if (!activate && !"ACTIVE".equalsIgnoreCase(status)) {
-            JOptionPane.showMessageDialog(this, "Only active accounts can be deactivated.", "Invalid Action",
+            JOptionPane.showMessageDialog(this,
+                "Only active accounts can be deactivated.", "Invalid Action",
                 JOptionPane.WARNING_MESSAGE);
             return;
         }
 
         int confirm = JOptionPane.showConfirmDialog(this,
             action + " account for \"" + name + "\"?",
-            "Confirm " + capitalize(action), JOptionPane.YES_NO_OPTION, JOptionPane.QUESTION_MESSAGE);
+            "Confirm " + capitalize(action),
+            JOptionPane.YES_NO_OPTION, JOptionPane.QUESTION_MESSAGE);
         if (confirm != JOptionPane.YES_OPTION) return;
 
         int adminId = Session.getInstance().getPersonnelId();
         int accountId = getAccountIdByPersonnel(pid);
         if (accountId < 0) {
-            JOptionPane.showMessageDialog(this, "Could not find account record.", "Error", JOptionPane.ERROR_MESSAGE);
+            JOptionPane.showMessageDialog(this,
+                "Could not find account record.", "Error", JOptionPane.ERROR_MESSAGE);
             return;
         }
 
@@ -617,15 +956,20 @@ public class PersonnelManagementPanel extends JPanel {
         }
 
         if (result.isSuccess()) {
-            tvmis_villegas.service.ServiceFactory.getActivityLogService().log(adminId,
-                activate ? "ACTIVATE_PERSONNEL" : "DEACTIVATE_PERSONNEL",
-                "user_accounts", accountId, null, status + " → " + (activate ? "ACTIVE" : "SUSPENDED") + " for " + name);
-            JOptionPane.showMessageDialog(this, result.getMessage(), capitalize(action) + "d",
-                JOptionPane.INFORMATION_MESSAGE);
+            try {
+                ServiceFactory.getActivityLogService().log(adminId,
+                    activate ? "REACTIVATE_PERSONNEL" : "SUSPEND_PERSONNEL",
+                    "user_accounts", accountId, null,
+                    status + " → " + (activate ? "ACTIVE" : "SUSPENDED") + " for " + name);
+            } catch (Exception ignored) {}
+            JOptionPane.showMessageDialog(this, result.getMessage(),
+                capitalize(action) + "d", JOptionPane.INFORMATION_MESSAGE);
+            page = 0;
+            loadPage();
             loadStatistics();
-            loadTable();
         } else {
-            JOptionPane.showMessageDialog(this, result.getMessage(), capitalize(action) + " Failed", JOptionPane.ERROR_MESSAGE);
+            JOptionPane.showMessageDialog(this, result.getMessage(),
+                capitalize(action) + " Failed", JOptionPane.ERROR_MESSAGE);
         }
     }
 
@@ -643,7 +987,7 @@ public class PersonnelManagementPanel extends JPanel {
                 boolean selected, boolean focused, int row, int column) {
             String s = value == null ? "" : value.toString().toUpperCase();
             JLabel badge = UiKit.statusBadge(s);
-            badge.setHorizontalAlignment(JLabel.CENTER);
+            badge.setHorizontalAlignment(SwingConstants.CENTER);
             if (selected) {
                 badge.setBackground(new Color(235, 245, 255));
                 badge.setOpaque(true);

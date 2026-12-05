@@ -1,5 +1,7 @@
 package tvmis_villegas.model;
 
+import java.time.LocalDateTime;
+
 /**
  * Authorized LTO Region XI personnel entity extending {@link Person}.
  * Demonstrates encapsulation, inheritance, and polymorphism.
@@ -17,6 +19,9 @@ public class Personnel extends Person {
     private String region;
     private String roleName;
     private String accountStatus;
+    private String username;
+    private LocalDateTime registrationDate;
+    private LocalDateTime lastLogin;
 
     public Personnel() {
         super();
@@ -94,5 +99,19 @@ public class Personnel extends Person {
     public String getAccountStatus() { return accountStatus; }
     public void setAccountStatus(String accountStatus) {
         this.accountStatus = accountStatus == null ? "ACTIVE" : accountStatus.trim();
+    }
+
+    /** Username of the associated user account (may be empty for legacy rows). */
+    public String getUsername() { return username == null ? "" : username; }
+    public void setUsername(String username) { this.username = username == null ? "" : username.trim(); }
+
+    public LocalDateTime getRegistrationDate() { return registrationDate; }
+    public void setRegistrationDate(LocalDateTime registrationDate) {
+        this.registrationDate = registrationDate;
+    }
+
+    public LocalDateTime getLastLogin() { return lastLogin; }
+    public void setLastLogin(LocalDateTime lastLogin) {
+        this.lastLogin = lastLogin;
     }
 }

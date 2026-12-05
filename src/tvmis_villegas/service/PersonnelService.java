@@ -10,4 +10,17 @@ public interface PersonnelService {
     boolean save(String fullName, String contactNumber, String address, String position);
     boolean update(int id, String fullName, String contactNumber, String address,
                    String position);
+
+    /**
+     * Loads a paginated page of personnel from a single JOINed query.
+     */
+    List<Personnel> findAll(int offset, int pageSize, String keyword, String status);
+
+    /**
+     * Returns the total count of personnel matching the search/filter criteria.
+     */
+    int count(String keyword, String status);
+
+    boolean save(Personnel personnel);
+    boolean update(Personnel personnel);
 }

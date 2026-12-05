@@ -119,14 +119,18 @@ CREATE TABLE employees (
     office_id         INT          NOT NULL,
     email             VARCHAR(100) NOT NULL UNIQUE,
     contact_number    VARCHAR(20)  NOT NULL,
-    approval_status   ENUM('PENDING','APPROVED','REJECTED') NOT NULL DEFAULT 'PENDING',
+    approval_status   ENUM('PENDING','APPROVED','REJECTED','SUSPENDED') NOT NULL DEFAULT 'PENDING',
     approved_at       DATETIME     NULL,
     approved_by       INT          NULL,
+    suspended_at      DATETIME     NULL,
+    suspended_by      INT          NULL,
     created_at        DATETIME     DEFAULT CURRENT_TIMESTAMP,
     CONSTRAINT fk_employees_personnel FOREIGN KEY (personnel_id)
         REFERENCES personnel(personnel_id) ON DELETE SET NULL,
     CONSTRAINT fk_employees_office FOREIGN KEY (office_id)
         REFERENCES lto_offices(office_id),
+    CONSTRAINT fk_employees_suspended_by FOREIGN KEY (suspended_by)
+        REFERENCES personnel(personnel_id) ON DELETE SET NULL,
     CONSTRAINT chk_employees_position CHECK (
         position IN ('Administrator', 'LTO Field Officer', 'LTO Traffic Enforcer'))
 ) ENGINE=InnoDB;
@@ -141,7 +145,7 @@ CREATE TABLE user_accounts (
     username          VARCHAR(50)  NOT NULL UNIQUE,
     password_hash     VARCHAR(255) NOT NULL,
     role_id           INT          NOT NULL,
-    account_status    ENUM('PENDING','ACTIVE','INACTIVE','REJECTED')
+    account_status    ENUM('PENDING','ACTIVE','INACTIVE','REJECTED','SUSPENDED')
                       NOT NULL DEFAULT 'PENDING',
     approved_at       DATETIME     NULL,
     approved_by       INT          NULL,
@@ -300,6 +304,11 @@ CREATE INDEX idx_violations_office     ON violations(office_id);
 CREATE INDEX idx_activity_logs_personnel ON activity_logs(personnel_id);
 CREATE INDEX idx_activity_logs_date    ON activity_logs(created_at);
 CREATE INDEX idx_activity_logs_action  ON activity_logs(action);
+CREATE INDEX idx_personnel_full_name   ON personnel(full_name);
+CREATE INDEX idx_personnel_position    ON personnel(position);
+CREATE INDEX idx_employees_employee_number ON employees(employee_number);
+CREATE INDEX idx_user_accounts_username ON user_accounts(username);
+CREATE INDEX idx_activity_logs_created_action ON activity_logs(created_at, action);
 
 -- ----------------------------------------------------------------------------
 -- Sample reference data (violation types — LTO catalog)

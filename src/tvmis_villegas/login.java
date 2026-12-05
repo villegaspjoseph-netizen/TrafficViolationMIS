@@ -222,6 +222,14 @@ public class login extends javax.swing.JFrame {
         String fullName = udao.getFullName(personnelId);
         String roleName = udao.getRoleName(userId);
 
+        // Enforce that the selected role matches the user's registered role so an
+        // enforcer cannot log in by posing as an administrator (or vice versa).
+        if (!normalizeRole(role).equals(roleName)) {
+            showMsg("The selected role does not match your registered role.\n"
+                    + "Please select the role assigned to your account and try again.", false);
+            return;
+        }
+
         tvmis_villegas.model.Session.getInstance().login(userId, personnelId, username, fullName, roleName);
 
         // Record last login timestamp for personnel audit trail
@@ -240,6 +248,19 @@ public class login extends javax.swing.JFrame {
 
         new MainApp().setVisible(true);
         dispose();
+    }
+
+    /**
+     * Maps the role as shown in the login dropdown to the role name stored in
+     * the database so the two can be compared. The dropdown label
+     * "Administrator personnel" corresponds to the DB role "Administrator".
+     */
+    private static String normalizeRole(String role) {
+        if (role == null) return "";
+        return switch (role) {
+            case "Administrator personnel" -> "Administrator";
+            default -> role;
+        };
     }
 
     private void showMsg(String msg, boolean success) {

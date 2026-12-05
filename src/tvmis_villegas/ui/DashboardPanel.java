@@ -183,24 +183,24 @@ public class DashboardPanel extends JPanel {
         if (isAdmin) {
             // Administrator: full management overview — personnel + enforcement KPIs
             addStatCard(stats, "Total Registered Personnel",
-                    countPersonnel(), UiKit.LTO_BLUE, "registered accounts");
+                    countPersonnel(), UiKit.LTO_BLUE, "registered accounts", "personnelmanagement");
             addStatCard(stats, "Pending Accounts",
-                    countAccountStatus("PENDING"), UiKit.AMBER, "awaiting approval");
+                    countAccountStatus("PENDING"), UiKit.AMBER, "awaiting approval", "personnelmanagement");
             addStatCard(stats, "Approved Accounts",
-                    countAccountStatus("ACTIVE"), UiKit.EMERALD_700, "can sign in");
+                    countAccountStatus("ACTIVE"), UiKit.EMERALD_700, "can sign in", "personnelmanagement");
             addStatCard(stats, "Rejected Accounts",
-                    countAccountStatus("REJECTED"), UiKit.RED_800, "rejected requests");
+                    countAccountStatus("REJECTED"), UiKit.RED_800, "rejected requests", "personnelmanagement");
             addStatCard(stats, "Suspended Accounts",
-                    countAccountStatus("SUSPENDED"), UiKit.SLATE_500, "temporarily blocked");
+                    countAccountStatus("SUSPENDED"), UiKit.SLATE_500, "temporarily blocked", "personnelmanagement");
             addStatCard(stats, "Total Apprehensions",
                     count(() -> ServiceFactory.getViolationService().findAll().size(), 0),
-                    UiKit.LTO_BLUE, "citation records");
+                    UiKit.LTO_BLUE, "citation records", "unifiedviolators");
             addStatCard(stats, "Generated Digital T.O.P.s",
                     count(() -> ServiceFactory.getTopPermitService().findAll().size(), 0),
-                    UiKit.LTO_BLUE, "permits issued");
+                    UiKit.LTO_BLUE, "permits issued", "digitop");
             addStatCard(stats, "Unpaid Violations",
                     count(() -> ServiceFactory.getViolationService().findUnpaid().size(), 0),
-                    UiKit.LTO_RED, "awaiting settlement");
+                    UiKit.LTO_RED, "awaiting settlement", "unifiedviolators");
         } else {
             // Field Officer / Enforcer / Regional Personnel: enforcement-focused view
             int myViolations = countMyViolations();
@@ -209,16 +209,16 @@ public class DashboardPanel extends JPanel {
 
             addStatCard(stats, "Violations Recorded",
                     String.valueOf(myViolations),
-                    UiKit.LTO_BLUE, "citations you issued");
+                    UiKit.LTO_BLUE, "citations you issued", "unifiedviolators");
             addStatCard(stats, "Unpaid (Your Cases)",
                     String.valueOf(myUnpaid),
-                    UiKit.LTO_RED, "awaiting settlement");
+                    UiKit.LTO_RED, "awaiting settlement", "unifiedviolators");
             addStatCard(stats, "Fines Collected (Your Cases)",
                     "₱" + String.format("%.2f", myCollected),
-                    UiKit.GREEN_TEXT, "settled by violators");
+                    UiKit.GREEN_TEXT, "settled by violators", "unifiedviolators");
             addStatCard(stats, "Pending T.O.P. Permits",
                     count(() -> ServiceFactory.getTopPermitService().findAll().size(), 0),
-                    UiKit.AMBER, "awaiting issuance");
+                    UiKit.AMBER, "awaiting issuance", "digitoprecords");
         }
         return stats;
     }
@@ -275,8 +275,18 @@ public class DashboardPanel extends JPanel {
         }
     }
 
-    private void addStatCard(JPanel parent, String labelText, String value, Color accent, String hint) {
-        parent.add(UiKit.statCard(labelText, value, accent, hint));
+    private void addStatCard(JPanel parent, String labelText, String value, Color accent, String hint, String navigateTarget) {
+        JPanel card = UiKit.statCard(labelText, value, accent, hint);
+        card.setCursor(new java.awt.Cursor(java.awt.Cursor.HAND_CURSOR));
+        card.addMouseListener(new java.awt.event.MouseAdapter() {
+            @Override
+            public void mousePressed(java.awt.event.MouseEvent e) {
+                if (navigator != null && navigateTarget != null) {
+                    navigator.navigate(navigateTarget);
+                }
+            }
+        });
+        parent.add(card);
     }
 
     private String countPersonnel() {

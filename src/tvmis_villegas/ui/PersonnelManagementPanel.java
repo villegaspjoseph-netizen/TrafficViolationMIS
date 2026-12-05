@@ -12,6 +12,7 @@ import java.awt.event.ActionEvent;
 import java.awt.event.ActionListener;
 import java.awt.event.MouseEvent;
 import java.awt.event.MouseListener;
+import java.io.File;
 import java.sql.SQLException;
 import java.time.LocalDateTime;
 import java.time.format.DateTimeFormatter;
@@ -34,6 +35,7 @@ import javax.swing.SwingWorker;
 import javax.swing.border.EmptyBorder;
 import javax.swing.table.DefaultTableModel;
 import javax.swing.table.TableCellRenderer;
+import javax.swing.SwingUtilities;
 import tvmis_villegas.model.Personnel;
 import tvmis_villegas.model.Session;
 import tvmis_villegas.region.RegionXiService;
@@ -41,6 +43,8 @@ import tvmis_villegas.region.RegistrationResult;
 import tvmis_villegas.service.ActivityLogService;
 import tvmis_villegas.service.PersonnelService;
 import tvmis_villegas.service.ServiceFactory;
+import tvmis_villegas.ui.Icons;
+import tvmis_villegas.util.CsvExportService;
 import tvmis_villegas.util.ErrorReporter;
 import tvmis_villegas.util.UiNotify;
 
@@ -50,17 +54,27 @@ import tvmis_villegas.util.UiNotify;
  * pagination, debounced search, inline row action buttons, and account approval
  * workflow.
  *
+ * <p>Toolbar includes:</p>
+ * <ul>
+ *   <li>Search Personnel</li>
+ *   <li>Filter by Account Status</li>
+ *   <li>Filter by Region</li>
+ *   <li>Filter by District</li>
+ *   <li>Add Personnel</li>
+ *   <li>View Details</li>
+ *   <li>Edit Personnel</li>
+ *   <li>Delete Personnel</li>
+ *   <li>Refresh Table</li>
+ *   <li>Export to Excel or CSV</li>
+ * </ul>
+ *
  * <p>Design:</p>
  * <ul>
  *   <li>Single JOINed DAO query per page load — no N+1 per-row enrichment.</li>
  *   <li>Pagination: 25 / 50 / 100 rows per page, Previous / Next, page info.</li>
  *   <li>Debounced search (~300 ms) + Enter-to-search.</li>
  *   <li>Empty state panel when zero records match.</li>
- *   <li><b>Functional action buttons</b> in the Actions column:
- *       PENDING → Approve / Reject / View Details;
- *       ACTIVE → Suspend / View Details;
- *       SUSPENDED / INACTIVE → Reactivate / View Details;
- *       REJECTED → View Details.</li>
+ *   <li>Functional action buttons in the Actions column.</li>
  *   <li>Toolbar buttons gated on selection.</li>
  *   <li>Non-blocking error banner on DB failure.</li>
  *   <li>All admin actions write audit logs via {@link ActivityLogService}.</li>
@@ -82,21 +96,34 @@ public class PersonnelManagementPanel extends JPanel {
     private int totalRecords = 0;
     private String currentKeyword = "";
     private String currentStatus = "All";
+    private String currentRegion = "All";
+    private String currentDistrict = "All";
 
     // UI components
     private JTable table;
     private DefaultTableModel model;
     private JTextField txtSearch;
     private JComboBox<String> cmbStatusFilter;
+    private JComboBox<String> cmbRegionFilter;
+    private JComboBox<String> cmbDistrictFilter;
     private JComboBox<String> cmbPageSize;
     private JButton btnPrev, btnNext;
     private JLabel lblPageInfo;
 
+    // Toolbar action buttons
+    private JButton btnAddPersonnel;
+    private JButton btnViewDetails;
+    private JButton btnEditPersonnel;
+    private JButton btnDeletePersonnel;
+    private JButton btnRefresh;
+    private JButton btnExport;
+
     // Stat card value labels
     private JLabel statTotalVal;
-    private JLabel statApprovedVal;
+    private JLabel statActiveVal;
     private JLabel statPendingVal;
-    private JLabel statInactiveVal;
+    private JLabel statRejectedVal;
+    private JLabel statSuspendedVal;
 
     // Error banner
     private JLabel lblErrorBanner;
@@ -105,8 +132,8 @@ public class PersonnelManagementPanel extends JPanel {
 
     // Table columns
     private static final String[] COLUMNS = {
-        "Personnel ID", "Full Name", "Employee Number", "Position / Rank",
-        "Assigned LTO Office", "District", "Region", "Username",
+        "Personnel ID", "Full Name", "Employee Number", "Position",
+        "Assigned Office", "District", "Region", "Username",
         "Account Status", "Registration Date", "Last Login", "Actions"
     };
 
@@ -121,8 +148,6 @@ public class PersonnelManagementPanel extends JPanel {
         setBorder(new EmptyBorder(12, 12, 12, 12));
 
         // ================= NORTH WRAPPER (header, banner, stats, toolbar) =================
-        // A single BoxLayout stack so all four regions render instead of
-        // clobbering each other in BorderLayout.NORTH.
         JPanel north = new JPanel();
         north.setLayout(new javax.swing.BoxLayout(north, javax.swing.BoxLayout.Y_AXIS));
         north.setOpaque(false);
@@ -140,23 +165,26 @@ public class PersonnelManagementPanel extends JPanel {
         north.add(lblErrorBanner);
 
         // Stat cards
-        JPanel stats = new JPanel(new GridLayout(1, 4, 12, 0));
+        JPanel stats = new JPanel(new GridLayout(1, 5, 12, 0));
         stats.setOpaque(false);
         stats.setBorder(new EmptyBorder(10, 0, 10, 0));
 
         Object[] c1 = UiKit.statCardWithValue("Total Personnel", "0", UiKit.NAVY);
         statTotalVal = (JLabel) c1[1];
-        Object[] c2 = UiKit.statCardWithValue("Approved Personnel", "0", UiKit.EMERALD_700);
-        statApprovedVal = (JLabel) c2[1];
+        Object[] c2 = UiKit.statCardWithValue("Active Personnel", "0", UiKit.EMERALD_700);
+        statActiveVal = (JLabel) c2[1];
         Object[] c3 = UiKit.statCardWithValue("Pending Approval", "0", UiKit.AMBER_800);
         statPendingVal = (JLabel) c3[1];
-        Object[] c4 = UiKit.statCardWithValue("Inactive Personnel", "0", UiKit.SLATE_500);
-        statInactiveVal = (JLabel) c4[1];
+        Object[] c4 = UiKit.statCardWithValue("Rejected Accounts", "0", UiKit.RED_800);
+        statRejectedVal = (JLabel) c4[1];
+        Object[] c5 = UiKit.statCardWithValue("Suspended Accounts", "0", UiKit.SLATE_500);
+        statSuspendedVal = (JLabel) c5[1];
 
         stats.add((JPanel) c1[0]);
         stats.add((JPanel) c2[0]);
         stats.add((JPanel) c3[0]);
         stats.add((JPanel) c4[0]);
+        stats.add((JPanel) c5[0]);
         north.add(stats);
 
         // Toolbar
@@ -172,6 +200,14 @@ public class PersonnelManagementPanel extends JPanel {
         cmbStatusFilter.setPreferredSize(new Dimension(140, 36));
         UiKit.setFieldHeight(cmbStatusFilter);
 
+        cmbRegionFilter = new JComboBox<>(new String[]{"All"});
+        cmbRegionFilter.setPreferredSize(new Dimension(150, 36));
+        UiKit.setFieldHeight(cmbRegionFilter);
+
+        cmbDistrictFilter = new JComboBox<>(new String[]{"All"});
+        cmbDistrictFilter.setPreferredSize(new Dimension(150, 36));
+        UiKit.setFieldHeight(cmbDistrictFilter);
+
         cmbPageSize = new JComboBox<>(new String[]{"25", "50", "100"});
         cmbPageSize.setPreferredSize(new Dimension(70, 36));
         UiKit.setFieldHeight(cmbPageSize);
@@ -182,15 +218,21 @@ public class PersonnelManagementPanel extends JPanel {
         lblPageInfo.setFont(UiKit.F_FIELD);
         lblPageInfo.setForeground(UiKit.SLATE_700);
 
-        JButton btnRefresh = UiKit.ghostButton("Refresh");
-        JButton btnViewDetails = UiKit.primaryButton("View Details");
-        JButton btnApprove = UiKit.successButton("Approve");
-        JButton btnReject = UiKit.dangerButton("Reject");
-        JButton btnActivate = UiKit.successButton("Activate");
-        JButton btnDeactivate = UiKit.dangerButton("Deactivate");
+        btnRefresh = UiKit.ghostButton("Refresh");
+        btnViewDetails = UiKit.primaryButton("View Details");
+        btnAddPersonnel = UiKit.primaryButton("Add Personnel",
+            Icons.get(Icons.Kind.ADD, 16, UiKit.WHITE));
+        btnEditPersonnel = UiKit.primaryButton("Edit Personnel",
+            Icons.get(Icons.Kind.EDIT, 16, UiKit.WHITE));
+        btnDeletePersonnel = UiKit.dangerButton("Delete Personnel",
+            Icons.get(Icons.Kind.DELETE, 16, UiKit.WHITE));
+        btnExport = UiKit.primaryButton("Export to CSV",
+            Icons.get(Icons.Kind.SAVE, 16, UiKit.WHITE));
 
         toolbar.add(txtSearch);
         toolbar.add(cmbStatusFilter);
+        toolbar.add(cmbRegionFilter);
+        toolbar.add(cmbDistrictFilter);
         toolbar.add(new JLabel("Rows:"));
         toolbar.add(cmbPageSize);
         toolbar.add(btnPrev);
@@ -198,10 +240,17 @@ public class PersonnelManagementPanel extends JPanel {
         toolbar.add(btnNext);
         toolbar.add(btnRefresh);
         toolbar.add(btnViewDetails);
-        toolbar.add(btnApprove);
-        toolbar.add(btnReject);
-        toolbar.add(btnActivate);
-        toolbar.add(btnDeactivate);
+        toolbar.add(btnAddPersonnel);
+        toolbar.add(btnEditPersonnel);
+        toolbar.add(btnDeletePersonnel);
+        toolbar.add(btnExport);
+
+        if (!isAdmin) {
+            btnAddPersonnel.setVisible(false);
+            btnEditPersonnel.setVisible(false);
+            btnDeletePersonnel.setVisible(false);
+            btnExport.setVisible(false);
+        }
 
         north.add(toolbar);
 
@@ -234,22 +283,38 @@ public class PersonnelManagementPanel extends JPanel {
         table.getColumnModel().getColumn(8).setCellRenderer(new StatusBadgeRenderer());
 
         // Install the functional button renderer for the Actions column.
-        // Buttons are activated via single-click hit detection (see PersonnelActionColumn).
         table.getColumnModel().getColumn(11).setCellRenderer(new PersonnelActionColumn(11, isAdmin));
 
         tableScroll = new JScrollPane(table);
         UiKit.styleScroll(tableScroll);
         add(tableScroll, BorderLayout.CENTER);
 
+        // ================= Load reference data (regions, districts) =================
+        loadRegionFilter();
+        loadDistrictFilter();
+
+        // Wire region/district filter cascade
+        cmbRegionFilter.addActionListener(e -> {
+            currentRegion = (String) cmbRegionFilter.getSelectedItem();
+            loadDistrictFilter();
+            page = 0;
+            loadPage();
+        });
+        cmbDistrictFilter.addActionListener(e -> {
+            currentDistrict = (String) cmbDistrictFilter.getSelectedItem();
+            page = 0;
+            loadPage();
+        });
+
         // ================= BUTTON ACTIONS =================
         btnRefresh.addActionListener(e -> { page = 0; loadPage(); });
         btnPrev.addActionListener(e -> { if (page > 0) { page--; loadPage(); } });
         btnNext.addActionListener(e -> { if (page < totalPages - 1) { page++; loadPage(); } });
         btnViewDetails.addActionListener(e -> viewDetails());
-        btnApprove.addActionListener(e -> approveSelected());
-        btnReject.addActionListener(e -> rejectSelected());
-        btnActivate.addActionListener(e -> toggleAccount(true));
-        btnDeactivate.addActionListener(e -> toggleAccount(false));
+        btnAddPersonnel.addActionListener(e -> addPersonnel());
+        btnEditPersonnel.addActionListener(e -> editPersonnel());
+        btnDeletePersonnel.addActionListener(e -> deletePersonnel());
+        btnExport.addActionListener(e -> exportToCsv());
 
         cmbPageSize.addActionListener(e -> {
             pageSize = Integer.parseInt((String) cmbPageSize.getSelectedItem());
@@ -292,6 +357,58 @@ public class PersonnelManagementPanel extends JPanel {
         autoRefresh.start();
     }
 
+    /* ================= Reference Data Loading ================= */
+
+    private void loadRegionFilter() {
+        cmbRegionFilter.removeAllItems();
+        cmbRegionFilter.addItem("All");
+        try {
+            java.util.List<tvmis_villegas.region.LtoOffice> offices =
+                RegionXiService.listOffices();
+            java.util.Set<String> regions = new java.util.LinkedHashSet<>();
+            for (tvmis_villegas.region.LtoOffice office : offices) {
+                String r = office.getRegionName();
+                if (r != null && !r.isEmpty()) regions.add(r);
+            }
+            for (String r : regions) {
+                cmbRegionFilter.addItem(r);
+            }
+        } catch (SQLException ex) {
+            ErrorReporter.unexpected("UI", ex);
+        }
+    }
+
+    private void loadDistrictFilter() {
+        cmbDistrictFilter.removeAllItems();
+        cmbDistrictFilter.addItem("All");
+        String region = (String) cmbRegionFilter.getSelectedItem();
+        if ("All".equals(region)) region = null;
+        try (ConnectionWrapper cw = new ConnectionWrapper()) {
+            java.sql.Connection conn = cw.conn;
+            String sql = "SELECT DISTINCT o.district FROM lto_offices o " +
+                         "LEFT JOIN regions r ON r.region_id = o.region_id " +
+                         "WHERE o.is_active = 1";
+            List<Object> params = new ArrayList<>();
+            if (region != null) {
+                sql += " AND r.region_name = ?";
+                params.add(region);
+            }
+            sql += " ORDER BY o.district";
+            try (java.sql.PreparedStatement ps = conn.prepareStatement(sql)) {
+                int i = 1;
+                for (Object p : params) ps.setObject(i++, p);
+                try (java.sql.ResultSet rs = ps.executeQuery()) {
+                    while (rs.next()) {
+                        String d = rs.getString("district");
+                        if (d != null && !d.isEmpty()) cmbDistrictFilter.addItem(d);
+                    }
+                }
+            }
+        } catch (SQLException ex) {
+            ErrorReporter.unexpected("UI", ex);
+        }
+    }
+
     /* ================= Helpers ================= */
 
     private String getSearchText() {
@@ -318,23 +435,29 @@ public class PersonnelManagementPanel extends JPanel {
 
     private void loadStatistics() {
         try {
-            totalRecords = personnelDao.count(currentKeyword, currentStatus);
+            totalRecords = personnelDao.count(currentKeyword, currentStatus,
+                    "All".equals(currentRegion) ? null : currentRegion,
+                    "All".equals(currentDistrict) ? null : currentDistrict);
             statTotalVal.setText(String.valueOf(totalRecords));
-            statApprovedVal.setText(String.valueOf(countByStatus("ACTIVE")));
+            statActiveVal.setText(String.valueOf(countByStatus("ACTIVE")));
             statPendingVal.setText(String.valueOf(countByStatus("PENDING")));
-            statInactiveVal.setText(String.valueOf(countByStatus("INACTIVE") + countByStatus("SUSPENDED") + countByStatus("REJECTED")));
+            statRejectedVal.setText(String.valueOf(countByStatus("REJECTED")));
+            statSuspendedVal.setText(String.valueOf(countByStatus("SUSPENDED")));
         } catch (Exception ex) {
             statTotalVal.setText("—");
-            statApprovedVal.setText("—");
+            statActiveVal.setText("—");
             statPendingVal.setText("—");
-            statInactiveVal.setText("—");
+            statRejectedVal.setText("—");
+            statSuspendedVal.setText("—");
             ErrorReporter.unexpected("UI", ex);
         }
     }
 
     private int countByStatus(String status) {
         try {
-            return personnelDao.count(currentKeyword, status);
+            return personnelDao.count(currentKeyword, status,
+                    "All".equals(currentRegion) ? null : currentRegion,
+                    "All".equals(currentDistrict) ? null : currentDistrict);
         } catch (Exception ex) {
             ErrorReporter.unexpected("UI", ex);
             return 0;
@@ -346,16 +469,20 @@ public class PersonnelManagementPanel extends JPanel {
     private void loadPage() {
         new SwingWorker<Void, String>() {
             private String error;
+            private List<Personnel> list;
 
             @Override
             protected Void doInBackground() throws Exception {
                 try {
                     int offset = page * pageSize;
-                    List<Personnel> list = personnelDao.findAll(offset, pageSize, currentKeyword, currentStatus);
-                    totalRecords = personnelDao.count(currentKeyword, currentStatus);
+                    list = personnelDao.findAll(offset, pageSize, currentKeyword, currentStatus,
+                            "All".equals(currentRegion) ? null : currentRegion,
+                            "All".equals(currentDistrict) ? null : currentDistrict);
+                    totalRecords = personnelDao.count(currentKeyword, currentStatus,
+                            "All".equals(currentRegion) ? null : currentRegion,
+                            "All".equals(currentDistrict) ? null : currentDistrict);
                     totalPages = Math.max(1, (int) Math.ceil((double) totalRecords / pageSize));
                     if (page >= totalPages) page = totalPages - 1;
-                    PersonnelManagementPanel.this.currentList = list;
                 } catch (Exception ex) {
                     error = ex.getMessage();
                     ErrorReporter.unexpected("UI", ex);
@@ -372,7 +499,7 @@ public class PersonnelManagementPanel extends JPanel {
                     return;
                 }
                 setErrorBanner(null, false);
-                renderTable(currentList);
+                renderTable(list);
                 updatePaginationControls();
                 loadStatistics();
             }
@@ -428,6 +555,9 @@ public class PersonnelManagementPanel extends JPanel {
 
     private void updateToolbarButtons() {
         boolean hasSelection = table.getSelectedRow() >= 0;
+        btnViewDetails.setEnabled(hasSelection);
+        btnEditPersonnel.setEnabled(isAdmin && hasSelection);
+        btnDeletePersonnel.setEnabled(isAdmin && hasSelection);
     }
 
     /* ================= Empty State ================= */
@@ -493,7 +623,7 @@ public class PersonnelManagementPanel extends JPanel {
 
         JDialog d = new JDialog();
         d.setTitle("Personnel Details — " + name);
-        d.setSize(620, 520);
+        d.setSize(620, 560);
         d.setLocationRelativeTo(this);
         d.setModal(true);
         d.setLayout(new BorderLayout(12, 12));
@@ -738,7 +868,7 @@ public class PersonnelManagementPanel extends JPanel {
         return "—";
     }
 
-    /* ================= Account Actions ================= */
+    /* ================= CRUD Actions ================= */
 
     private int getSelectedPid() {
         int row = table.getSelectedRow();
@@ -998,6 +1128,160 @@ public class PersonnelManagementPanel extends JPanel {
         return s == null ? "" : s.substring(0, 1).toUpperCase() + s.substring(1);
     }
 
+    /* ================= Add / Edit / Delete Personnel ================= */
+
+    private void addPersonnel() {
+        PersonnelAddEditDialog dlg = new PersonnelAddEditDialog(SwingUtilities.getWindowAncestor(this));
+        dlg.setVisible(true);
+        if (dlg.isSaved()) {
+            page = 0;
+            loadPage();
+            loadStatistics();
+            loadRegionFilter();
+            loadDistrictFilter();
+        }
+    }
+
+    private void editPersonnel() {
+        int pid = getSelectedPid();
+        if (pid < 0) {
+            showMsg(PersonnelManagementPanel.this, "Select a personnel record first.", "No Selection",
+                JOptionPane.WARNING_MESSAGE);
+            return;
+        }
+        PersonnelAddEditDialog dlg = new PersonnelAddEditDialog(SwingUtilities.getWindowAncestor(this), pid);
+        dlg.setVisible(true);
+        if (dlg.isSaved()) {
+            page = 0;
+            loadPage();
+            loadStatistics();
+        }
+    }
+
+    private void deletePersonnel() {
+        int pid = getSelectedPid();
+        if (pid < 0) {
+            showMsg(PersonnelManagementPanel.this, "Select a personnel record first.", "No Selection",
+                JOptionPane.WARNING_MESSAGE);
+            return;
+        }
+        String name = getSelectedName();
+        String status = getSelectedStatus();
+
+        // Prevent deleting the currently logged-in administrator
+        int currentUserId = Session.getInstance().getPersonnelId();
+        if (pid == currentUserId) {
+            showMsg(PersonnelManagementPanel.this, "You cannot delete your own account.", "Invalid Action",
+                JOptionPane.WARNING_MESSAGE);
+            return;
+        }
+
+        // Warn if account is active — suggest deactivation instead
+        if ("ACTIVE".equalsIgnoreCase(status)) {
+            int choice = JOptionPane.showConfirmDialog(PersonnelManagementPanel.this,
+                "\"" + name + "\" has an ACTIVE account.\n\n" +
+                "Permanent deletion is only recommended for PENDING, REJECTED, or INACTIVE accounts.\n\n" +
+                "Would you like to deactivate the account instead?",
+                "Active Account Detected",
+                JOptionPane.YES_NO_CANCEL_OPTION, JOptionPane.WARNING_MESSAGE);
+            if (choice == JOptionPane.CANCEL_OPTION || choice == JOptionPane.CLOSED_OPTION) {
+                return;
+            }
+            if (choice == JOptionPane.YES_OPTION) {
+                toggleAccount(false);
+                return;
+            }
+            // NO_OPTION = proceed with delete
+        }
+
+        int confirm = JOptionPane.showConfirmDialog(PersonnelManagementPanel.this,
+            "Permanently delete personnel record \"" + name + "\"?\n\n" +
+            "This action cannot be undone. All related user and employee records will be removed.\n" +
+            "Audit log entries will be preserved.",
+            "Confirm Permanent Delete",
+            JOptionPane.YES_NO_OPTION, JOptionPane.WARNING_MESSAGE);
+        if (confirm != JOptionPane.YES_OPTION) return;
+
+        int adminId = Session.getInstance().getPersonnelId();
+        boolean ok = personnelDao.hardDelete(pid);
+        if (ok) {
+            try {
+                ServiceFactory.getActivityLogService().log(adminId, "DELETE_PERSONNEL",
+                    "personnel", pid, null, "Permanently deleted personnel: " + name);
+            } catch (Exception ignored) {}
+            showMsg(PersonnelManagementPanel.this, "Personnel deleted successfully.", "Deleted", JOptionPane.INFORMATION_MESSAGE);
+            page = 0;
+            loadPage();
+            loadStatistics();
+        } else {
+            showMsg(PersonnelManagementPanel.this,
+                "Could not delete personnel. The record may have associated violation/apprehension records.\n" +
+                "Use Deactivate instead to disable the account.",
+                "Delete Failed", JOptionPane.ERROR_MESSAGE);
+        }
+    }
+
+    /* ================= Export to CSV ================= */
+
+    private void exportToCsv() {
+        if (model.getRowCount() == 0) {
+            JOptionPane.showMessageDialog(this,
+                "No records to export.", "Export", JOptionPane.WARNING_MESSAGE);
+            return;
+        }
+
+        javax.swing.JFileChooser chooser = new javax.swing.JFileChooser();
+        chooser.setDialogTitle("Export Personnel to CSV");
+        String timestamp = LocalDateTime.now().format(java.time.format.DateTimeFormatter.ofPattern("yyyyMMdd_HHmmss"));
+        chooser.setSelectedFile(new java.io.File("personnel_" + timestamp + ".csv"));
+        int result = chooser.showSaveDialog(this);
+        if (result != javax.swing.JFileChooser.APPROVE_OPTION) {
+            return;
+        }
+
+        File file = chooser.getSelectedFile();
+        try (java.io.FileWriter writer = new java.io.FileWriter(file)) {
+            writer.write("TVMIS Personnel Export - LTO Region XI");
+            writer.write(System.lineSeparator());
+            writer.write("Generated: " + LocalDateTime.now().format(java.time.format.DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm:ss")));
+            writer.write(System.lineSeparator());
+            writer.write(System.lineSeparator());
+
+            for (int i = 0; i < model.getColumnCount(); i++) {
+                writer.write(csvEscape(model.getColumnName(i)));
+                if (i < model.getColumnCount() - 1) writer.write(",");
+            }
+            writer.write(System.lineSeparator());
+
+            for (int r = 0; r < model.getRowCount(); r++) {
+                for (int c = 0; c < model.getColumnCount(); c++) {
+                    Object v = model.getValueAt(r, c);
+                    // Skip the Actions column (non-exportable)
+                    if (c == 11) continue;
+                    writer.write(csvEscape(v == null ? "" : String.valueOf(v)));
+                    if (c < model.getColumnCount() - 1 && c != 11) writer.write(",");
+                }
+                writer.write(System.lineSeparator());
+            }
+
+            JOptionPane.showMessageDialog(this,
+                "Exported " + model.getRowCount() + " record(s) to " + file.getName(),
+                "Export", JOptionPane.INFORMATION_MESSAGE);
+        } catch (java.io.IOException ex) {
+            ErrorReporter.unexpected("UI", ex);
+            JOptionPane.showMessageDialog(this,
+                "Export failed: " + ex.getMessage(), "Export Error", JOptionPane.ERROR_MESSAGE);
+        }
+    }
+
+    private static String csvEscape(String value) {
+        if (value == null) return "";
+        if (value.contains(",") || value.contains("\"") || value.contains("\n")) {
+            return "\"" + value.replace("\"", "\"\"") + "\"";
+        }
+        return value;
+    }
+
     /* ================= Status Badge Renderer ================= */
 
     private static class StatusBadgeRenderer extends javax.swing.table.DefaultTableCellRenderer {
@@ -1022,19 +1306,7 @@ public class PersonnelManagementPanel extends JPanel {
 
     /**
      * Renders real, clickable action buttons in the Actions column and activates
-     * them on a single click via table-level hit detection (no cell-editing
-     * mode required).
-     *
-     * <p>Button set per account status:</p>
-     * <ul>
-     *   <li>PENDING: Approve, Reject, View Details</li>
-     *   <li>ACTIVE: Suspend, View Details</li>
-     *   <li>SUSPENDED / INACTIVE: Reactivate, View Details</li>
-     *   <li>REJECTED: View Details</li>
-     * </ul>
-     *
-     * <p>Non-administrators see only an enabled View Details button; mutation
-     * buttons are painted disabled.</p>
+     * them on a single click via table-level hit detection.
      */
     private class PersonnelActionColumn implements TableCellRenderer, MouseListener {
 
@@ -1043,7 +1315,6 @@ public class PersonnelManagementPanel extends JPanel {
         private final int column;
         private final boolean isAdmin;
 
-        /** Clickable regions for the most recently rendered row (view row -> regions). */
         private final Map<Integer, List<ButtonRegion>> rowRegions = new HashMap<>();
 
         private static final class ButtonRegion {
@@ -1071,7 +1342,6 @@ public class PersonnelManagementPanel extends JPanel {
             int cellW = cell.width;
             int cellH = cell.height;
 
-            // Determine which buttons to show for this status
             List<String> actions = new ArrayList<>();
             if ("PENDING".equals(status)) {
                 actions.add("approve");
@@ -1081,9 +1351,8 @@ public class PersonnelManagementPanel extends JPanel {
             } else if ("SUSPENDED".equals(status) || "INACTIVE".equals(status)) {
                 actions.add("reactivate");
             }
-            actions.add("view"); // View Details always present
+            actions.add("view");
 
-            // Compute deterministic button bounds, horizontally centered
             List<ButtonRegion> regions = new ArrayList<>();
             int n = actions.size();
             int totalW = n * BTN_W + Math.max(n - 1, 0) * GAP;
@@ -1101,7 +1370,6 @@ public class PersonnelManagementPanel extends JPanel {
             }
             rowRegions.put(row, regions);
 
-            // Paint the buttons onto a panel sized to the cell
             JPanel panel = new JPanel(null);
             panel.setOpaque(true);
             panel.setBackground(isSelected ? new Color(235, 245, 255)
@@ -1131,8 +1399,6 @@ public class PersonnelManagementPanel extends JPanel {
             b.setBorderPainted(false);
             return b;
         }
-
-        /* -------- MouseListener: single-click button activation -------- */
 
         @Override
         public void mousePressed(MouseEvent e) {
@@ -1169,8 +1435,6 @@ public class PersonnelManagementPanel extends JPanel {
         @Override public void mouseReleased(MouseEvent e) {}
         @Override public void mouseEntered(MouseEvent e) {}
         @Override public void mouseExited(MouseEvent e) {}
-
-        /* -------- Per-row action handlers -------- */
 
         private void doApproveFromRow(int pid, String name, String status) {
             if (!"PENDING".equalsIgnoreCase(status)) {
@@ -1213,6 +1477,19 @@ public class PersonnelManagementPanel extends JPanel {
                 "Confirm Suspend", JOptionPane.YES_NO_OPTION, JOptionPane.QUESTION_MESSAGE);
             if (confirm != JOptionPane.YES_OPTION) return;
             doDeactivate(pid, name, null);
+        }
+    }
+
+    /* ================= ConnectionWrapper (helper for filter queries) ================= */
+
+    private static class ConnectionWrapper implements java.lang.AutoCloseable {
+        java.sql.Connection conn;
+        ConnectionWrapper() throws SQLException {
+            conn = tvmis_villegas.db.DatabaseConnection.getConnection();
+        }
+        @Override
+        public void close() {
+            // Do not close the shared connection; it is managed by DatabaseConnection.
         }
     }
 }

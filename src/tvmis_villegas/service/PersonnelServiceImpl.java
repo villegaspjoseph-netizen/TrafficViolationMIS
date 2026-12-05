@@ -31,7 +31,16 @@ public class PersonnelServiceImpl implements PersonnelService {
      */
     @Override
     public List<Personnel> findAll(int offset, int pageSize, String keyword, String status) {
-        return dao.findAll(offset, pageSize, keyword, status);
+        return dao.findAll(offset, pageSize, keyword, status, null, null);
+    }
+
+    /**
+     * Loads a paginated page of personnel with optional region and district filters.
+     */
+    @Override
+    public List<Personnel> findAll(int offset, int pageSize, String keyword, String status,
+                                   String region, String district) {
+        return dao.findAll(offset, pageSize, keyword, status, region, district);
     }
 
     /**
@@ -40,6 +49,14 @@ public class PersonnelServiceImpl implements PersonnelService {
     @Override
     public int count(String keyword, String status) {
         return dao.count(keyword, status);
+    }
+
+    /**
+     * Returns the total count including region and district filters.
+     */
+    @Override
+    public int count(String keyword, String status, String region, String district) {
+        return dao.count(keyword, status, region, district);
     }
 
     @Override public Personnel findById(int id) { return dao.findById(id); }
@@ -91,6 +108,11 @@ public class PersonnelServiceImpl implements PersonnelService {
         // Keep employees + user_accounts in sync
         syncEmployee(personnel);
         return true;
+    }
+
+    @Override
+    public boolean hardDelete(int id) {
+        return dao.hardDelete(id);
     }
 
     /**

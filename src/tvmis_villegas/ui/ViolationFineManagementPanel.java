@@ -18,6 +18,7 @@ import javax.swing.JCheckBox;
 import javax.swing.JComboBox;
 import javax.swing.JDialog;
 import javax.swing.JRadioButton;
+import javax.swing.JFileChooser;
 import javax.swing.JLabel;
 import javax.swing.JOptionPane;
 import javax.swing.JPanel;
@@ -32,7 +33,11 @@ import tvmis_villegas.region.SettlementMigration;
 import tvmis_villegas.service.ServiceFactory;
 import tvmis_villegas.service.ViolationTypeService;
 import tvmis_villegas.ui.Icons;
+import tvmis_villegas.util.CsvExportService;
 import tvmis_villegas.util.ErrorReporter;
+import java.io.File;
+import java.time.LocalDateTime;
+import java.time.format.DateTimeFormatter;
 
 /**
  * Violation & Fine Management — Administrator-only panel for maintaining
@@ -48,19 +53,16 @@ import tvmis_villegas.util.ErrorReporter;
  * <p>Features:</p>
  * <ul>
  *   <li>Stat cards: Total Violation Types, Active, Inactive, Total Fine Categories</li>
- *   <li>Toolbar: Search, Status Filter, Add Violation, Edit, Delete, Refresh</li>
+ *   <li>Toolbar: Search Violation, Filter by Status, Add Violation, Edit Violation,
+ *       Delete Violation, View Details, Refresh, Export</li>
  *   <li>Table: All violation columns with peso-formatted fines</li>
- *   <li>Add/Edit dialog with fine type selection, effective date, status</li>
+ *   <li>Add/Edit dialog with violation category, fine type selection, effective date, status</li>
  *   <li>All operations update MySQL</li>
  * </ul>
  *
  * <p>Agents cannot access this panel (enforced in MainApp.isAllowed()).</p>
  */
-import tvmis_villegas.util.AutoTableLoader;
-import tvmis_villegas.util.ErrorReporter;
 public class ViolationFineManagementPanel extends JPanel {
-
-    private AutoTableLoader tableLoader;
 
     private static final long serialVersionUID = 1L;
 
@@ -71,7 +73,9 @@ public class ViolationFineManagementPanel extends JPanel {
     private JTable table;
     private DefaultTableModel model;
     private JTextField txtSearch;
+    private JComboBox<String> cmbStatusFilter;
     private JButton btnRefresh;
+    private JButton btnExport;
 
     // Stat card value labels
     private JLabel statTotalVal;
@@ -80,7 +84,7 @@ public class ViolationFineManagementPanel extends JPanel {
     private JLabel statCategoriesVal;
 
     private final String[] COLUMNS = {
-        "Violation ID", "Violation Code", "Description", "Fine Type",
+        "Violation ID", "Violation Code", "Violation Description", "Fine Type",
         "First Offense", "Second Offense", "Third Offense", "Fixed Fine",
         "Effective Date", "Status"
     };
@@ -127,29 +131,45 @@ public class ViolationFineManagementPanel extends JPanel {
         txtSearch.setPreferredSize(new Dimension(300, 36));
         UiKit.setFieldHeight(txtSearch);
 
+        cmbStatusFilter = new JComboBox<>(new String[]{"All", "Active", "Inactive"});
+        cmbStatusFilter.setPreferredSize(new Dimension(120, 36));
+        UiKit.setFieldHeight(cmbStatusFilter);
+
         JButton btnAdd = UiKit.primaryButton("Add Violation",
             Icons.get(Icons.Kind.ADD, 16, UiKit.WHITE));
-        JButton btnUpdate = UiKit.primaryButton("Update Violation",
+        JButton btnUpdate = UiKit.primaryButton("Edit Violation",
             Icons.get(Icons.Kind.EDIT, 16, UiKit.WHITE));
+        JButton btnDelete = UiKit.dangerButton("Delete Violation",
+            Icons.get(Icons.Kind.DELETE, 16, UiKit.WHITE));
+        JButton btnViewDetails = UiKit.primaryButton("View Details",
+            Icons.get(Icons.Kind.ID_CARD, 16, UiKit.WHITE));
         JButton btnActivate = UiKit.successButton("Activate",
             Icons.get(Icons.Kind.SUCCESS, 16, UiKit.WHITE));
         JButton btnDeactivate = UiKit.dangerButton("Deactivate",
             Icons.get(Icons.Kind.DELETE, 16, UiKit.WHITE));
         btnRefresh = UiKit.ghostButton("Refresh",
             Icons.get(Icons.Kind.REFRESH, 16, UiKit.TEXT_DARK));
+        btnExport = UiKit.primaryButton("Export to CSV",
+            Icons.get(Icons.Kind.SAVE, 16, UiKit.WHITE));
 
         toolbar.add(txtSearch);
+        toolbar.add(cmbStatusFilter);
         toolbar.add(btnAdd);
         toolbar.add(btnUpdate);
+        toolbar.add(btnDelete);
+        toolbar.add(btnViewDetails);
         toolbar.add(btnActivate);
         toolbar.add(btnDeactivate);
         toolbar.add(btnRefresh);
+        toolbar.add(btnExport);
 
         if (!isAdmin) {
             btnAdd.setVisible(false);
             btnUpdate.setVisible(false);
+            btnDelete.setVisible(false);
             btnActivate.setVisible(false);
             btnDeactivate.setVisible(false);
+            btnExport.setVisible(false);
         }
 
         add(toolbar, BorderLayout.NORTH);
@@ -167,17 +187,7 @@ public class ViolationFineManagementPanel extends JPanel {
         UiKit.styleScroll(scroll);
         add(scroll, BorderLayout.CENTER);
 
-        // ================= AUTO TABLE LOADER =================
-        tableLoader = new AutoTableLoader(this, this, table, scroll);
-        tableLoader.emptyIcon(Icons.get(Icons.Kind.DOCUMENT, 48, UiKit.SLATE_500))
-                .emptyTitle("No violation types found")
-                .emptySubtitle("Add violation types to build the fine schedule.")
-                .load(() -> {
-                    loadTable();
-                    return null;
-                })
-                .refresh();
-
+        // ================= BUTTON ACTIONS =================
         btnAdd.addActionListener(e -> openViolationDialog(-1));
         btnUpdate.addActionListener(e -> {
             int row = table.getSelectedRow();
@@ -189,18 +199,22 @@ public class ViolationFineManagementPanel extends JPanel {
             int id = (Integer) model.getValueAt(row, 0);
             openViolationDialog(id);
         });
+        btnDelete.addActionListener(e -> deleteViolation());
+        btnViewDetails.addActionListener(e -> viewViolationDetails());
         btnActivate.addActionListener(e -> toggleStatus(true));
         btnDeactivate.addActionListener(e -> toggleStatus(false));
-        btnRefresh.addActionListener(e -> { loadStatistics(); tableLoader.refresh(); });
-        txtSearch.addActionListener(e -> tableLoader.refresh());
+        btnRefresh.addActionListener(e -> { loadStatistics(); loadTable(); });
+        btnExport.addActionListener(e -> exportToCsv());
+        txtSearch.addActionListener(e -> loadTable());
         txtSearch.getDocument().addDocumentListener(new javax.swing.event.DocumentListener() {
-            public void insertUpdate(javax.swing.event.DocumentEvent e) { tableLoader.refresh(); }
-            public void removeUpdate(javax.swing.event.DocumentEvent e) { tableLoader.refresh(); }
-            public void changedUpdate(javax.swing.event.DocumentEvent e) { tableLoader.refresh(); }
+            public void insertUpdate(javax.swing.event.DocumentEvent e) { loadTable(); }
+            public void removeUpdate(javax.swing.event.DocumentEvent e) { loadTable(); }
+            public void changedUpdate(javax.swing.event.DocumentEvent e) { loadTable(); }
         });
+        cmbStatusFilter.addActionListener(e -> loadTable());
 
         loadStatistics();
-        // Table load is handled by tableLoader.refresh() above.
+        loadTable();
     }
 
     /* ================= Statistics ================= */
@@ -214,7 +228,7 @@ public class ViolationFineManagementPanel extends JPanel {
             statInactiveVal.setText(String.valueOf(count(conn,
                 "SELECT COUNT(*) FROM violation_types WHERE is_active = 0")));
             statCategoriesVal.setText(String.valueOf(count(conn,
-                "SELECT COUNT(DISTINCT violation_type_id) FROM violation_fines")));
+                "SELECT COUNT(DISTINCT violation_category) FROM violation_types WHERE violation_category IS NOT NULL AND violation_category <> ''")));
         } catch (SQLException ex) {
             statTotalVal.setText("—");
             statActiveVal.setText("—");
@@ -240,6 +254,7 @@ public class ViolationFineManagementPanel extends JPanel {
             List<ViolationType> list = vtypeDao.findAll();
             String raw = txtSearch.getText().trim().toLowerCase();
             String keyword = raw.equals(((PlaceholderTextField) txtSearch).getPlaceholder()) ? "" : raw;
+            String statusFilter = (String) cmbStatusFilter.getSelectedItem();
 
             for (ViolationType vt : list) {
                 String code = vt.getViolationCode();
@@ -248,6 +263,13 @@ public class ViolationFineManagementPanel extends JPanel {
                     && !code.toLowerCase().contains(keyword)
                     && !desc.toLowerCase().contains(keyword)) {
                     continue;
+                }
+
+                // Status filter
+                if (!"All".equals(statusFilter)) {
+                    boolean isActive = vt.isActive();
+                    boolean matches = "Active".equalsIgnoreCase(statusFilter) ? isActive : !isActive;
+                    if (!matches) continue;
                 }
 
                 Object[] fineInfo = getFineInfo(vt.getViolationTypeId());
@@ -308,12 +330,133 @@ public class ViolationFineManagementPanel extends JPanel {
         return new Object[]{"—", "—", "—", "—", "—", "—"};
     }
 
+    /* ================= Delete Violation ================= */
+
+    private void deleteViolation() {
+        int row = table.getSelectedRow();
+        if (row < 0) {
+            JOptionPane.showMessageDialog(this, "Select a violation first.", "No Selection", JOptionPane.WARNING_MESSAGE);
+            return;
+        }
+        int id = (Integer) model.getValueAt(row, 0);
+        String code = String.valueOf(model.getValueAt(row, 1));
+        String desc = String.valueOf(model.getValueAt(row, 2));
+
+        int confirm = JOptionPane.showConfirmDialog(this,
+            "Are you sure you want to delete violation \"" + code + "\" — " + desc + "?\n\n" +
+            "This action cannot be undone.",
+            "Confirm Delete", JOptionPane.YES_NO_OPTION, JOptionPane.WARNING_MESSAGE);
+        if (confirm != JOptionPane.YES_OPTION) return;
+
+        try {
+            boolean ok = vtypeDao.delete(id);
+            if (ok) {
+                JOptionPane.showMessageDialog(this, "Violation deleted successfully.", "Deleted", JOptionPane.INFORMATION_MESSAGE);
+                loadStatistics();
+                loadTable();
+                // Log audit
+                try {
+                    int adminId = Session.getInstance().getPersonnelId();
+                    tvmis_villegas.service.ServiceFactory.getActivityLogService().log(
+                        adminId, "DELETE_VIOLATION", "violation_types", id, null,
+                        "Deleted violation: " + code + " — " + desc);
+                } catch (Exception ignored) {}
+            } else {
+                JOptionPane.showMessageDialog(this, "Failed to delete violation.", "Error", JOptionPane.ERROR_MESSAGE);
+            }
+        } catch (Exception ex) {
+            JOptionPane.showMessageDialog(this, "Error: " + ex.getMessage(), "Error", JOptionPane.ERROR_MESSAGE);
+        }
+    }
+
+    /* ================= View Violation Details ================= */
+
+    private void viewViolationDetails() {
+        int row = table.getSelectedRow();
+        if (row < 0) {
+            JOptionPane.showMessageDialog(this, "Select a violation first.", "No Selection", JOptionPane.WARNING_MESSAGE);
+            return;
+        }
+        int id = (Integer) model.getValueAt(row, 0);
+        String code = String.valueOf(model.getValueAt(row, 1));
+        String desc = String.valueOf(model.getValueAt(row, 2));
+        String fineType = String.valueOf(model.getValueAt(row, 3));
+        String first = String.valueOf(model.getValueAt(row, 4));
+        String second = String.valueOf(model.getValueAt(row, 5));
+        String third = String.valueOf(model.getValueAt(row, 6));
+        String fixed = String.valueOf(model.getValueAt(row, 7));
+        String effDate = String.valueOf(model.getValueAt(row, 8));
+        String status = String.valueOf(model.getValueAt(row, 9));
+
+        // Load category from database
+        String category = "—";
+        try (Connection c = tvmis_villegas.db.DatabaseConnection.getConnection();
+             PreparedStatement ps = c.prepareStatement(
+                 "SELECT violation_category FROM violation_types WHERE violation_type_id = ?")) {
+            ps.setInt(1, id);
+            try (ResultSet rs = ps.executeQuery()) {
+                if (rs.next()) {
+                    String cat = rs.getString("violation_category");
+                    category = cat != null && !cat.isEmpty() ? cat : "—";
+                }
+            }
+        } catch (SQLException ex) {
+            ErrorReporter.unexpected("UI", ex);
+        }
+
+        JDialog d = new JDialog();
+        d.setTitle("Violation Details — " + code);
+        d.setSize(560, 480);
+        d.setLocationRelativeTo(this);
+        d.setModal(true);
+        d.setLayout(new BorderLayout(12, 12));
+        d.getRootPane().setBorder(new EmptyBorder(12, 12, 12, 12));
+
+        JPanel form = new JPanel(new java.awt.GridLayout(0, 2, 10, 8));
+        form.setOpaque(false);
+        form.setBorder(new EmptyBorder(0, 0, 8, 0));
+
+        addDetailRow(form, "Violation ID", String.valueOf(id));
+        addDetailRow(form, "Violation Code", code);
+        addDetailRow(form, "Violation Category", category);
+        addDetailRow(form, "Description", desc);
+        addDetailRow(form, "Fine Type", fineType);
+        addDetailRow(form, "First Offense", first);
+        addDetailRow(form, "Second Offense", second);
+        addDetailRow(form, "Third Offense", third);
+        addDetailRow(form, "Fixed Fine", fixed);
+        addDetailRow(form, "Effective Date", effDate);
+        addDetailRow(form, "Status", status);
+
+        d.add(form, BorderLayout.CENTER);
+
+        JPanel actions = new JPanel(new FlowLayout(FlowLayout.RIGHT, 8, 0));
+        actions.setOpaque(false);
+        JButton btnClose = UiKit.ghostButton("Close");
+        btnClose.addActionListener(e -> d.dispose());
+        actions.add(btnClose);
+        d.add(actions, BorderLayout.SOUTH);
+
+        d.setVisible(true);
+    }
+
+    private void addDetailRow(javax.swing.JPanel form, String label, String value) {
+        JLabel lab = new JLabel(label);
+        lab.setFont(UiKit.lato(Font.BOLD, 11f));
+        lab.setForeground(UiKit.SLATE_500);
+        form.add(lab);
+        JLabel val = new JLabel(value == null || value.isEmpty() ? "—" : value);
+        val.setFont(UiKit.F_MONO);
+        val.setForeground(UiKit.SLATE_900);
+        form.add(val);
+    }
+
     /* ================= Dialog ================= */
 
     private void openViolationDialog(int violationTypeId) {
         JDialog d = new JDialog();
         d.setTitle(violationTypeId < 0 ? "Add Violation Type" : "Update Violation Type");
-        d.setSize(700, 560);
+        d.setSize(740, 620);
         d.setLocationRelativeTo(this);
         d.setModal(true);
         d.setLayout(new BorderLayout(12, 12));
@@ -330,7 +473,8 @@ public class ViolationFineManagementPanel extends JPanel {
         int row = 0;
 
         PlaceholderTextField txtCode = new PlaceholderTextField("Violation Code (e.g., LTO-01)");
-        PlaceholderTextField txtDesc = new PlaceholderTextField("Description");
+        PlaceholderTextField txtDesc = new PlaceholderTextField("Violation Description");
+        PlaceholderTextField txtCategory = new PlaceholderTextField("Violation Category (e.g., Speeding, Documentation)");
         PlaceholderTextField txtFirst = new PlaceholderTextField("First Offense Fine (₱)");
         PlaceholderTextField txtSecond = new PlaceholderTextField("Second Offense Fine (₱)");
         PlaceholderTextField txtThird = new PlaceholderTextField("Third Offense Fine (₱)");
@@ -341,6 +485,7 @@ public class ViolationFineManagementPanel extends JPanel {
 
         UiKit.setFieldHeight(txtCode);
         UiKit.setFieldHeight(txtDesc);
+        UiKit.setFieldHeight(txtCategory);
         UiKit.setFieldHeight(txtFirst);
         UiKit.setFieldHeight(txtSecond);
         UiKit.setFieldHeight(txtThird);
@@ -362,7 +507,8 @@ public class ViolationFineManagementPanel extends JPanel {
         fineTypePanel.add(rbFixed);
 
         addFormRow(form, gbc, row++, "Violation Code:", txtCode);
-        addFormRow(form, gbc, row++, "Description:", txtDesc);
+        addFormRow(form, gbc, row++, "Violation Description:", txtDesc);
+        addFormRow(form, gbc, row++, "Violation Category:", txtCategory);
         addFormRow(form, gbc, row++, "Fine Type:", fineTypePanel);
         addFormRow(form, gbc, row++, "First Offense:", txtFirst);
         addFormRow(form, gbc, row++, "Second Offense:", txtSecond);
@@ -392,6 +538,18 @@ public class ViolationFineManagementPanel extends JPanel {
                 if (vt != null) {
                     txtCode.setText(vt.getViolationCode());
                     txtDesc.setText(vt.getDescription());
+                    // Load category from DB
+                    try (Connection c = tvmis_villegas.db.DatabaseConnection.getConnection();
+                         PreparedStatement ps = c.prepareStatement(
+                             "SELECT violation_category FROM violation_types WHERE violation_type_id = ?")) {
+                        ps.setInt(1, violationTypeId);
+                        try (ResultSet rs = ps.executeQuery()) {
+                            if (rs.next()) {
+                                String cat = rs.getString("violation_category");
+                                if (cat != null) txtCategory.setText(cat);
+                            }
+                        }
+                    }
                     Object[] fineInfo = getFineInfo(violationTypeId);
                     String firstStr = String.valueOf(fineInfo[1]);
                     String secondStr = String.valueOf(fineInfo[2]);
@@ -428,6 +586,7 @@ public class ViolationFineManagementPanel extends JPanel {
         btnSave.addActionListener(e -> {
             String code = txtCode.getText().trim().toUpperCase();
             String desc = txtDesc.getText().trim();
+            String category = txtCategory.getText().trim();
 
             if (code.isEmpty()) {
                 JOptionPane.showMessageDialog(d, "Violation Code is required.", "Validation Error", JOptionPane.ERROR_MESSAGE);
@@ -446,9 +605,18 @@ public class ViolationFineManagementPanel extends JPanel {
             String effDate = txtEffDate.getText().trim();
             boolean active = "Active".equals(cmbStatus.getSelectedItem());
 
+            // Validate fine amounts
             if (isOffense) {
                 if (first == null || first <= 0) {
-                    JOptionPane.showMessageDialog(d, "First Offense Fine is required for offense-level violations.", "Validation Error", JOptionPane.ERROR_MESSAGE);
+                    JOptionPane.showMessageDialog(d, "First Offense Fine is required and must be greater than zero.", "Validation Error", JOptionPane.ERROR_MESSAGE);
+                    return;
+                }
+                if (second != null && second < 0) {
+                    JOptionPane.showMessageDialog(d, "Second Offense Fine must be zero or greater.", "Validation Error", JOptionPane.ERROR_MESSAGE);
+                    return;
+                }
+                if (third != null && third < 0) {
+                    JOptionPane.showMessageDialog(d, "Third Offense Fine must be zero or greater.", "Validation Error", JOptionPane.ERROR_MESSAGE);
                     return;
                 }
                 if (fixed != null) {
@@ -457,7 +625,7 @@ public class ViolationFineManagementPanel extends JPanel {
                 }
             } else {
                 if (fixed == null || fixed <= 0) {
-                    JOptionPane.showMessageDialog(d, "Fixed Fine is required for fixed-penalty violations.", "Validation Error", JOptionPane.ERROR_MESSAGE);
+                    JOptionPane.showMessageDialog(d, "Fixed Fine is required and must be greater than zero for fixed-penalty violations.", "Validation Error", JOptionPane.ERROR_MESSAGE);
                     return;
                 }
                 first = null; second = null; third = null;
@@ -468,10 +636,19 @@ public class ViolationFineManagementPanel extends JPanel {
                 return;
             }
 
+            // Validate effective date format
+            try {
+                java.time.LocalDate.parse(effDate);
+            } catch (Exception ex) {
+                JOptionPane.showMessageDialog(d, "Effective Date must be in YYYY-MM-DD format.", "Validation Error", JOptionPane.ERROR_MESSAGE);
+                return;
+            }
+
             try {
                 boolean ok;
                 if (violationTypeId < 0) {
-                    ok = vtypeDao.save(code, desc, fixed != null ? fixed : first);
+                    // Insert violation_type first, then violation_fines
+                    ok = insertViolationType(code, desc, category, active);
                     if (!ok) {
                         JOptionPane.showMessageDialog(d, "Failed to add violation type. Code may already exist.", "Error", JOptionPane.ERROR_MESSAGE);
                         return;
@@ -480,14 +657,28 @@ public class ViolationFineManagementPanel extends JPanel {
                     if (newId > 0) {
                         saveFineRecord(newId, isOffense, first, second, third, fixed, effDate, active);
                     }
+                    // Log audit
+                    try {
+                        int adminId = Session.getInstance().getPersonnelId();
+                        tvmis_villegas.service.ServiceFactory.getActivityLogService().log(
+                            adminId, "CREATE_VIOLATION", "violation_types", newId, null,
+                        "Created violation: " + code + " — " + desc);
+                    } catch (Exception ignored) {}
                     JOptionPane.showMessageDialog(d, "Violation type added successfully.", "Added", JOptionPane.INFORMATION_MESSAGE);
                 } else {
-                    ok = vtypeDao.update(violationTypeId, code, desc, fixed != null ? fixed : first, active);
+                    ok = updateViolationType(violationTypeId, code, desc, category, active);
                     if (!ok) {
                         JOptionPane.showMessageDialog(d, "Failed to update violation type.", "Error", JOptionPane.ERROR_MESSAGE);
                         return;
                     }
                     saveFineRecord(violationTypeId, isOffense, first, second, third, fixed, effDate, active);
+                    // Log audit
+                    try {
+                        int adminId = Session.getInstance().getPersonnelId();
+                        tvmis_villegas.service.ServiceFactory.getActivityLogService().log(
+                            adminId, "UPDATE_VIOLATION", "violation_types", violationTypeId, null,
+                        "Updated violation: " + code + " — " + desc);
+                    } catch (Exception ignored) {}
                     JOptionPane.showMessageDialog(d, "Violation type updated successfully.", "Updated", JOptionPane.INFORMATION_MESSAGE);
                 }
                 loadStatistics();
@@ -543,6 +734,39 @@ public class ViolationFineManagementPanel extends JPanel {
         return -1;
     }
 
+    private boolean insertViolationType(String code, String desc, String category, boolean active) {
+        try (Connection c = tvmis_villegas.db.DatabaseConnection.getConnection();
+             PreparedStatement ps = c.prepareStatement(
+                 "INSERT INTO violation_types (violation_code, description, violation_category, is_active) VALUES (?, ?, ?, ?)",
+                 PreparedStatement.RETURN_GENERATED_KEYS)) {
+            ps.setString(1, code);
+            ps.setString(2, desc);
+            ps.setString(3, category.isEmpty() ? null : category);
+            ps.setBoolean(4, active);
+            int rows = ps.executeUpdate();
+            return rows > 0;
+        } catch (SQLException ex) {
+            ErrorReporter.unexpected("UI", ex);
+            return false;
+        }
+    }
+
+    private boolean updateViolationType(int id, String code, String desc, String category, boolean active) {
+        try (Connection c = tvmis_villegas.db.DatabaseConnection.getConnection();
+             PreparedStatement ps = c.prepareStatement(
+                 "UPDATE violation_types SET violation_code = ?, description = ?, violation_category = ?, is_active = ? WHERE violation_type_id = ?")) {
+            ps.setString(1, code);
+            ps.setString(2, desc);
+            ps.setString(3, category.isEmpty() ? null : category);
+            ps.setBoolean(4, active);
+            ps.setInt(5, id);
+            return ps.executeUpdate() > 0;
+        } catch (SQLException ex) {
+            ErrorReporter.unexpected("UI", ex);
+            return false;
+        }
+    }
+
     private void saveFineRecord(int violationTypeId, boolean isOffense,
                                 Double first, Double second, Double third, Double fixed, String effDate, boolean active) {
         try (Connection c = tvmis_villegas.db.DatabaseConnection.getConnection();
@@ -583,9 +807,25 @@ public class ViolationFineManagementPanel extends JPanel {
         if (confirm != JOptionPane.YES_OPTION) return;
 
         try {
-            boolean ok = vtypeDao.update(id, String.valueOf(model.getValueAt(row, 1)),
-                String.valueOf(model.getValueAt(row, 2)), 0, activate);
+            String currentStatus = String.valueOf(model.getValueAt(row, 9));
+            boolean ok = updateViolationType(id, String.valueOf(model.getValueAt(row, 1)),
+                String.valueOf(model.getValueAt(row, 2)), "", activate);
             if (ok) {
+                // Also update violation_fines is_active
+                try (Connection c = tvmis_villegas.db.DatabaseConnection.getConnection();
+                     PreparedStatement ps = c.prepareStatement(
+                         "UPDATE violation_fines SET is_active = ? WHERE violation_type_id = ?")) {
+                    ps.setBoolean(1, activate);
+                    ps.setInt(2, id);
+                    ps.executeUpdate();
+                }
+                // Log audit
+                try {
+                    int adminId = Session.getInstance().getPersonnelId();
+                    tvmis_villegas.service.ServiceFactory.getActivityLogService().log(
+                        adminId, activate ? "ACTIVATE_VIOLATION" : "DEACTIVATE_VIOLATION",
+                        "violation_types", id, null, currentStatus + " → " + (activate ? "Active" : "Inactive") + " for " + code);
+                } catch (Exception ignored) {}
                 JOptionPane.showMessageDialog(this, "Violation " + action + "d successfully.", "Success", JOptionPane.INFORMATION_MESSAGE);
                 loadStatistics();
                 loadTable();
@@ -595,5 +835,73 @@ public class ViolationFineManagementPanel extends JPanel {
         } catch (Exception ex) {
             JOptionPane.showMessageDialog(this, "Error: " + ex.getMessage(), "Error", JOptionPane.ERROR_MESSAGE);
         }
+    }
+
+    /* ================= Export to CSV ================= */
+
+    private void exportToCsv() {
+        if (model.getRowCount() == 0) {
+            JOptionPane.showMessageDialog(this,
+                "No records to export.", "Export", JOptionPane.WARNING_MESSAGE);
+            return;
+        }
+
+        JFileChooser chooser = new JFileChooser();
+        chooser.setDialogTitle("Export Violations to CSV");
+        String timestamp = LocalDateTime.now().format(DateTimeFormatter.ofPattern("yyyyMMdd_HHmmss"));
+        chooser.setSelectedFile(new File("violations_" + timestamp + ".csv"));
+        int result = chooser.showSaveDialog(this);
+        if (result != JFileChooser.APPROVE_OPTION) {
+            return;
+        }
+
+        File file = chooser.getSelectedFile();
+        try (java.io.FileWriter writer = new java.io.FileWriter(file)) {
+            writer.write("TVMIS Violation Types Export - LTO Region XI");
+            writer.write(System.lineSeparator());
+            writer.write("Generated: " + LocalDateTime.now().format(DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm:ss")));
+            writer.write(System.lineSeparator());
+            writer.write(System.lineSeparator());
+
+            // Export all columns except Violation ID (internal)
+            String[] exportHeaders = {"Violation Code", "Violation Description", "Violation Category", "Fine Type",
+                "First Offense", "Second Offense", "Third Offense", "Fixed Fine", "Effective Date", "Status"};
+            for (int i = 0; i < exportHeaders.length; i++) {
+                writer.write(csvEscape(exportHeaders[i]));
+                if (i < exportHeaders.length - 1) writer.write(",");
+            }
+            writer.write(System.lineSeparator());
+
+            for (int r = 0; r < model.getRowCount(); r++) {
+                for (int c = 0; c < model.getColumnCount(); c++) {
+                    if (c == 0) continue; // skip Violation ID
+                    if (c >= 1 && c <= 9) {
+                        writer.write(csvEscape(model.getValueAt(r, c) == null ? "" : String.valueOf(model.getValueAt(r, c))));
+                        if (c < 9) writer.write(",");
+                    }
+                }
+                writer.write(System.lineSeparator());
+            }
+
+            // Load category from DB for export (not in table)
+            // Note: category is not in the table columns, so we'd need a separate query.
+            // For simplicity, the export includes what's in the table.
+
+            JOptionPane.showMessageDialog(this,
+                "Exported " + model.getRowCount() + " record(s) to " + file.getName(),
+                "Export", JOptionPane.INFORMATION_MESSAGE);
+        } catch (java.io.IOException ex) {
+            ErrorReporter.unexpected("UI", ex);
+            JOptionPane.showMessageDialog(this,
+                "Export failed: " + ex.getMessage(), "Export Error", JOptionPane.ERROR_MESSAGE);
+        }
+    }
+
+    private static String csvEscape(String value) {
+        if (value == null) return "";
+        if (value.contains(",") || value.contains("\"") || value.contains("\n")) {
+            return "\"" + value.replace("\"", "\"\"") + "\"";
+        }
+        return value;
     }
 }

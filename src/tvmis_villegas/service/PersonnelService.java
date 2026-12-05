@@ -17,10 +17,27 @@ public interface PersonnelService {
     List<Personnel> findAll(int offset, int pageSize, String keyword, String status);
 
     /**
+     * Loads a paginated page of personnel with optional region and district filters.
+     */
+    List<Personnel> findAll(int offset, int pageSize, String keyword, String status,
+                            String region, String district);
+
+    /**
      * Returns the total count of personnel matching the search/filter criteria.
      */
     int count(String keyword, String status);
 
+    /**
+     * Returns the total count including region and district filters.
+     */
+    int count(String keyword, String status, String region, String district);
+
     boolean save(Personnel personnel);
     boolean update(Personnel personnel);
+
+    /**
+     * Permanently deletes a personnel record and all related rows.
+     * Returns false if deletion is not permitted (e.g. has violation records).
+     */
+    boolean hardDelete(int id);
 }

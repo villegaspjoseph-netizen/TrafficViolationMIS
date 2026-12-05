@@ -10,4 +10,5 @@ public interface ViolationTypeDao {
     double getFineAmount(int violationTypeId);
     boolean save(ViolationType violationType);
     boolean update(ViolationType violationType);
+    boolean delete(int id);
 }

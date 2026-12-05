@@ -27,8 +27,8 @@ public class PersonnelDaoImpl extends GenericDao<Personnel, Integer> implements 
 
     /**
      * Base SELECT joining all tables needed for the personnel grid. Every
-     * column used by {@link PersonnelManagementPanel} is projected here so the
-     * UI never issues per-row enrichment queries.
+     * column used by {@link tvmis_villegas.ui.PersonnelManagementPanel} is
+     * projected here so the UI never issues per-row enrichment queries.
      */
     private static final String BASE_SELECT =
         "SELECT p.personnel_id, p.full_name, p.contact_number, p.address, p.position, " +
@@ -53,12 +53,11 @@ public class PersonnelDaoImpl extends GenericDao<Personnel, Integer> implements 
      * username, and position; and optional account-status filter derived from
      * user_accounts.account_status with legacy users.is_active fallback.
      */
-    private static final String WHERE_FRAGMENT =
-        "WHERE 1=1 ";
+    private static final String WHERE_FRAGMENT = "WHERE 1=1 ";
 
     @Override
     public List<Personnel> findAll() {
-        return findAll(0, Integer.MAX_VALUE, null, null);
+        return findAll(0, Integer.MAX_VALUE, null, null, null, null);
     }
 
     /**
@@ -72,9 +71,18 @@ public class PersonnelDaoImpl extends GenericDao<Personnel, Integer> implements 
      *                 (PENDING, ACTIVE, INACTIVE, REJECTED, SUSPENDED);
      *                 null or "All" = no filter
      */
-    @Override
     public List<Personnel> findAll(int offset, int pageSize,
                                    String keyword, String status) {
+        return findAll(offset, pageSize, keyword, status, null, null);
+    }
+
+    /**
+     * Loads a page of personnel with optional region and district filters.
+     */
+    @Override
+    public List<Personnel> findAll(int offset, int pageSize,
+                                   String keyword, String status,
+                                   String region, String district) {
         List<Personnel> list = new ArrayList<>();
         StringBuilder sql = new StringBuilder(BASE_SELECT);
         List<Object> params = new ArrayList<>();
@@ -97,16 +105,24 @@ public class PersonnelDaoImpl extends GenericDao<Personnel, Integer> implements 
                 sql.append("AND ua.account_status = ? ");
                 params.add(status.toUpperCase());
             } else if ("ACTIVE".equalsIgnoreCase(status)) {
-                // ACTIVE means user_accounts.account_status = 'ACTIVE', OR
-                // legacy users with no user_accounts row and is_active = 1
                 sql.append("AND (ua.account_status = 'ACTIVE' ")
                    .append("OR (ua.account_id IS NULL AND u.is_active = 1)) ");
             } else if ("INACTIVE".equalsIgnoreCase(status)) {
-                // INACTIVE means user_accounts.account_status = 'INACTIVE', OR
-                // legacy users with no user_accounts row and is_active = 0
                 sql.append("AND (ua.account_status = 'INACTIVE' ")
                    .append("OR (ua.account_id IS NULL AND u.is_active = 0)) ");
             }
+        }
+
+        // Region filter
+        if (region != null && !"All".equalsIgnoreCase(region)) {
+            sql.append("AND r.region_name = ? ");
+            params.add(region);
+        }
+
+        // District filter
+        if (district != null && !"All".equalsIgnoreCase(district)) {
+            sql.append("AND o.district = ? ");
+            params.add(district);
         }
 
         sql.append("ORDER BY p.personnel_id DESC ");
@@ -137,6 +153,14 @@ public class PersonnelDaoImpl extends GenericDao<Personnel, Integer> implements 
      * pagination page-count calculation.
      */
     public int count(String keyword, String status) {
+        return count(keyword, status, null, null);
+    }
+
+    /**
+     * Returns the total count including region and district filters.
+     */
+    @Override
+    public int count(String keyword, String status, String region, String district) {
         StringBuilder sql = new StringBuilder(
             "SELECT COUNT(*) FROM personnel p " +
             "LEFT JOIN employees e ON e.personnel_id = p.personnel_id " +
@@ -171,6 +195,16 @@ public class PersonnelDaoImpl extends GenericDao<Personnel, Integer> implements 
             }
         }
 
+        if (region != null && !"All".equalsIgnoreCase(region)) {
+            sql.append("AND r.region_name = ? ");
+            params.add(region);
+        }
+
+        if (district != null && !"All".equalsIgnoreCase(district)) {
+            sql.append("AND o.district = ? ");
+            params.add(district);
+        }
+
         try (Connection conn = conn();
              PreparedStatement ps = conn.prepareStatement(sql.toString())) {
             int i = 1;
@@ -188,7 +222,7 @@ public class PersonnelDaoImpl extends GenericDao<Personnel, Integer> implements 
 
     @Override
     public Personnel findById(Integer id) {
-        List<Personnel> list = findAll(0, 1, null, null);
+        List<Personnel> list = findAll(0, 1, null, null, null, null);
         for (Personnel p : list) {
             if (p.getPersonnelId() == id) return p;
         }
@@ -197,7 +231,7 @@ public class PersonnelDaoImpl extends GenericDao<Personnel, Integer> implements 
 
     @Override
     public List<Personnel> search(String keyword) {
-        return findAll(0, Integer.MAX_VALUE, keyword, null);
+        return findAll(0, Integer.MAX_VALUE, keyword, null, null, null);
     }
 
     @Override
@@ -261,12 +295,6 @@ public class PersonnelDaoImpl extends GenericDao<Personnel, Integer> implements 
      * {@code user_accounts.account_status = 'INACTIVE'} (preferred over the
      * legacy {@code users.is_active = 0} flip). Falls back to the legacy flag
      * when no {@code user_accounts} row exists for the personnel.
-     *
-     * <p>Route suspensions/reactivations through
-     * {@link tvmis_villegas.region.RegionXiService#suspend} /
-     * {@link tvmis_villegas.region.RegionXiService#reactivate} instead when
-     * you need the full SUSPENDED semantics with {@code suspended_at} and
-     * {@code suspended_by} audit columns.</p>
      */
     @Override
     public boolean delete(Integer id) {
@@ -294,6 +322,111 @@ public class PersonnelDaoImpl extends GenericDao<Personnel, Integer> implements 
         } catch (SQLException e) {
             ErrorReporter.sql("DAO", e);
             return false;
+        }
+    }
+
+    /**
+     * Permanently deletes a personnel record and all related rows in a single
+     * transaction. Order of deletion respects foreign key constraints:
+     * user_accounts → users → employees → personnel.
+     *
+     * <p>Refuses to delete if the personnel has violation/apprehension records.</p>
+     */
+    @Override
+    public boolean hardDelete(Integer id) {
+        Connection conn = null;
+        boolean autoCommit = true;
+        try {
+            conn = conn();
+            autoCommit = conn.getAutoCommit();
+            conn.setAutoCommit(false);
+
+            // Guard: refuse if this personnel has violation records
+            try (PreparedStatement ps = conn.prepareStatement(
+                    "SELECT COUNT(*) FROM violations WHERE personnel_id = ?")) {
+                ps.setInt(1, id);
+                try (ResultSet rs = ps.executeQuery()) {
+                    if (rs.next() && rs.getInt(1) > 0) {
+                        conn.rollback();
+                        return false;
+                    }
+                }
+            }
+
+            // Get linked user_id and employee_id before cascading deletes
+            Integer userId = null;
+            Integer employeeId = null;
+            try (PreparedStatement ps = conn.prepareStatement(
+                    "SELECT u.user_id, e.employee_id FROM personnel p " +
+                    "LEFT JOIN users u ON u.personnel_id = p.personnel_id " +
+                    "LEFT JOIN employees e ON e.personnel_id = p.personnel_id " +
+                    "WHERE p.personnel_id = ?")) {
+                ps.setInt(1, id);
+                try (ResultSet rs = ps.executeQuery()) {
+                    if (rs.next()) {
+                        if (!rs.wasNull()) userId = rs.getInt(1);
+                        if (!rs.wasNull()) employeeId = rs.getInt(2);
+                    }
+                }
+            }
+
+            // Delete user_accounts (references employee and user)
+            if (employeeId != null) {
+                try (PreparedStatement ps = conn.prepareStatement(
+                        "DELETE FROM user_accounts WHERE employee_id = ?")) {
+                    ps.setInt(1, employeeId);
+                    ps.executeUpdate();
+                }
+            }
+
+            // Delete users row
+            if (userId != null) {
+                try (PreparedStatement ps = conn.prepareStatement(
+                        "DELETE FROM users WHERE user_id = ?")) {
+                    ps.setInt(1, userId);
+                    ps.executeUpdate();
+                }
+            } else {
+                // Users without user_accounts but linked to personnel
+                try (PreparedStatement ps = conn.prepareStatement(
+                        "DELETE FROM users WHERE personnel_id = ?")) {
+                    ps.setInt(1, id);
+                    ps.executeUpdate();
+                }
+            }
+
+            // Delete employees row (personnel_id → SET NULL on activity_logs, but
+            // we delete the row directly here)
+            if (employeeId != null) {
+                try (PreparedStatement ps = conn.prepareStatement(
+                        "DELETE FROM employees WHERE employee_id = ?")) {
+                    ps.setInt(1, employeeId);
+                    ps.executeUpdate();
+                }
+            }
+
+            // Finally delete the personnel row
+            try (PreparedStatement ps = conn.prepareStatement(
+                    "DELETE FROM personnel WHERE personnel_id = ?")) {
+                ps.setInt(1, id);
+                int rows = ps.executeUpdate();
+                conn.commit();
+                return rows > 0;
+            }
+        } catch (SQLException e) {
+            rollbackQuietly(conn);
+            ErrorReporter.sql("DAO", e);
+            return false;
+        } finally {
+            if (conn != null) {
+                try { conn.setAutoCommit(autoCommit); } catch (SQLException ignored) {}
+            }
+        }
+    }
+
+    private void rollbackQuietly(Connection conn) {
+        if (conn != null) {
+            try { conn.rollback(); } catch (SQLException ignored) {}
         }
     }
 

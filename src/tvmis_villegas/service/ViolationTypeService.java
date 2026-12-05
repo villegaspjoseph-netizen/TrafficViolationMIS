@@ -11,4 +11,5 @@ public interface ViolationTypeService {
     boolean save(String violationCode, String description, double fineAmount);
     boolean update(int id, String violationCode, String description, double fineAmount,
                    boolean active);
+    boolean delete(int id);
 }

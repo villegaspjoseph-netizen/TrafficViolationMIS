@@ -42,4 +42,9 @@ public class ViolationTypeServiceImpl implements ViolationTypeService {
         vt.setActive(active);
         return dao.update(vt);
     }
+
+    @Override
+    public boolean delete(int id) {
+        return dao.delete(id);
+    }
 }

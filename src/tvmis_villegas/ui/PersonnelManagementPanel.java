@@ -42,6 +42,7 @@ import tvmis_villegas.service.ActivityLogService;
 import tvmis_villegas.service.PersonnelService;
 import tvmis_villegas.service.ServiceFactory;
 import tvmis_villegas.util.ErrorReporter;
+import tvmis_villegas.util.UiNotify;
 
 /**
  * Personnel Management — Administrator-only panel for managing LTO Region XI
@@ -284,6 +285,11 @@ public class PersonnelManagementPanel extends JPanel {
 
         loadStatistics();
         loadPage();
+
+        // Auto-refresh table every 60 seconds so personnel data stays current.
+        javax.swing.Timer autoRefresh = new javax.swing.Timer(60000, e -> loadPage());
+        autoRefresh.setRepeats(true);
+        autoRefresh.start();
     }
 
     /* ================= Helpers ================= */
@@ -361,6 +367,8 @@ public class PersonnelManagementPanel extends JPanel {
             protected void done() {
                 if (error != null) {
                     setErrorBanner("Database error: " + error, true);
+                    UiNotify.error(PersonnelManagementPanel.this,
+                            "Failed to load personnel: " + error, "Database Error");
                     return;
                 }
                 setErrorBanner(null, false);

@@ -15,6 +15,8 @@ import tvmis_villegas.model.Session;
 import tvmis_villegas.service.ServiceFactory;
 import tvmis_villegas.service.ArchiveService;
 import tvmis_villegas.service.ViolationService;
+import tvmis_villegas.ui.Icons;
+import tvmis_villegas.util.AutoTableLoader;
 import tvmis_villegas.util.ErrorReporter;
 
 public class ArchivesPanel extends JPanel {
@@ -25,6 +27,8 @@ public class ArchivesPanel extends JPanel {
     private DefaultTableModel model;
     private ArchiveService adao = ServiceFactory.getArchiveService();
     private ViolationService vdao = ServiceFactory.getViolationService();
+
+    private AutoTableLoader tableLoader;
 
     public ArchivesPanel() {
         if (!Session.getInstance().isAdministrator()) {
@@ -52,6 +56,17 @@ public class ArchivesPanel extends JPanel {
         UiKit.styleScroll(scroll);
         add(scroll, BorderLayout.CENTER);
 
+        // ================= AUTO TABLE LOADER =================
+        tableLoader = new AutoTableLoader(this, this, table, scroll);
+        tableLoader.emptyIcon(Icons.get(Icons.Kind.ARCHIVE, 48, UiKit.SLATE_500))
+                .emptyTitle("No archived records found")
+                .emptySubtitle("Archive violations from the Violations or Records panels.")
+                .load(() -> {
+                    loadTable();
+                    return null;
+                })
+                .refresh();
+
         JPanel btns = new JPanel(new java.awt.FlowLayout(java.awt.FlowLayout.RIGHT, 8, 0));
         btns.setBackground(UiKit.GRAY_BG);
         JButton btnArchive = UiKit.primaryButton("Archive Selected Violation");
@@ -62,11 +77,11 @@ public class ArchivesPanel extends JPanel {
         btns.add(btnRefresh);
         add(btns, BorderLayout.SOUTH);
 
-        loadTable();
+        // Table load is handled by tableLoader.refresh() above.
 
         btnArchive.addActionListener(e -> archiveSelected());
         btnRestore.addActionListener(e -> restoreSelected());
-        btnRefresh.addActionListener(e -> loadTable());
+        btnRefresh.addActionListener(e -> tableLoader.refresh());
     }
 
 

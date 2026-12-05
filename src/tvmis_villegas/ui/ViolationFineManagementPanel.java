@@ -56,8 +56,11 @@ import tvmis_villegas.util.ErrorReporter;
  *
  * <p>Agents cannot access this panel (enforced in MainApp.isAllowed()).</p>
  */
+import tvmis_villegas.util.AutoTableLoader;
 import tvmis_villegas.util.ErrorReporter;
 public class ViolationFineManagementPanel extends JPanel {
+
+    private AutoTableLoader tableLoader;
 
     private static final long serialVersionUID = 1L;
 
@@ -164,7 +167,17 @@ public class ViolationFineManagementPanel extends JPanel {
         UiKit.styleScroll(scroll);
         add(scroll, BorderLayout.CENTER);
 
-        // ================= BUTTON ACTIONS =================
+        // ================= AUTO TABLE LOADER =================
+        tableLoader = new AutoTableLoader(this, this, table, scroll);
+        tableLoader.emptyIcon(Icons.get(Icons.Kind.DOCUMENT, 48, UiKit.SLATE_500))
+                .emptyTitle("No violation types found")
+                .emptySubtitle("Add violation types to build the fine schedule.")
+                .load(() -> {
+                    loadTable();
+                    return null;
+                })
+                .refresh();
+
         btnAdd.addActionListener(e -> openViolationDialog(-1));
         btnUpdate.addActionListener(e -> {
             int row = table.getSelectedRow();
@@ -178,16 +191,16 @@ public class ViolationFineManagementPanel extends JPanel {
         });
         btnActivate.addActionListener(e -> toggleStatus(true));
         btnDeactivate.addActionListener(e -> toggleStatus(false));
-        btnRefresh.addActionListener(e -> { loadStatistics(); loadTable(); });
-        txtSearch.addActionListener(e -> loadTable());
+        btnRefresh.addActionListener(e -> { loadStatistics(); tableLoader.refresh(); });
+        txtSearch.addActionListener(e -> tableLoader.refresh());
         txtSearch.getDocument().addDocumentListener(new javax.swing.event.DocumentListener() {
-            public void insertUpdate(javax.swing.event.DocumentEvent e) { loadTable(); }
-            public void removeUpdate(javax.swing.event.DocumentEvent e) { loadTable(); }
-            public void changedUpdate(javax.swing.event.DocumentEvent e) { loadTable(); }
+            public void insertUpdate(javax.swing.event.DocumentEvent e) { tableLoader.refresh(); }
+            public void removeUpdate(javax.swing.event.DocumentEvent e) { tableLoader.refresh(); }
+            public void changedUpdate(javax.swing.event.DocumentEvent e) { tableLoader.refresh(); }
         });
 
         loadStatistics();
-        loadTable();
+        // Table load is handled by tableLoader.refresh() above.
     }
 
     /* ================= Statistics ================= */

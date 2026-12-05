@@ -32,6 +32,8 @@ import tvmis_villegas.model.ActivityLog;
 import tvmis_villegas.model.Session;
 import tvmis_villegas.service.ActivityLogService;
 import tvmis_villegas.service.ServiceFactory;
+import tvmis_villegas.ui.Icons;
+import tvmis_villegas.util.AutoTableLoader;
 import tvmis_villegas.util.ErrorReporter;
 
 /**
@@ -58,6 +60,8 @@ public class AuditLogsPanel extends JPanel {
 
     private JTable table;
     private DefaultTableModel model;
+
+    private AutoTableLoader tableLoader;
     private JTextField txtSearch;
     private JComboBox<String> cmbPersonnel;
     private JComboBox<String> cmbActivityType;
@@ -164,21 +168,32 @@ public class AuditLogsPanel extends JPanel {
         UiKit.styleScroll(scroll);
         add(scroll, BorderLayout.CENTER);
 
+        // ================= AUTO TABLE LOADER =================
+        tableLoader = new AutoTableLoader(this, this, table, scroll);
+        tableLoader.emptyIcon(Icons.get(Icons.Kind.ARCHIVE, 48, UiKit.SLATE_500))
+                .emptyTitle("No audit records found")
+                .emptySubtitle("Activity logs will appear here as users perform actions.")
+                .load(() -> {
+                    loadTable();
+                    return null;
+                })
+                .refresh();
+
         // ================= BUTTON ACTIONS =================
-        btnRefresh.addActionListener(e -> { loadStatistics(); loadTable(); });
+        btnRefresh.addActionListener(e -> { loadStatistics(); tableLoader.refresh(); });
         btnExport.addActionListener(e -> exportToCsv());
         btnViewDetails.addActionListener(e -> viewDetails());
-        txtSearch.addActionListener(e -> loadTable());
-        cmbPersonnel.addActionListener(e -> loadTable());
-        cmbActivityType.addActionListener(e -> loadTable());
+        txtSearch.addActionListener(e -> tableLoader.refresh());
+        cmbPersonnel.addActionListener(e -> tableLoader.refresh());
+        cmbActivityType.addActionListener(e -> tableLoader.refresh());
         txtSearch.getDocument().addDocumentListener(new javax.swing.event.DocumentListener() {
-            public void insertUpdate(javax.swing.event.DocumentEvent e) { loadTable(); }
-            public void removeUpdate(javax.swing.event.DocumentEvent e) { loadTable(); }
-            public void changedUpdate(javax.swing.event.DocumentEvent e) { loadTable(); }
+            public void insertUpdate(javax.swing.event.DocumentEvent e) { tableLoader.refresh(); }
+            public void removeUpdate(javax.swing.event.DocumentEvent e) { tableLoader.refresh(); }
+            public void changedUpdate(javax.swing.event.DocumentEvent e) { tableLoader.refresh(); }
         });
 
         loadStatistics();
-        loadTable();
+        // Table load is handled by tableLoader.refresh() above.
     }
 
     /* ================= Statistics ================= */

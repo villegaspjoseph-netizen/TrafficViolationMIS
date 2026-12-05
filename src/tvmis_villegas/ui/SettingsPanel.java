@@ -20,6 +20,8 @@ import tvmis_villegas.region.RegistrationResult;
 import tvmis_villegas.service.ServiceFactory;
 import tvmis_villegas.service.UserService;
 import tvmis_villegas.ui.Icons;
+import tvmis_villegas.util.AutoTableLoader;
+import tvmis_villegas.util.ErrorReporter;
 
 /**
  * Settings screen.
@@ -36,6 +38,8 @@ public class SettingsPanel extends JPanel {
     private DefaultTableModel pendingModel;
     private JTable pendingTable;
     private JLabel pendingCount;
+
+    private AutoTableLoader tableLoader;
 
     public SettingsPanel() {
         setBackground(UiKit.SLATE_100);
@@ -66,7 +70,11 @@ public class SettingsPanel extends JPanel {
         add(body, BorderLayout.CENTER);
 
         if (Session.getInstance().isAdministrator()) {
-            loadPending();
+            try {
+                loadPending();
+            } catch (Exception ex) {
+                showMsg("Could not load pending registrations.\n" + ex.getMessage(), false);
+            }
         }
     }
 
@@ -126,6 +134,17 @@ public class SettingsPanel extends JPanel {
         UiKit.styleScroll(pscroll);
         card.add(pscroll, BorderLayout.CENTER);
 
+        // ================= AUTO TABLE LOADER =================
+        tableLoader = new AutoTableLoader(this, card, pendingTable, pscroll);
+        tableLoader.emptyIcon(Icons.get(Icons.Kind.PERSONNEL, 48, UiKit.SLATE_500))
+                .emptyTitle("No pending registrations")
+                .emptySubtitle("New account registrations will appear here for approval.")
+                .load(() -> {
+                    loadPending();
+                    return null;
+                })
+                .refresh();
+
         JPanel actions = new JPanel(new FlowLayout(FlowLayout.RIGHT, 8, 0));
         actions.setOpaque(false);
         JButton btnApprove = UiKit.primaryButton("Approve",
@@ -136,7 +155,7 @@ public class SettingsPanel extends JPanel {
             Icons.get(Icons.Kind.REFRESH, 16, UiKit.TEXT_DARK));
         btnApprove.addActionListener(e -> decide(true));
         btnReject.addActionListener(e -> decide(false));
-        btnRefresh.addActionListener(e -> loadPending());
+        btnRefresh.addActionListener(e -> tableLoader.refresh());
         actions.add(btnRefresh);
         actions.add(btnReject);
         actions.add(btnApprove);
@@ -168,7 +187,7 @@ public class SettingsPanel extends JPanel {
             pendingCount.setText("(" + pending.size() + ")");
         } catch (SQLException e) {
             pendingCount.setText("(unavailable)");
-            showMsg("Could not load pending registrations.\n" + e.getMessage(), false);
+            ErrorReporter.unexpected("UI", e);
         }
     }
 
@@ -205,7 +224,11 @@ public class SettingsPanel extends JPanel {
                 accountId, Session.getInstance().getPersonnelId(), reason.trim());
             showMsg(result.getMessage(), result.isSuccess());
         }
-        loadPending();
+        try {
+            loadPending();
+        } catch (Exception ex) {
+            showMsg("Could not reload pending registrations.\n" + ex.getMessage(), false);
+        }
     }
 
     private void changePassword() {

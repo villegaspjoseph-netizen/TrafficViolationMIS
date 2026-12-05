@@ -24,6 +24,8 @@ import tvmis_villegas.model.Violator;
 import tvmis_villegas.service.ServiceFactory;
 import tvmis_villegas.service.VehicleService;
 import tvmis_villegas.service.ViolatorService;
+import tvmis_villegas.ui.Icons;
+import tvmis_villegas.util.AutoTableLoader;
 import tvmis_villegas.util.ErrorReporter;
 
 /**
@@ -48,6 +50,8 @@ public class RecordsManagementPanel extends JPanel {
     private JTextField txtSearch;
     private String currentTab = "violator";
     private boolean showArchived = false;
+
+    private AutoTableLoader tableLoader;
 
     public RecordsManagementPanel() {
         setBackground(UiKit.GRAY_BG);
@@ -75,7 +79,7 @@ public class RecordsManagementPanel extends JPanel {
             currentTab = (tabSwitcher.getSelectedIndex() == 1) ? "vehicle" : "violator";
             showArchived = false;
             chkShowArchived.setSelected(false);
-            refreshTable();
+            tableLoader.refresh();
         });
 
         JPanel tabBar = new JPanel(new java.awt.FlowLayout(java.awt.FlowLayout.LEFT, 8, 0));
@@ -90,7 +94,7 @@ public class RecordsManagementPanel extends JPanel {
         chkShowArchived.setBackground(UiKit.GRAY_BG);
         chkShowArchived.addItemListener(e -> {
             showArchived = (e.getStateChange() == ItemEvent.SELECTED);
-            refreshTable();
+            tableLoader.refresh();
         });
         tabBar.add(chkShowArchived);
         this.chkShowArchived = chkShowArchived;
@@ -100,7 +104,7 @@ public class RecordsManagementPanel extends JPanel {
         txtSearch.setColumns(28);
         JButton btnSearch = UiKit.primaryButton("Search");
         JButton btnRefresh = UiKit.ghostButton("Refresh");
-        btnRefresh.addActionListener(e -> refreshTable());
+        btnRefresh.addActionListener(e -> tableLoader.refresh());
 
         JPanel searchBar = new JPanel(new java.awt.FlowLayout(java.awt.FlowLayout.LEFT, 8, 0));
         searchBar.setBackground(UiKit.GRAY_BG);
@@ -127,6 +131,17 @@ public class RecordsManagementPanel extends JPanel {
         JScrollPane scroll = new JScrollPane(table);
         UiKit.styleScroll(scroll);
         add(scroll, BorderLayout.CENTER);
+
+        // ================= AUTO TABLE LOADER =================
+        tableLoader = new AutoTableLoader(this, this, table, scroll);
+        tableLoader.emptyIcon(Icons.get(Icons.Kind.DOCUMENT, 48, UiKit.SLATE_500))
+                .emptyTitle("No records found")
+                .emptySubtitle("Add violator or vehicle records to build the registry.")
+                .load(() -> {
+                    refreshTable();
+                    return null;
+                })
+                .refresh();
 
         // Bottom action bar
         JButton btnView = UiKit.primaryButton("View Record");
@@ -158,7 +173,7 @@ public class RecordsManagementPanel extends JPanel {
         actions.add(btnArchive);
         add(actions, BorderLayout.SOUTH);
 
-        refreshTable();
+        // Table load is handled by tableLoader.refresh() above.
     }
 
     /* ---------------- table model helpers ---------------- */

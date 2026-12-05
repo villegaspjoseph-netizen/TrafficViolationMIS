@@ -28,6 +28,8 @@ import tvmis_villegas.service.ActivityLogService;
 import tvmis_villegas.service.PaymentService;
 import tvmis_villegas.service.ServiceFactory;
 import tvmis_villegas.service.ViolationService;
+import tvmis_villegas.ui.Icons;
+import tvmis_villegas.util.AutoTableLoader;
 import tvmis_villegas.util.ErrorReporter;
 
 /**
@@ -133,6 +135,17 @@ public class ReportsPanel extends JPanel {
         UiKit.styleScroll(scroll);
         subPanel.add(scroll, BorderLayout.CENTER);
 
+        // ================= AUTO TABLE LOADER (violations table) =================
+        AutoTableLoader reportsTableLoader = new AutoTableLoader(this, subPanel, table, scroll);
+        reportsTableLoader.emptyIcon(Icons.get(Icons.Kind.DOCUMENT, 48, UiKit.SLATE_500))
+                .emptyTitle("No violation data found")
+                .emptySubtitle("Violation records will appear here once citations are recorded.")
+                .load(() -> {
+                    reloadTable(model);
+                    return null;
+                })
+                .refresh();
+
         // Recent activity log
         String[] acols = {"Personnel", "Action", "Table", "Record", "Date"};
         DefaultTableModel amodel = new DefaultTableModel(acols, 0) {
@@ -166,9 +179,7 @@ public class ReportsPanel extends JPanel {
 
         // Button actions
         btnRefresh.addActionListener(e -> {
-            // Refresh is handled by rebuilding the panel via MainApp navigation;
-            // here we reload the data tables inline.
-            reloadTable(model);
+            reportsTableLoader.refresh();
             reloadActivityTable(amodel);
             loadStats(stats, vdao, pdao);
         });
@@ -231,7 +242,9 @@ public class ReportsPanel extends JPanel {
             rs.close();
             ps.close();
             conn.close();
-        } catch (Exception e) { ErrorReporter.unexpected("UI", e); }
+        } catch (Exception e) {
+            ErrorReporter.unexpected("UI", e);
+        }
     }
 
     private void reloadActivityTable(DefaultTableModel amodel) {
@@ -246,7 +259,9 @@ public class ReportsPanel extends JPanel {
                     l.getCreatedAt() != null ? l.getCreatedAt().toString() : "-"
                 });
             }
-        } catch (Exception e) { ErrorReporter.unexpected("UI", e); }
+        } catch (Exception e) {
+            ErrorReporter.unexpected("UI", e);
+        }
     }
 
     private void exportToCsv(DefaultTableModel model, DefaultTableModel amodel) {

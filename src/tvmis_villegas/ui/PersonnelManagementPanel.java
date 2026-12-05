@@ -1038,7 +1038,7 @@ public class PersonnelManagementPanel extends JPanel {
      */
     private class PersonnelActionColumn implements TableCellRenderer, MouseListener {
 
-        private static final int BTN_W = 64, BTN_H = 24, GAP = 5;
+        private static final int BTN_W = 72, BTN_H = 30, GAP = 6;
 
         private final int column;
         private final boolean isAdmin;
@@ -1123,12 +1123,12 @@ public class PersonnelManagementPanel extends JPanel {
                 case "reject":  b = UiKit.dangerButton("Reject"); break;
                 case "suspend": b = UiKit.dangerButton("Suspend"); break;
                 case "reactivate": b = UiKit.successButton("Reactivate"); break;
-                default: b = UiKit.ghostButton("View"); break;
+                default: b = UiKit.primaryButton("View"); break;
             }
             b.setEnabled(enabled);
             b.setFont(UiKit.F_BTN.deriveFont(Font.PLAIN, 11f));
             b.setFocusPainted(false);
-            b.setBorderPainted(true);
+            b.setBorderPainted(false);
             return b;
         }
 

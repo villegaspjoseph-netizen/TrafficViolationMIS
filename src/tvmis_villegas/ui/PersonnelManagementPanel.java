@@ -282,9 +282,9 @@ public class PersonnelManagementPanel extends JPanel {
         table.getColumnModel().getColumn(8).setPreferredWidth(100);
         table.getColumnModel().getColumn(9).setPreferredWidth(130);
         table.getColumnModel().getColumn(10).setPreferredWidth(130);
-        // Actions column — wide enough for 2–3 small buttons
-        table.getColumnModel().getColumn(11).setPreferredWidth(210);
-        table.getColumnModel().getColumn(11).setMaxWidth(260);
+        // Actions column — wide enough for prominent action buttons
+        table.getColumnModel().getColumn(11).setPreferredWidth(320);
+        table.getColumnModel().getColumn(11).setMaxWidth(400);
 
         table.getColumnModel().getColumn(8).setCellRenderer(new StatusBadgeRenderer());
 
@@ -1369,7 +1369,7 @@ public class PersonnelManagementPanel extends JPanel {
      */
     private class PersonnelActionColumn implements TableCellRenderer, MouseListener {
 
-        private static final int BTN_W = 70, BTN_H = 28, GAP = 6;
+        private static final int BTN_W = 95, BTN_H = 30, GAP = 8;
 
         private final int column;
         private final boolean isAdmin;

@@ -71,8 +71,11 @@ public class ViolationsPanel extends JPanel {
     private JButton btnProceedTop;
     private JButton btnViolatorHistory;
 
-    // Repeat offense info label
+    // Repeat offense info banner fields
     private JLabel lblOffenseInfo;
+    private JLabel lblOffenseSubRef;
+    private JLabel lblOffenseBadgeRef;
+    private JPanel offenseBanner;
 
     // Stat cards
     private JLabel statTotalVal;
@@ -266,14 +269,39 @@ public class ViolationsPanel extends JPanel {
         descRow.add(UiKit.labeled("Description", descScroll));
         body.add(descRow);
 
-        // Repeat offense info — shows offense number and tiered fine before saving
-        JPanel offenseRow = new JPanel(new FlowLayout(FlowLayout.LEFT, 16, 0));
-        offenseRow.setOpaque(false);
+        // Repeat offense info banner — prominent colored card showing offense # and tiered fine
+        JPanel offenseBanner = new JPanel(new BorderLayout(12, 8));
+        offenseBanner.setOpaque(false);
+        offenseBanner.setBorder(BorderFactory.createCompoundBorder(
+            new javax.swing.border.LineBorder(UiKit.SLATE_200, 1),
+            new EmptyBorder(12, 16, 12, 16)));
         lblOffenseInfo = new JLabel("Select a violator and violation type to see repeat offense info.");
-        lblOffenseInfo.setFont(UiKit.F_LABEL.deriveFont(Font.PLAIN, 12f));
-        lblOffenseInfo.setForeground(UiKit.SLATE_500);
-        offenseRow.add(lblOffenseInfo);
-        body.add(offenseRow);
+        lblOffenseInfo.setFont(UiKit.F_LABEL.deriveFont(Font.BOLD, 13f));
+        lblOffenseInfo.setForeground(UiKit.SLATE_700);
+        JLabel lblOffenseSub = new JLabel("Fine auto-fills with tiered amount when both are selected.");
+        lblOffenseSub.setFont(UiKit.F_LABEL.deriveFont(Font.PLAIN, 11f));
+        lblOffenseSub.setForeground(UiKit.SLATE_500);
+        JPanel offenseText = new JPanel();
+        offenseText.setLayout(new BoxLayout(offenseText, BoxLayout.Y_AXIS));
+        offenseText.setOpaque(false);
+        offenseText.add(lblOffenseInfo);
+        offenseText.add(Box.createVerticalStrut(4));
+        offenseText.add(lblOffenseSub);
+        offenseBanner.add(offenseText, BorderLayout.CENTER);
+
+        // Badge showing current offense number (filled when data available)
+        JLabel lblOffenseBadge = new JLabel("—");
+        lblOffenseBadge.setFont(UiKit.F_STAT.deriveFont(Font.BOLD, 20f));
+        lblOffenseBadge.setForeground(UiKit.SLATE_500);
+        lblOffenseBadge.setHorizontalAlignment(SwingConstants.CENTER);
+        lblOffenseBadge.setBorder(new EmptyBorder(8, 16, 8, 16));
+        offenseBanner.add(lblOffenseBadge, BorderLayout.EAST);
+
+        body.add(offenseBanner);
+
+        // Store sub-label reference for updates
+        lblOffenseSubRef = lblOffenseSub;
+        lblOffenseBadgeRef = lblOffenseBadge;
 
         // Auto-fill fine when type changes — use tiered repeat-offender fine
         cmbViolationType.addItemListener((ItemEvent ie) -> {
@@ -548,13 +576,25 @@ public class ViolationsPanel extends JPanel {
         String fineText = tierFine != null
             ? String.format("₱ %.2f", tierFine)
             : "—";
-        lblOffenseInfo.setText(offenseLabel + "   ·   Fine: " + fineText);
+        lblOffenseInfo.setText(offenseLabel + "   ·   Tiered fine: " + fineText);
 
+        // Update sub-label with prior count context
         if (priorCount > 0) {
+            lblOffenseSubRef.setText(priorCount + " prior violation(s) on record — escalated fine applies.");
+            lblOffenseSubRef.setForeground(UiKit.LTO_RED);
             lblOffenseInfo.setForeground(UiKit.LTO_RED);
+            lblOffenseBadgeRef.setText(String.valueOf(offenseNumber));
+            lblOffenseBadgeRef.setForeground(UiKit.LTO_RED);
+            offenseBanner.setBackground(new Color(254, 242, 242)); // light red bg
         } else {
+            lblOffenseSubRef.setText("Clean record — standard first-offense fine applies.");
+            lblOffenseSubRef.setForeground(UiKit.EMERALD_700);
             lblOffenseInfo.setForeground(UiKit.EMERALD_700);
+            lblOffenseBadgeRef.setText(String.valueOf(offenseNumber));
+            lblOffenseBadgeRef.setForeground(UiKit.EMERALD_700);
+            offenseBanner.setBackground(UiKit.EMERALD_100); // light green bg
         }
+        offenseBanner.repaint();
 
         // Auto-fill the fine amount field with the tiered fine
         if (tierFine != null) {

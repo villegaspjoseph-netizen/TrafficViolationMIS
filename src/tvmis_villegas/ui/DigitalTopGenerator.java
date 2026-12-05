@@ -116,11 +116,14 @@ public class DigitalTopGenerator extends JPanel {
 
         // Right panel (A4 preview, scrollable)
         JPanel rightPanel = buildRightPanel();
+        rightPanel.setAlignmentX(Component.CENTER_ALIGNMENT);
         JScrollPane scroll = new JScrollPane(rightPanel);
         UiKit.styleScroll(scroll);
         scroll.getViewport().setBackground(UiKit.SLATE_100);
         scroll.setHorizontalScrollBarPolicy(JScrollPane.HORIZONTAL_SCROLLBAR_NEVER);
         scroll.setVerticalScrollBarPolicy(JScrollPane.VERTICAL_SCROLLBAR_AS_NEEDED);
+        scroll.setWheelScrollingEnabled(true);
+        scroll.setBorder(new EmptyBorder(0, 0, 0, 0));
         add(scroll, BorderLayout.CENTER);
 
         // Bottom toolbar
@@ -257,14 +260,20 @@ public class DigitalTopGenerator extends JPanel {
         panel.setBackground(UiKit.SLATE_100);
         panel.setAlignmentX(Component.CENTER_ALIGNMENT);
 
-        // A4 document sheet (fixed width)
+        // A4 document sheet (fixed width) with document drop-shadow border
+        JPanel shadow = new JPanel(new BorderLayout(0, 0));
+        shadow.setBackground(UiKit.SLATE_100);
+        shadow.setBorder(new EmptyBorder(6, 6, 6, 6));
         JPanel sheet = new JPanel();
         sheet.setLayout(new BoxLayout(sheet, BoxLayout.Y_AXIS));
         sheet.setBackground(Color.WHITE);
         sheet.setPreferredSize(new Dimension(A4_WIDTH_PX, A4_HEIGHT_PX));
         sheet.setMaximumSize(new Dimension(A4_WIDTH_PX, Integer.MAX_VALUE));
-        sheet.setBorder(new EmptyBorder(24, 24, 24, 24));
-        panel.add(sheet);
+        sheet.setBorder(BorderFactory.createCompoundBorder(
+            new LineBorder(UiKit.SLATE_300, 1),
+            new EmptyBorder(24, 24, 24, 24)));
+        shadow.add(sheet, BorderLayout.CENTER);
+        panel.add(shadow);
 
         // --- Document header ---
         JPanel header = new JPanel(new BorderLayout(0, 8));
@@ -464,26 +473,33 @@ public class DigitalTopGenerator extends JPanel {
     private JPanel docSection(String title, Object[][] rows, int[] colSpans) {
         JPanel section = new JPanel(new BorderLayout(0, 0));
         section.setBackground(Color.WHITE);
-        section.setBorder(new LineBorder(UiKit.SLATE_200, 1));
+        section.setBorder(BorderFactory.createCompoundBorder(
+            new LineBorder(UiKit.SLATE_200, 1),
+            new EmptyBorder(0, 0, 14, 0)));
 
         JPanel header = new JPanel(new BorderLayout(0, 0));
         header.setBackground(UiKit.SECTION_BG);
-        header.setBorder(new EmptyBorder(6, 10, 6, 10));
+        header.setBorder(new EmptyBorder(7, 12, 7, 12));
         JLabel hTitle = new JLabel(title);
         hTitle.setFont(UiKit.F_SECTION);
         hTitle.setForeground(Color.WHITE);
-        header.add(hTitle, BorderLayout.WEST);
+        // Left accent strip
+        JPanel accent = new JPanel(new BorderLayout());
+        accent.setBackground(UiKit.LTO_GOLD);
+        accent.setPreferredSize(new Dimension(3, 0));
+        header.add(accent, BorderLayout.WEST);
+        header.add(hTitle, BorderLayout.CENTER);
         section.add(header, BorderLayout.NORTH);
 
-        JPanel body = new JPanel(new GridLayout(rows.length, 1, 0, 3));
+        JPanel body = new JPanel(new GridLayout(rows.length, 1, 0, 4));
         body.setBackground(Color.WHITE);
-        body.setBorder(new EmptyBorder(8, 10, 8, 10));
+        body.setBorder(new EmptyBorder(10, 12, 10, 12));
         for (int i = 0; i < rows.length; i++) {
             String label = String.valueOf(rows[i][0]);
             JLabel value = (JLabel) rows[i][1];
-            JPanel r = new JPanel(new BorderLayout(0, 1));
+            JPanel r = new JPanel(new BorderLayout(0, 2));
             r.setBackground(Color.WHITE);
-            r.setBorder(new EmptyBorder(1, 0, 1, 0));
+            r.setBorder(new EmptyBorder(2, 0, 2, 0));
             JLabel lab = new JLabel(label);
             lab.setFont(UiKit.F_LABEL);
             lab.setForeground(UiKit.SLATE_500);
@@ -684,10 +700,15 @@ public class DigitalTopGenerator extends JPanel {
             lblDocDateIssued.setText("Date Issued: "
                 + new SimpleDateFormat("yyyy-MM-dd hh:mm a").format(top.getGenerationDate()));
             boolean settled = "SETTLED".equalsIgnoreCase(top.getTopStatus());
-            lblDocSettlementStatus.setText("STATUS: " + top.getTopStatus());
-            lblDocSettlementStatus.setForeground(settled ? new Color(4, 120, 87) : new Color(180, 83, 9));
-            lblDocSettlementStatus.setBackground(settled ? new Color(209, 250, 229)
-                : new Color(254, 243, 199));
+            String statusText = settled ? "SETTLED" : "ISSUED";
+            lblDocSettlementStatus.setText("STATUS: " + statusText);
+            if (settled) {
+                lblDocSettlementStatus.setForeground(UiKit.EMERALD_700);
+                lblDocSettlementStatus.setBackground(UiKit.EMERALD_100);
+            } else {
+                lblDocSettlementStatus.setForeground(UiKit.LTO_BLUE);
+                lblDocSettlementStatus.setBackground(new Color(232, 242, 255));
+            }
         } else {
             lblDocTopNumber.setText("PENDING ISSUANCE");
             lblDocTopNumber.setForeground(UiKit.LTO_RED);
@@ -781,7 +802,8 @@ public class DigitalTopGenerator extends JPanel {
             lblSettlementCountdown.setText("SETTLEMENT OVERDUE — pay immediately at any LTO office");
             lblSettlementCountdown.setForeground(UiKit.LTO_RED);
             lblDocSettlementStatus.setText("STATUS: OVERDUE");
-            lblDocSettlementStatus.setForeground(new Color(185, 28, 28)); // RED_800
+            lblDocSettlementStatus.setForeground(UiKit.RED_800);
+            lblDocSettlementStatus.setBackground(UiKit.RED_100);
             return;
         }
         long days = remaining / (24L * 60 * 60 * 1000);
@@ -967,17 +989,26 @@ public class DigitalTopGenerator extends JPanel {
                 JOptionPane.WARNING_MESSAGE);
             return;
         }
-        if (controller.saveTop(currentTop)) {
-            JOptionPane.showMessageDialog(this,
-                "T.O.P. saved successfully.", "Saved", JOptionPane.INFORMATION_MESSAGE);
+        JFileChooser fc = new JFileChooser();
+        fc.setDialogTitle("Save Digital T.O.P. PDF");
+        fc.setSelectedFile(new File("TOP-" + currentTop.getTopNumber() + ".pdf"));
+        if (fc.showSaveDialog(this) == JFileChooser.APPROVE_OPTION) {
+            File dest = fc.getSelectedFile();
+            boolean ok = controller.exportPdf(selectedApprehensionId, dest);
+            if (ok) {
+                JOptionPane.showMessageDialog(this,
+                    "T.O.P. PDF saved to:\n" + dest.getAbsolutePath(),
+                    "Saved", JOptionPane.INFORMATION_MESSAGE);
 
-            // Notify records panel to refresh its table
-            if (onTopGenerated != null) {
-                onTopGenerated.run();
+                // Notify records panel to refresh its table
+                if (onTopGenerated != null) {
+                    onTopGenerated.run();
+                }
+            } else {
+                JOptionPane.showMessageDialog(this,
+                    "Failed to save T.O.P. PDF. See error log.",
+                    "Save Failed", JOptionPane.ERROR_MESSAGE);
             }
-        } else {
-            JOptionPane.showMessageDialog(this,
-                "Failed to save T.O.P.", "Save Failed", JOptionPane.ERROR_MESSAGE);
         }
     }
 

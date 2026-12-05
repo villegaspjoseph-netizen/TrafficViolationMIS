@@ -32,15 +32,15 @@ public class DatabaseConnection {
     }
 
     public static Connection getConnection() throws SQLException {
-        if (connection == null || !connection.isValid(2)) {
-            try {
-                Class.forName("com.mysql.cj.jdbc.Driver");
-            } catch (ClassNotFoundException e) {
-                throw new SQLException("MySQL JDBC driver not found on classpath.", e);
-            }
-            connection = DriverManager.getConnection(config.getUrl(), config.getUser(), config.getPassword());
+        try {
+            Class.forName("com.mysql.cj.jdbc.Driver");
+        } catch (ClassNotFoundException e) {
+            throw new SQLException("MySQL JDBC driver not found on classpath.", e);
         }
-        return connection;
+        // Return a fresh connection per call. DAOs use try-with-resources to close
+        // their own connection, which avoids concurrent threads closing a shared
+        // connection out from under each other (e.g. SwingWorker background threads).
+        return DriverManager.getConnection(config.getUrl(), config.getUser(), config.getPassword());
     }
 
     public static void closeConnection() {

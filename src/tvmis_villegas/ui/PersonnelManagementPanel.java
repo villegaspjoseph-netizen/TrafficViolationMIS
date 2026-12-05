@@ -1393,7 +1393,8 @@ public class PersonnelManagementPanel extends JPanel {
         @Override
         public Component getTableCellRendererComponent(javax.swing.JTable table, Object value,
                 boolean isSelected, boolean hasFocus, int row, int col) {
-            String status = value == null ? "" : String.valueOf(value).toUpperCase();
+            Object statusVal = table.getValueAt(row, 8);
+            String status = statusVal == null ? "" : String.valueOf(statusVal).toUpperCase();
             int pid = (Integer) table.getValueAt(row, 0);
             String name = String.valueOf(table.getValueAt(row, 1));
 

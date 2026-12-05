@@ -270,6 +270,7 @@ public class PersonnelManagementPanel extends JPanel {
         };
         table = new JTable(model);
         UiKit.styleTable(table);
+        table.setRowHeight(36); // accommodate action buttons
         table.getColumnModel().getColumn(0).setPreferredWidth(70);
         table.getColumnModel().getColumn(1).setPreferredWidth(150);
         table.getColumnModel().getColumn(2).setPreferredWidth(100);
@@ -1368,7 +1369,7 @@ public class PersonnelManagementPanel extends JPanel {
      */
     private class PersonnelActionColumn implements TableCellRenderer, MouseListener {
 
-        private static final int BTN_W = 82, BTN_H = 34, GAP = 7;
+        private static final int BTN_W = 70, BTN_H = 28, GAP = 6;
 
         private final int column;
         private final boolean isAdmin;

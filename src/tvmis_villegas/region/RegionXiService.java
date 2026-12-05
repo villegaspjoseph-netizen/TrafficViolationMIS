@@ -648,6 +648,20 @@ public final class RegionXiService {
                     "Only suspended accounts can be reactivated.");
             }
 
+            // Reactivate: employees must be APPROVED before user_accounts becomes ACTIVE,
+            // otherwise the DB trigger trg_user_accounts_region_xi_bu rejects the change
+            // ("Account cannot be activated before administrator approval.").
+            if ("ACTIVE".equalsIgnoreCase(newStatus)
+                    && "SUSPENDED".equalsIgnoreCase(currentStatus)) {
+                try (PreparedStatement ps = conn.prepareStatement(
+                        "UPDATE employees SET approval_status = 'APPROVED', "
+                        + "suspended_at = NULL, suspended_by = NULL "
+                        + "WHERE employee_id = ?")) {
+                    ps.setInt(1, employeeId);
+                    ps.executeUpdate();
+                }
+            }
+
             try (PreparedStatement ps = conn.prepareStatement(
                     "UPDATE user_accounts SET account_status = ? WHERE account_id = ?")) {
                 ps.setString(1, newStatus);
@@ -670,15 +684,6 @@ public final class RegionXiService {
                         + "WHERE employee_id = ?")) {
                     ps.setInt(1, administratorPersonnelId);
                     ps.setInt(2, employeeId);
-                    ps.executeUpdate();
-                }
-            } else if ("ACTIVE".equalsIgnoreCase(newStatus)
-                    && "SUSPENDED".equalsIgnoreCase(currentStatus)) {
-                try (PreparedStatement ps = conn.prepareStatement(
-                        "UPDATE employees SET approval_status = 'APPROVED', "
-                        + "suspended_at = NULL, suspended_by = NULL "
-                        + "WHERE employee_id = ?")) {
-                    ps.setInt(1, employeeId);
                     ps.executeUpdate();
                 }
             }

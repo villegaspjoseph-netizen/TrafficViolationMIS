@@ -1,6 +1,7 @@
 package tvmis_villegas.ui;
 
 import java.awt.BorderLayout;
+import java.awt.Color;
 import java.awt.Dimension;
 import java.awt.FlowLayout;
 import java.awt.Font;
@@ -35,9 +36,15 @@ import tvmis_villegas.service.ViolationTypeService;
 import tvmis_villegas.ui.Icons;
 import tvmis_villegas.util.CsvExportService;
 import tvmis_villegas.util.ErrorReporter;
+import tvmis_villegas.util.UiNotify;
+import java.awt.Rectangle;
 import java.io.File;
 import java.time.LocalDateTime;
 import java.time.format.DateTimeFormatter;
+import java.util.ArrayList;
+import java.util.HashMap;
+import java.util.List;
+import java.util.Map;
 
 /**
  * Violation & Fine Management — Administrator-only panel for maintaining
@@ -83,10 +90,15 @@ public class ViolationFineManagementPanel extends JPanel {
     private JLabel statInactiveVal;
     private JLabel statCategoriesVal;
 
+    // Error banner
+    private JLabel lblErrorBanner;
+
+    private JScrollPane tableScroll;
+
     private final String[] COLUMNS = {
         "Violation ID", "Violation Code", "Violation Description", "Fine Type",
         "First Offense", "Second Offense", "Third Offense", "Fixed Fine",
-        "Effective Date", "Status"
+        "Effective Date", "Status", "Actions"
     };
 
     public ViolationFineManagementPanel() {
@@ -94,18 +106,31 @@ public class ViolationFineManagementPanel extends JPanel {
         setLayout(new BorderLayout(12, 12));
         setBorder(new EmptyBorder(12, 12, 12, 12));
 
-        // ================= HEADER =================
+        // ================= NORTH WRAPPER (header, banner, stats, toolbar) =================
+        JPanel north = new JPanel();
+        north.setLayout(new javax.swing.BoxLayout(north, javax.swing.BoxLayout.Y_AXIS));
+        north.setOpaque(false);
+
+        // Header
         JPanel header = new JPanel(new BorderLayout(0, 0));
         header.setOpaque(false);
         header.setBorder(new EmptyBorder(0, 0, 8, 0));
         header.add(UiKit.sectionHeader("Violation Types & Fine Management",
             "Manage violation categories, offense classifications, and authorized fine schedules."), BorderLayout.WEST);
-        add(header, BorderLayout.NORTH);
+        north.add(header);
 
-        // ================= STAT CARDS =================
+        // Error banner (hidden by default)
+        lblErrorBanner = new JLabel();
+        lblErrorBanner.setFont(UiKit.F_FIELD.deriveFont(Font.PLAIN, 12f));
+        lblErrorBanner.setBorder(new EmptyBorder(6, 12, 6, 12));
+        lblErrorBanner.setOpaque(true);
+        lblErrorBanner.setVisible(false);
+        north.add(lblErrorBanner);
+
+        // Stat cards
         JPanel stats = new JPanel(new java.awt.GridLayout(1, 4, 12, 0));
         stats.setOpaque(false);
-        stats.setBorder(new EmptyBorder(0, 0, 10, 0));
+        stats.setBorder(new EmptyBorder(10, 0, 10, 0));
 
         Object[] c1 = UiKit.statCardWithValue("Total Violation Types", "0", UiKit.NAVY);
         statTotalVal = (JLabel) c1[1];
@@ -120,12 +145,12 @@ public class ViolationFineManagementPanel extends JPanel {
         stats.add((JPanel) c2[0]);
         stats.add((JPanel) c3[0]);
         stats.add((JPanel) c4[0]);
-        add(stats, BorderLayout.NORTH);
+        north.add(stats);
 
-        // ================= TOOLBAR =================
+        // Toolbar
         JPanel toolbar = new JPanel(new FlowLayout(FlowLayout.LEFT, 10, 6));
         toolbar.setOpaque(false);
-        toolbar.setBorder(new EmptyBorder(0, 0, 8, 0));
+        toolbar.setBorder(new EmptyBorder(0, 0, 4, 0));
 
         txtSearch = new PlaceholderTextField("Search by code or description...");
         txtSearch.setPreferredSize(new Dimension(300, 36));
@@ -134,6 +159,9 @@ public class ViolationFineManagementPanel extends JPanel {
         cmbStatusFilter = new JComboBox<>(new String[]{"All", "Active", "Inactive"});
         cmbStatusFilter.setPreferredSize(new Dimension(120, 36));
         UiKit.setFieldHeight(cmbStatusFilter);
+
+        JButton btnClearFilters = UiKit.ghostButton("Clear Filters",
+            Icons.get(Icons.Kind.REFRESH, 16, UiKit.TEXT_DARK));
 
         JButton btnAdd = UiKit.primaryButton("Add Violation",
             Icons.get(Icons.Kind.ADD, 16, UiKit.WHITE));
@@ -154,6 +182,7 @@ public class ViolationFineManagementPanel extends JPanel {
 
         toolbar.add(txtSearch);
         toolbar.add(cmbStatusFilter);
+        toolbar.add(btnClearFilters);
         toolbar.add(btnAdd);
         toolbar.add(btnUpdate);
         toolbar.add(btnDelete);
@@ -170,9 +199,12 @@ public class ViolationFineManagementPanel extends JPanel {
             btnActivate.setVisible(false);
             btnDeactivate.setVisible(false);
             btnExport.setVisible(false);
+            btnClearFilters.setVisible(false);
         }
 
-        add(toolbar, BorderLayout.NORTH);
+        north.add(toolbar);
+
+        add(north, BorderLayout.NORTH);
 
         // ================= TABLE =================
         model = new DefaultTableModel(COLUMNS, 0) {
@@ -183,9 +215,26 @@ public class ViolationFineManagementPanel extends JPanel {
         };
         table = new JTable(model);
         UiKit.styleTable(table);
-        JScrollPane scroll = new JScrollPane(table);
-        UiKit.styleScroll(scroll);
-        add(scroll, BorderLayout.CENTER);
+        table.getColumnModel().getColumn(0).setPreferredWidth(60);
+        table.getColumnModel().getColumn(1).setPreferredWidth(120);
+        table.getColumnModel().getColumn(2).setPreferredWidth(220);
+        table.getColumnModel().getColumn(3).setPreferredWidth(100);
+        table.getColumnModel().getColumn(4).setPreferredWidth(90);
+        table.getColumnModel().getColumn(5).setPreferredWidth(90);
+        table.getColumnModel().getColumn(6).setPreferredWidth(90);
+        table.getColumnModel().getColumn(7).setPreferredWidth(90);
+        table.getColumnModel().getColumn(8).setPreferredWidth(110);
+        table.getColumnModel().getColumn(9).setPreferredWidth(90);
+        // Actions column — wide enough for 3–4 small buttons
+        table.getColumnModel().getColumn(10).setPreferredWidth(240);
+        table.getColumnModel().getColumn(10).setMaxWidth(300);
+
+        // Install the functional button renderer for the Actions column.
+        table.getColumnModel().getColumn(10).setCellRenderer(new ViolationActionColumn(10, isAdmin));
+
+        tableScroll = new JScrollPane(table);
+        UiKit.styleScroll(tableScroll);
+        add(tableScroll, BorderLayout.CENTER);
 
         // ================= BUTTON ACTIONS =================
         btnAdd.addActionListener(e -> openViolationDialog(-1));
@@ -203,6 +252,11 @@ public class ViolationFineManagementPanel extends JPanel {
         btnViewDetails.addActionListener(e -> viewViolationDetails());
         btnActivate.addActionListener(e -> toggleStatus(true));
         btnDeactivate.addActionListener(e -> toggleStatus(false));
+        btnClearFilters.addActionListener(e -> {
+            txtSearch.setText("");
+            cmbStatusFilter.setSelectedIndex(0);
+            loadTable();
+        });
         btnRefresh.addActionListener(e -> { loadStatistics(); loadTable(); });
         btnExport.addActionListener(e -> exportToCsv());
         txtSearch.addActionListener(e -> loadTable());
@@ -250,6 +304,7 @@ public class ViolationFineManagementPanel extends JPanel {
 
     private void loadTable() {
         model.setRowCount(0);
+        List<ViolationType> matched = new ArrayList<>();
         try {
             List<ViolationType> list = vtypeDao.findAll();
             String raw = txtSearch.getText().trim().toLowerCase();
@@ -272,24 +327,84 @@ public class ViolationFineManagementPanel extends JPanel {
                     if (!matches) continue;
                 }
 
-                Object[] fineInfo = getFineInfo(vt.getViolationTypeId());
-
-                model.addRow(new Object[]{
-                    vt.getViolationTypeId(),
-                    code,
-                    desc,
-                    fineInfo[0], // fine type label
-                    fineInfo[1], // first offense
-                    fineInfo[2], // second offense
-                    fineInfo[3], // third offense
-                    fineInfo[4], // fixed fine
-                    fineInfo[5], // effective date
-                    vt.isActive() ? "ACTIVE" : "INACTIVE"
-                });
+                matched.add(vt);
             }
         } catch (Exception ex) {
+            setErrorBanner("Database error: " + ex.getMessage(), true);
             ErrorReporter.unexpected("UI", ex);
+            showEmptyState();
+            return;
         }
+
+        if (matched.isEmpty()) {
+            showEmptyState();
+            return;
+        }
+        hideEmptyState();
+
+        for (ViolationType vt : matched) {
+            String code = vt.getViolationCode();
+            String desc = vt.getDescription();
+            Object[] fineInfo = getFineInfo(vt.getViolationTypeId());
+
+            model.addRow(new Object[]{
+                vt.getViolationTypeId(),
+                code,
+                desc,
+                fineInfo[0], // fine type label
+                fineInfo[1], // first offense
+                fineInfo[2], // second offense
+                fineInfo[3], // third offense
+                fineInfo[4], // fixed fine
+                fineInfo[5], // effective date
+                vt.isActive() ? "ACTIVE" : "INACTIVE",
+                null // Actions column — rendered by ViolationActionColumn
+            });
+        }
+
+        setErrorBanner(null, false);
+    }
+
+    private void setErrorBanner(String message, boolean error) {
+        boolean show = message != null && !message.isEmpty();
+        lblErrorBanner.setVisible(show);
+        if (!show) return;
+        lblErrorBanner.setText(message);
+        if (error) {
+            lblErrorBanner.setForeground(new Color(185, 28, 28));
+            lblErrorBanner.setBackground(new Color(254, 243, 199));
+        } else {
+            lblErrorBanner.setForeground(new Color(4, 120, 87));
+            lblErrorBanner.setBackground(new Color(220, 252, 231));
+        }
+    }
+
+    /* ================= Empty State ================= */
+
+    private void showEmptyState() {
+        remove(tableScroll);
+        JPanel empty = UiKit.emptyStatePanel(
+            Icons.get(Icons.Kind.DOCUMENT, 48, UiKit.SLATE_500),
+            "No violation types found",
+            "No violation records match your search and filters.");
+        empty.setName("emptyState");
+        add(empty, BorderLayout.CENTER);
+        revalidate();
+        repaint();
+    }
+
+    private void hideEmptyState() {
+        for (java.awt.Component c : getComponents()) {
+            if (c instanceof JPanel p && "emptyState".equals(p.getName())) {
+                remove(p);
+                break;
+            }
+        }
+        if (tableScroll.getParent() == null) {
+            add(tableScroll, BorderLayout.CENTER);
+        }
+        revalidate();
+        repaint();
     }
 
     /** Returns [fineTypeLabel, first, second, third, fixed, effectiveDate]. */
@@ -903,5 +1018,255 @@ public class ViolationFineManagementPanel extends JPanel {
             return "\"" + value.replace("\"", "\"\"") + "\"";
         }
         return value;
+    }
+
+    /* ================= Action Button Column ================= */
+
+    /**
+     * Renders real, clickable action buttons in the Actions column and activates
+     * them on a single click via table-level hit detection.
+     *
+     * <p>Button set per account status:</p>
+     * <ul>
+     *   <li>ACTIVE: Edit, Deactivate, View Details</li>
+     *   <li>INACTIVE: Edit, Activate, View Details</li>
+     * </ul>
+     * <p>Delete is always available to administrators.</p>
+     *
+     * <p>Non-administrators see only an enabled View Details button; mutation
+     * buttons are painted disabled.</p>
+     */
+    private class ViolationActionColumn implements javax.swing.table.TableCellRenderer, java.awt.event.MouseListener {
+
+        private static final int BTN_W = 64, BTN_H = 24, GAP = 5;
+
+        private final int column;
+        private final boolean isAdmin;
+
+        /** Clickable regions for the most recently rendered row (view row -> regions). */
+        private final Map<Integer, List<ButtonRegion>> rowRegions = new HashMap<>();
+
+        private static final class ButtonRegion {
+            Rectangle bounds;
+            String action; // edit | delete | activate | deactivate | view
+            int id;
+            String code;
+            String status;
+        }
+
+        ViolationActionColumn(int column, boolean isAdmin) {
+            this.column = column;
+            this.isAdmin = isAdmin;
+            table.addMouseListener(this);
+        }
+
+        @Override
+        public java.awt.Component getTableCellRendererComponent(javax.swing.JTable table, Object value,
+                boolean isSelected, boolean hasFocus, int row, int col) {
+            String status = value == null ? "" : String.valueOf(value).toUpperCase();
+            int id = (Integer) table.getValueAt(row, 0);
+            String code = String.valueOf(table.getValueAt(row, 1));
+
+            Rectangle cell = table.getCellRect(row, col, false);
+            int cellW = cell.width;
+            int cellH = cell.height;
+
+            // Determine which buttons to show for this status
+            List<String> actions = new ArrayList<>();
+            actions.add("edit"); // Edit always available
+            if ("ACTIVE".equals(status)) {
+                actions.add("deactivate");
+            } else if ("INACTIVE".equals(status)) {
+                actions.add("activate");
+            }
+            actions.add("delete"); // Delete always available
+            actions.add("view"); // View Details always present
+
+            // Compute deterministic button bounds, horizontally centered
+            List<ButtonRegion> regions = new ArrayList<>();
+            int n = actions.size();
+            int totalW = n * BTN_W + Math.max(n - 1, 0) * GAP;
+            int x = Math.max((cellW - totalW) / 2, 0);
+            int y = Math.max((cellH - BTN_H) / 2, 0);
+            for (String action : actions) {
+                ButtonRegion br = new ButtonRegion();
+                br.bounds = new Rectangle(x, y, BTN_W, BTN_H);
+                br.action = action;
+                br.id = id;
+                br.code = code;
+                br.status = status;
+                regions.add(br);
+                x += BTN_W + GAP;
+            }
+            rowRegions.put(row, regions);
+
+            // Paint the buttons onto a panel sized to the cell
+            JPanel panel = new JPanel(null);
+            panel.setOpaque(true);
+            panel.setBackground(isSelected ? new Color(235, 245, 255)
+                    : (row % 2 == 0 ? UiKit.WHITE : UiKit.SLATE_50));
+            panel.setPreferredSize(new Dimension(cellW, cellH));
+            for (ButtonRegion br : regions) {
+                JButton b = makeActionButton(br.action, br.status);
+                b.setBounds(br.bounds);
+                panel.add(b);
+            }
+            return panel;
+        }
+
+        private JButton makeActionButton(String action, String status) {
+            boolean enabled = isAdmin && !"view".equals(action);
+            JButton b;
+            switch (action) {
+                case "edit": b = UiKit.primaryButton("Edit"); break;
+                case "delete": b = UiKit.dangerButton("Delete"); break;
+                case "activate": b = UiKit.successButton("Activate"); break;
+                case "deactivate": b = UiKit.dangerButton("Deactivate"); break;
+                default: b = UiKit.ghostButton("View"); break;
+            }
+            b.setEnabled(enabled);
+            b.setFont(UiKit.F_BTN.deriveFont(Font.PLAIN, 11f));
+            b.setFocusPainted(false);
+            b.setBorderPainted(true);
+            return b;
+        }
+
+        /* -------- MouseListener: single-click button activation -------- */
+
+        @Override
+        public void mousePressed(java.awt.event.MouseEvent e) {
+            if (e.isConsumed()) return;
+            int col = table.columnAtPoint(e.getPoint());
+            int row = table.rowAtPoint(e.getPoint());
+            if (col != column || row < 0) return;
+            List<ButtonRegion> regions = rowRegions.get(row);
+            if (regions == null) return;
+            Rectangle cell = table.getCellRect(row, col, false);
+            int cx = e.getX() - cell.x;
+            int cy = e.getY() - cell.y;
+            for (ButtonRegion br : regions) {
+                if (br.bounds.contains(cx, cy)) {
+                    e.consume();
+                    table.setRowSelectionInterval(row, row);
+                    invoke(br);
+                    return;
+                }
+            }
+        }
+
+        private void invoke(ButtonRegion br) {
+            switch (br.action) {
+                case "edit": openViolationDialog(br.id); break;
+                case "delete": deleteViolationById(br.id, br.code); break;
+                case "activate": toggleStatusById(br.id, br.code, true); break;
+                case "deactivate": toggleStatusById(br.id, br.code, false); break;
+                case "view": viewViolationDetails(); break;
+            }
+        }
+
+        @Override public void mouseClicked(java.awt.event.MouseEvent e) {}
+        @Override public void mouseReleased(java.awt.event.MouseEvent e) {}
+        @Override public void mouseEntered(java.awt.event.MouseEvent e) {}
+        @Override public void mouseExited(java.awt.event.MouseEvent e) {}
+
+        /* -------- Per-row action helpers -------- */
+
+        private void deleteViolationById(int id, String code) {
+            String desc = getDescById(id);
+            int confirm = JOptionPane.showConfirmDialog(ViolationFineManagementPanel.this,
+                "Are you sure you want to delete violation \"" + code + "\" — " + desc + "?\n\n" +
+                "This action cannot be undone.",
+                "Confirm Delete", JOptionPane.YES_NO_OPTION, JOptionPane.WARNING_MESSAGE);
+            if (confirm != JOptionPane.YES_OPTION) return;
+            try {
+                boolean ok = vtypeDao.delete(id);
+                if (ok) {
+                    try {
+                        int adminId = Session.getInstance().getPersonnelId();
+                        tvmis_villegas.service.ServiceFactory.getActivityLogService().log(
+                            adminId, "DELETE_VIOLATION", "violation_types", id, null,
+                            "Deleted violation: " + code + " — " + desc);
+                    } catch (Exception ignored) {}
+                    JOptionPane.showMessageDialog(ViolationFineManagementPanel.this,
+                        "Violation deleted successfully.", "Deleted", JOptionPane.INFORMATION_MESSAGE);
+                    loadStatistics();
+                    loadTable();
+                } else {
+                    JOptionPane.showMessageDialog(ViolationFineManagementPanel.this,
+                        "Failed to delete violation.", "Error", JOptionPane.ERROR_MESSAGE);
+                }
+            } catch (Exception ex) {
+                JOptionPane.showMessageDialog(ViolationFineManagementPanel.this,
+                    "Error: " + ex.getMessage(), "Error", JOptionPane.ERROR_MESSAGE);
+            }
+        }
+
+        private void toggleStatusById(int id, String code, boolean activate) {
+            String currentStatus = getStatusById(id);
+            String desc = getDescById(id);
+            String action = activate ? "activate" : "deactivate";
+
+            int confirm = JOptionPane.showConfirmDialog(ViolationFineManagementPanel.this,
+                "Are you sure you want to " + action + " violation \"" + code + "\"?",
+                "Confirm " + action, JOptionPane.YES_NO_OPTION, JOptionPane.QUESTION_MESSAGE);
+            if (confirm != JOptionPane.YES_OPTION) return;
+
+            try {
+                boolean ok = updateViolationType(id, String.valueOf(getCodeById(id)),
+                    String.valueOf(getDescById(id)), "", activate);
+                if (ok) {
+                    try (Connection c = tvmis_villegas.db.DatabaseConnection.getConnection();
+                         PreparedStatement ps = c.prepareStatement(
+                             "UPDATE violation_fines SET is_active = ? WHERE violation_type_id = ?")) {
+                        ps.setBoolean(1, activate);
+                        ps.setInt(2, id);
+                        ps.executeUpdate();
+                    }
+                    try {
+                        int adminId = Session.getInstance().getPersonnelId();
+                        tvmis_villegas.service.ServiceFactory.getActivityLogService().log(
+                            adminId, activate ? "ACTIVATE_VIOLATION" : "DEACTIVATE_VIOLATION",
+                            "violation_types", id, null, currentStatus + " → " + (activate ? "Active" : "Inactive") + " for " + code);
+                    } catch (Exception ignored) {}
+                    JOptionPane.showMessageDialog(ViolationFineManagementPanel.this,
+                        "Violation " + action + "d successfully.", "Success", JOptionPane.INFORMATION_MESSAGE);
+                    loadStatistics();
+                    loadTable();
+                } else {
+                    JOptionPane.showMessageDialog(ViolationFineManagementPanel.this,
+                        "Failed to " + action + " violation.", "Error", JOptionPane.ERROR_MESSAGE);
+                }
+            } catch (Exception ex) {
+                JOptionPane.showMessageDialog(ViolationFineManagementPanel.this,
+                    "Error: " + ex.getMessage(), "Error", JOptionPane.ERROR_MESSAGE);
+            }
+        }
+
+        private String getCodeById(int id) {
+            for (int r = 0; r < model.getRowCount(); r++) {
+                if (model.getValueAt(r, 0).equals(id)) {
+                    return String.valueOf(model.getValueAt(r, 1));
+                }
+            }
+            return "";
+        }
+
+        private String getDescById(int id) {
+            for (int r = 0; r < model.getRowCount(); r++) {
+                if (model.getValueAt(r, 0).equals(id)) {
+                    return String.valueOf(model.getValueAt(r, 2));
+                }
+            }
+            return "";
+        }
+
+        private String getStatusById(int id) {
+            for (int r = 0; r < model.getRowCount(); r++) {
+                if (model.getValueAt(r, 0).equals(id)) {
+                    return String.valueOf(model.getValueAt(r, 9));
+                }
+            }
+            return "";
+        }
     }
 }

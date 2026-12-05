@@ -38,6 +38,11 @@ import tvmis_villegas.util.CsvExportService;
 import tvmis_villegas.util.ErrorReporter;
 import tvmis_villegas.util.UiNotify;
 import java.awt.Rectangle;
+import java.awt.Graphics;
+import java.awt.Graphics2D;
+import java.awt.RenderingHints;
+import java.awt.BasicStroke;
+import java.awt.FontMetrics;
 import java.io.File;
 import java.time.LocalDateTime;
 import java.time.format.DateTimeFormatter;
@@ -1023,10 +1028,12 @@ public class ViolationFineManagementPanel extends JPanel {
     /* ================= Action Button Column ================= */
 
     /**
-     * Renders real, clickable action buttons in the Actions column and activates
+     * Paints prominent, clickable action buttons in the Actions column and activates
      * them on a single click via table-level hit detection.
+     * Buttons are painted directly (not as child JComponents) so they render
+     * reliably as a JTable cell renderer.
      *
-     * <p>Button set per account status:</p>
+     * <p>Button set per violation status:</p>
      * <ul>
      *   <li>ACTIVE: Edit, Deactivate, View Details</li>
      *   <li>INACTIVE: Edit, Activate, View Details</li>
@@ -1036,15 +1043,16 @@ public class ViolationFineManagementPanel extends JPanel {
      * <p>Non-administrators see only an enabled View Details button; mutation
      * buttons are painted disabled.</p>
      */
-    private class ViolationActionColumn implements javax.swing.table.TableCellRenderer, java.awt.event.MouseListener {
+    private class ViolationActionColumn extends JPanel implements javax.swing.table.TableCellRenderer, java.awt.event.MouseListener {
 
-        private static final int BTN_W = 64, BTN_H = 24, GAP = 5;
+        private static final int BTN_W = 100, BTN_H = 34, GAP = 8;
+        private static final int ARC = 8;
 
         private final int column;
         private final boolean isAdmin;
 
-        /** Clickable regions for the most recently rendered row (view row -> regions). */
         private final Map<Integer, List<ButtonRegion>> rowRegions = new HashMap<>();
+        private int currentRow = -1;
 
         private static final class ButtonRegion {
             Rectangle bounds;
@@ -1057,15 +1065,25 @@ public class ViolationFineManagementPanel extends JPanel {
         ViolationActionColumn(int column, boolean isAdmin) {
             this.column = column;
             this.isAdmin = isAdmin;
+            setOpaque(true);
             table.addMouseListener(this);
         }
 
         @Override
         public java.awt.Component getTableCellRendererComponent(javax.swing.JTable table, Object value,
                 boolean isSelected, boolean hasFocus, int row, int col) {
-            String status = value == null ? "" : String.valueOf(value).toUpperCase();
-            int id = (Integer) table.getValueAt(row, 0);
+            // Status is in column 9; column 10 (this column) holds null.
+            Object statusVal = table.getValueAt(row, 9);
+            String status = statusVal == null ? "" : String.valueOf(statusVal).toUpperCase();
+            int id;
+            try {
+                id = (Integer) table.getValueAt(row, 0);
+            } catch (Exception ex) {
+                id = -1;
+            }
             String code = String.valueOf(table.getValueAt(row, 1));
+
+            currentRow = row;
 
             Rectangle cell = table.getCellRect(row, col, false);
             int cellW = cell.width;
@@ -1100,35 +1118,49 @@ public class ViolationFineManagementPanel extends JPanel {
             }
             rowRegions.put(row, regions);
 
-            // Paint the buttons onto a panel sized to the cell
-            JPanel panel = new JPanel(null);
-            panel.setOpaque(true);
-            panel.setBackground(isSelected ? new Color(235, 245, 255)
+            setBackground(isSelected ? new Color(235, 245, 255)
                     : (row % 2 == 0 ? UiKit.WHITE : UiKit.SLATE_50));
-            panel.setPreferredSize(new Dimension(cellW, cellH));
-            for (ButtonRegion br : regions) {
-                JButton b = makeActionButton(br.action, br.status);
-                b.setBounds(br.bounds);
-                panel.add(b);
-            }
-            return panel;
+            setBounds(cell);
+            return this;
         }
 
-        private JButton makeActionButton(String action, String status) {
-            boolean enabled = isAdmin && !"view".equals(action);
-            JButton b;
-            switch (action) {
-                case "edit": b = UiKit.primaryButton("Edit"); break;
-                case "delete": b = UiKit.dangerButton("Delete"); break;
-                case "activate": b = UiKit.successButton("Activate"); break;
-                case "deactivate": b = UiKit.dangerButton("Deactivate"); break;
-                default: b = UiKit.ghostButton("View"); break;
+        @Override
+        protected void paintComponent(Graphics g) {
+            super.paintComponent(g);
+            Graphics2D g2 = (Graphics2D) g.create();
+            g2.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
+
+            List<ButtonRegion> regions = rowRegions.get(currentRow);
+            if (regions == null) {
+                g2.dispose();
+                return;
             }
-            b.setEnabled(enabled);
-            b.setFont(UiKit.F_BTN.deriveFont(Font.PLAIN, 11f));
-            b.setFocusPainted(false);
-            b.setBorderPainted(true);
-            return b;
+
+            for (ButtonRegion br : regions) {
+                boolean enabled = "view".equals(br.action) || isAdmin;
+                Color bg = buttonColor(br.action, enabled);
+                Color fg = enabled ? Color.WHITE : new Color(148, 163, 184);
+
+                // Button body — rounded rectangle
+                g2.setColor(bg);
+                g2.fillRoundRect(br.bounds.x, br.bounds.y, BTN_W, BTN_H, ARC, ARC);
+
+                // Button border — slightly darker than background for definition
+                g2.setColor(enabled ? new Color(148, 163, 184) : new Color(203, 213, 225));
+                g2.setStroke(new BasicStroke(2f));
+                g2.drawRoundRect(br.bounds.x, br.bounds.y, BTN_W, BTN_H, ARC, ARC);
+
+                // Button text — bold, centered
+                g2.setColor(fg);
+                g2.setFont(UiKit.F_BTN.deriveFont(Font.BOLD, 12f));
+                FontMetrics fm = g2.getFontMetrics();
+                String label = br.action.substring(0, 1).toUpperCase() + br.action.substring(1);
+                int tx = br.bounds.x + (BTN_W - fm.stringWidth(label)) / 2;
+                int ty = br.bounds.y + ((BTN_H + fm.getAscent() - fm.getDescent()) / 2);
+                g2.drawString(label, tx, ty);
+            }
+
+            g2.dispose();
         }
 
         /* -------- MouseListener: single-click button activation -------- */
@@ -1168,6 +1200,18 @@ public class ViolationFineManagementPanel extends JPanel {
         @Override public void mouseReleased(java.awt.event.MouseEvent e) {}
         @Override public void mouseEntered(java.awt.event.MouseEvent e) {}
         @Override public void mouseExited(java.awt.event.MouseEvent e) {}
+
+        private Color buttonColor(String action, boolean enabled) {
+            if (!enabled) return new Color(226, 232, 240);
+            switch (action) {
+                case "edit":    return new Color(0, 56, 168);    // LTO blue
+                case "delete":  return new Color(206, 17, 38);   // LTO red
+                case "activate": return new Color(4, 120, 87);   // emerald
+                case "deactivate": return new Color(206, 17, 38); // LTO red
+                default: // view
+                    return new Color(100, 116, 139); // slate
+            }
+        }
 
         /* -------- Per-row action helpers -------- */
 

@@ -1,6 +1,7 @@
 package tvmis_villegas.ui;
 
 import java.awt.BorderLayout;
+import java.awt.Color;
 import java.awt.Dimension;
 import java.awt.FlowLayout;
 import java.awt.Font;
@@ -12,6 +13,7 @@ import java.sql.SQLException;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.time.format.DateTimeFormatter;
+import java.util.ArrayList;
 import java.util.List;
 import javax.swing.BorderFactory;
 import javax.swing.JButton;
@@ -40,8 +42,11 @@ import tvmis_villegas.util.ErrorReporter;
  * <p>Features:</p>
  * <ul>
  *   <li>Stat cards: Total Activities, Today's Activities, Successful Logins, Administrative Actions</li>
- *   <li>Toolbar: Search Activity, Filter by Personnel, Filter by Activity Type, Filter by Date, Refresh, Export Audit Logs</li>
+ *   <li>Toolbar: Search Activity, Filter by Personnel, Filter by Activity Type, Filter by Date, page size, Previous/Next, Refresh, Export Audit Logs</li>
  *   <li>Table: Audit ID, Personnel ID, Personnel Name, Activity, Description, Date, Time, LTO Office</li>
+ *   <li>Server-side pagination (LIMIT ?, ?) and server-side filtering (SQL WHERE)</li>
+ *   <li>Empty state when zero records match</li>
+ *   <li>Error banner on DB failure</li>
  *   <li>View Details dialog (read-only)</li>
  *   <li>Export to CSV</li>
  *   <li>Read-only — no edit or delete operations (audit logs are historical)</li>
@@ -63,6 +68,10 @@ public class AuditLogsPanel extends JPanel {
     private JComboBox<String> cmbActivityType;
     private JTextField txtStartDate;
     private JTextField txtEndDate;
+    private JComboBox<String> cmbPageSize;
+    private JButton btnPrev;
+    private JButton btnNext;
+    private JLabel lblPageInfo;
     private JButton btnRefresh;
     private JButton btnExport;
     private JButton btnViewDetails;
@@ -72,6 +81,24 @@ public class AuditLogsPanel extends JPanel {
     private JLabel statTodayVal;
     private JLabel statLoginsVal;
     private JLabel statAdminVal;
+
+    // Error banner
+    private JLabel lblErrorBanner;
+
+    // Pagination state
+    private int page = 0;
+    private int pageSize = 50;
+    private int totalRecords = 0;
+    private int totalPages = 1;
+
+    // Current filter values
+    private String currentKeyword = "";
+    private String currentPersonnel = null;
+    private String currentActivity = null;
+    private String currentStartDate = null;
+    private String currentEndDate = null;
+
+    private JScrollPane tableScroll;
 
     private final String[] COLUMNS = {
         "Audit ID", "Personnel ID", "Personnel Name", "Activity", "Description", "Date", "Time", "LTO Office"
@@ -113,6 +140,14 @@ public class AuditLogsPanel extends JPanel {
         stats.add((JPanel) c4[0]);
         add(stats, BorderLayout.NORTH);
 
+        // ================= ERROR BANNER =================
+        lblErrorBanner = new JLabel();
+        lblErrorBanner.setFont(UiKit.F_FIELD.deriveFont(Font.PLAIN, 12f));
+        lblErrorBanner.setBorder(new EmptyBorder(6, 12, 6, 12));
+        lblErrorBanner.setOpaque(true);
+        lblErrorBanner.setVisible(false);
+        add(lblErrorBanner, BorderLayout.NORTH);
+
         // ================= TOOLBAR =================
         JPanel toolbar = new JPanel(new FlowLayout(FlowLayout.LEFT, 8, 6));
         toolbar.setOpaque(false);
@@ -138,6 +173,16 @@ public class AuditLogsPanel extends JPanel {
         txtEndDate.setPreferredSize(new Dimension(130, 36));
         UiKit.setFieldHeight(txtEndDate);
 
+        cmbPageSize = new JComboBox<>(new String[]{"50", "100", "200"});
+        cmbPageSize.setPreferredSize(new Dimension(80, 36));
+        UiKit.setFieldHeight(cmbPageSize);
+
+        btnPrev = UiKit.ghostButton("Previous");
+        btnNext = UiKit.ghostButton("Next");
+        lblPageInfo = new JLabel("Page 1 of 1");
+        lblPageInfo.setFont(UiKit.F_TABLE);
+        lblPageInfo.setForeground(UiKit.SLATE_700);
+
         btnRefresh = UiKit.ghostButton("Refresh");
         btnExport = UiKit.primaryButton("Export Audit Logs");
         btnViewDetails = UiKit.primaryButton("View Details");
@@ -147,6 +192,10 @@ public class AuditLogsPanel extends JPanel {
         toolbar.add(cmbActivityType);
         toolbar.add(txtStartDate);
         toolbar.add(txtEndDate);
+        toolbar.add(cmbPageSize);
+        toolbar.add(btnPrev);
+        toolbar.add(lblPageInfo);
+        toolbar.add(btnNext);
         toolbar.add(btnRefresh);
         toolbar.add(btnExport);
         toolbar.add(btnViewDetails);
@@ -163,21 +212,25 @@ public class AuditLogsPanel extends JPanel {
         };
         table = new JTable(model);
         UiKit.styleTable(table);
-        JScrollPane scroll = new JScrollPane(table);
-        UiKit.styleScroll(scroll);
-        add(scroll, BorderLayout.CENTER);
+        tableScroll = new JScrollPane(table);
+        UiKit.styleScroll(tableScroll);
+        add(tableScroll, BorderLayout.CENTER);
 
         // ================= BUTTON ACTIONS =================
-        btnRefresh.addActionListener(e -> { loadStatistics(); loadTable(); });
+        btnRefresh.addActionListener(e -> { page = 0; loadStatistics(); loadTable(); });
         btnExport.addActionListener(e -> exportToCsv());
         btnViewDetails.addActionListener(e -> viewDetails());
-        txtSearch.addActionListener(e -> loadTable());
-        cmbPersonnel.addActionListener(e -> loadTable());
-        cmbActivityType.addActionListener(e -> loadTable());
+        btnPrev.addActionListener(e -> { if (page > 0) { page--; loadTable(); } });
+        btnNext.addActionListener(e -> { if (page < totalPages - 1) { page++; loadTable(); } });
+        cmbPageSize.addActionListener(e -> { pageSize = Integer.parseInt((String) cmbPageSize.getSelectedItem()); page = 0; loadTable(); });
+
+        txtSearch.addActionListener(e -> { page = 0; loadTable(); });
+        cmbPersonnel.addActionListener(e -> { page = 0; loadTable(); });
+        cmbActivityType.addActionListener(e -> { page = 0; loadTable(); });
         txtSearch.getDocument().addDocumentListener(new javax.swing.event.DocumentListener() {
-            public void insertUpdate(javax.swing.event.DocumentEvent e) { loadTable(); }
-            public void removeUpdate(javax.swing.event.DocumentEvent e) { loadTable(); }
-            public void changedUpdate(javax.swing.event.DocumentEvent e) { loadTable(); }
+            public void insertUpdate(javax.swing.event.DocumentEvent e) { page = 0; loadTable(); }
+            public void removeUpdate(javax.swing.event.DocumentEvent e) { page = 0; loadTable(); }
+            public void changedUpdate(javax.swing.event.DocumentEvent e) { page = 0; loadTable(); }
         });
 
         loadStatistics();
@@ -231,77 +284,198 @@ public class AuditLogsPanel extends JPanel {
         } catch (Exception ex) { ErrorReporter.unexpected("UI", ex); }
     }
 
-    /* ================= Table Loading ================= */
+    /* ================= Table Loading (server-side pagination + filtering) ================= */
 
     public void refresh() {
+        page = 0;
         loadTable();
     }
 
     private void loadTable() {
-        model.setRowCount(0);
-        try {
-            List<ActivityLog> list = logDao.listRecent(2000);
-            String raw = txtSearch.getText().trim().toLowerCase();
-            String keyword = raw.equals(((PlaceholderTextField) txtSearch).getPlaceholder()) ? "" : raw;
-            String personnel = (String) cmbPersonnel.getSelectedItem();
-            String activity = (String) cmbActivityType.getSelectedItem();
-            String startDate = txtStartDate.getText().trim();
-            String endDate = txtEndDate.getText().trim();
+        // Capture current filter values
+        currentKeyword = getSearchText();
+        Object personnelSel = cmbPersonnel.getSelectedItem();
+        currentPersonnel = ("All Personnel".equals(personnelSel) || personnelSel == null) ? null : String.valueOf(personnelSel);
+        Object activitySel = cmbActivityType.getSelectedItem();
+        currentActivity = ("All Activity Types".equals(activitySel) || activitySel == null) ? null : String.valueOf(activitySel);
+        currentStartDate = txtStartDate.getText().trim();
+        String placeholder = ((PlaceholderTextField) txtStartDate).getPlaceholder();
+        if (currentStartDate.equals(placeholder)) currentStartDate = null;
+        currentEndDate = txtEndDate.getText().trim();
+        String endPlaceholder = ((PlaceholderTextField) txtEndDate).getPlaceholder();
+        if (currentEndDate.equals(endPlaceholder)) currentEndDate = null;
 
-            if ("All Personnel".equals(personnel)) personnel = null;
-            if ("All Activity Types".equals(activity)) activity = null;
+        setErrorBanner(null, false);
 
-            for (ActivityLog log : list) {
-                Integer personnelId = log.getPersonnelId();
-                String personnelName = log.getPersonnelName() == null ? "—" : log.getPersonnelName();
-                String action = log.getAction() == null ? "—" : log.getAction();
-                String desc = log.getNewValues() == null || log.getNewValues().isEmpty()
-                    ? (log.getOldValues() == null || log.getOldValues().isEmpty() ? "—" : log.getOldValues())
-                    : log.getNewValues();
-                String office = log.getOfficeBranch() == null ? "—" : log.getOfficeBranch();
-
-                LocalDateTime createdAt = log.getCreatedAt() == null ? null
-                    : log.getCreatedAt().toLocalDateTime();
-                String logDate = createdAt != null ? createdAt.toLocalDate().format(DATE_FMT) : "—";
-                String logTime = createdAt != null ? createdAt.format(TIME_FMT) : "—";
-
-                // Keyword filter
-                if (!keyword.isEmpty()
-                    && (personnelId == null || String.valueOf(personnelId).indexOf(keyword) < 0)
-                    && !personnelName.toLowerCase().contains(keyword)
-                    && !action.toLowerCase().contains(keyword)
-                    && !desc.toLowerCase().contains(keyword)) {
-                    continue;
+        try (Connection conn = tvmis_villegas.db.DatabaseConnection.getConnection()) {
+            // Count total matching records
+            StringBuilder countSql = new StringBuilder(
+                "SELECT COUNT(*) FROM activity_logs al LEFT JOIN personnel p ON al.personnel_id = p.personnel_id WHERE 1=1");
+            List<Object> countParams = new ArrayList<>();
+            appendFilters(countSql, countParams);
+            try (PreparedStatement ps = conn.prepareStatement(countSql.toString())) {
+                setParams(ps, countParams);
+                try (ResultSet rs = ps.executeQuery()) {
+                    if (rs.next()) totalRecords = rs.getInt(1);
                 }
-
-                // Personnel filter
-                if (personnel != null && !personnelName.equals(personnel)) continue;
-
-                // Activity type filter
-                if (activity != null && !action.equalsIgnoreCase(activity)) continue;
-
-                // Date range filter
-                if ((startDate != null && !startDate.isEmpty()) || (endDate != null && !endDate.isEmpty())) {
-                    if (createdAt == null) continue;
-                    LocalDate ld = createdAt.toLocalDate();
-                    if (startDate != null && !startDate.isEmpty() && ld.compareTo(LocalDate.parse(startDate)) < 0) continue;
-                    if (endDate != null && !endDate.isEmpty() && ld.compareTo(LocalDate.parse(endDate)) > 0) continue;
-                }
-
-                model.addRow(new Object[]{
-                    log.getLogId(),
-                    personnelId == null ? "—" : personnelId,
-                    personnelName,
-                    action,
-                    desc,
-                    logDate,
-                    logTime,
-                    office
-                });
             }
-        } catch (Exception ex) {
+            totalPages = Math.max(1, (int) Math.ceil((double) totalRecords / pageSize));
+            if (page >= totalPages) page = totalPages - 1;
+            if (page < 0) page = 0;
+
+            // Fetch page of records
+            StringBuilder dataSql = new StringBuilder(
+                "SELECT al.log_id, al.personnel_id, p.full_name, al.action, al.new_values, al.old_values, " +
+                "al.created_at, p.office_branch " +
+                "FROM activity_logs al LEFT JOIN personnel p ON al.personnel_id = p.personnel_id WHERE 1=1");
+            List<Object> dataParams = new ArrayList<>();
+            appendFilters(dataSql, dataParams);
+            dataSql.append(" ORDER BY al.created_at DESC LIMIT ?, ?");
+            dataParams.add(page * pageSize);
+            dataParams.add(pageSize);
+
+            model.setRowCount(0);
+            try (PreparedStatement ps = conn.prepareStatement(dataSql.toString())) {
+                setParams(ps, dataParams);
+                try (ResultSet rs = ps.executeQuery()) {
+                    while (rs.next()) {
+                        Integer personnelId = rs.getInt("personnel_id");
+                        if (rs.wasNull()) personnelId = null;
+                        String personnelName = rs.getString("full_name");
+                        if (personnelName == null || personnelName.isEmpty()) personnelName = "—";
+                        String action = rs.getString("action");
+                        if (action == null || action.isEmpty()) action = "—";
+                        String newVals = rs.getString("new_values");
+                        String oldVals = rs.getString("old_values");
+                        String desc = (newVals != null && !newVals.isEmpty()) ? newVals
+                            : ((oldVals != null && !oldVals.isEmpty()) ? oldVals : "—");
+                        String office = rs.getString("office_branch");
+                        if (office == null || office.isEmpty()) office = "—";
+
+                        java.sql.Timestamp ts = rs.getTimestamp("created_at");
+                        LocalDateTime createdAt = ts != null ? ts.toLocalDateTime() : null;
+                        String logDate = createdAt != null ? createdAt.toLocalDate().format(DATE_FMT) : "—";
+                        String logTime = createdAt != null ? createdAt.format(TIME_FMT) : "—";
+
+                        model.addRow(new Object[]{
+                            rs.getInt("log_id"),
+                            personnelId == null ? "—" : personnelId,
+                            personnelName,
+                            action,
+                            desc,
+                            logDate,
+                            logTime,
+                            office
+                        });
+                    }
+                }
+            }
+
+            updatePaginationControls();
+
+            if (model.getRowCount() == 0) {
+                showEmptyState();
+            } else {
+                hideEmptyState();
+            }
+
+        } catch (SQLException ex) {
+            setErrorBanner("Database error: " + ex.getMessage(), true);
             ErrorReporter.unexpected("UI", ex);
+            showEmptyState();
         }
+    }
+
+    private void appendFilters(StringBuilder sql, List<Object> params) {
+        // Keyword: search personnel name, activity, or description
+        if (currentKeyword != null && !currentKeyword.isEmpty()) {
+            sql.append(" AND (p.full_name LIKE ? OR al.action LIKE ? OR al.new_values LIKE ? OR al.old_values LIKE ?)");
+            String like = "%" + currentKeyword + "%";
+            params.add(like); params.add(like); params.add(like); params.add(like);
+        }
+        // Personnel filter
+        if (currentPersonnel != null) {
+            sql.append(" AND p.full_name = ?");
+            params.add(currentPersonnel);
+        }
+        // Activity type filter
+        if (currentActivity != null) {
+            sql.append(" AND al.action = ?");
+            params.add(currentActivity);
+        }
+        // Date range filter
+        if (currentStartDate != null && !currentStartDate.isEmpty()) {
+            sql.append(" AND DATE(al.created_at) >= ?");
+            params.add(currentStartDate);
+        }
+        if (currentEndDate != null && !currentEndDate.isEmpty()) {
+            sql.append(" AND DATE(al.created_at) <= ?");
+            params.add(currentEndDate);
+        }
+    }
+
+    private void setParams(PreparedStatement ps, List<Object> params) throws SQLException {
+        for (int i = 0; i < params.size(); i++) {
+            ps.setObject(i + 1, params.get(i));
+        }
+    }
+
+    private String getSearchText() {
+        String raw = txtSearch.getText().trim();
+        String placeholder = ((PlaceholderTextField) txtSearch).getPlaceholder();
+        if (raw.equals(placeholder) || raw.isEmpty()) return "";
+        return raw.toLowerCase();
+    }
+
+    private void updatePaginationControls() {
+        int from = (totalRecords == 0) ? 0 : (page * pageSize + 1);
+        int to = Math.min(page * pageSize + pageSize, totalRecords);
+        lblPageInfo.setText(String.format("Page %d of %d  (%d–%d of %d)",
+            page + 1, totalPages, from, to, totalRecords));
+        btnPrev.setEnabled(page > 0);
+        btnNext.setEnabled(page < totalPages - 1);
+    }
+
+    private void setErrorBanner(String message, boolean error) {
+        boolean show = message != null && !message.isEmpty();
+        lblErrorBanner.setVisible(show);
+        if (!show) return;
+        lblErrorBanner.setText(message);
+        if (error) {
+            lblErrorBanner.setForeground(new Color(185, 28, 28));
+            lblErrorBanner.setBackground(new Color(254, 243, 199));
+        } else {
+            lblErrorBanner.setForeground(new Color(4, 120, 87));
+            lblErrorBanner.setBackground(new Color(220, 252, 231));
+        }
+    }
+
+    /* ================= Empty State ================= */
+
+    private void showEmptyState() {
+        remove(tableScroll);
+        JPanel empty = UiKit.emptyStatePanel(
+            Icons.get(Icons.Kind.DOCUMENT, 48, UiKit.SLATE_500),
+            "No audit records found",
+            "No activity log records match your search and filters.");
+        empty.setName("emptyState");
+        add(empty, BorderLayout.CENTER);
+        revalidate();
+        repaint();
+    }
+
+    private void hideEmptyState() {
+        for (java.awt.Component c : getComponents()) {
+            if (c instanceof JPanel p && "emptyState".equals(p.getName())) {
+                remove(p);
+                break;
+            }
+        }
+        if (tableScroll.getParent() == null) {
+            add(tableScroll, BorderLayout.CENTER);
+        }
+        revalidate();
+        repaint();
     }
 
     /* ================= Export to CSV ================= */

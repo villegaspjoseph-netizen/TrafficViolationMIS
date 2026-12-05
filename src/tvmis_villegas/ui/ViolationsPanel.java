@@ -383,7 +383,7 @@ public class ViolationsPanel extends JPanel {
         chkMyIssued.setOpaque(false);
         chkMyIssued.setFocusPainted(false);
         // Enforcers default to seeing their own issued violations
-        chkMyIssued.setSelected(Session.getInstance().isEnforcer() || Session.getInstance().isFieldOfficer());
+        chkMyIssued.setSelected(true);
         chkMyIssued.addItemListener(e -> {
             showMyIssuedOnly = chkMyIssued.isSelected();
             loadTable();

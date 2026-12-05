@@ -2,16 +2,23 @@ package tvmis_villegas.ui;
 
 import java.awt.BorderLayout;
 import java.awt.Color;
+import java.awt.Component;
 import java.awt.Dimension;
 import java.awt.FlowLayout;
 import java.awt.Font;
 import java.awt.GridLayout;
+import java.awt.Rectangle;
 import java.awt.event.ActionEvent;
 import java.awt.event.ActionListener;
+import java.awt.event.MouseEvent;
+import java.awt.event.MouseListener;
 import java.sql.SQLException;
 import java.time.LocalDateTime;
 import java.time.format.DateTimeFormatter;
+import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
 import javax.swing.BorderFactory;
 import javax.swing.JButton;
 import javax.swing.JComboBox;
@@ -26,7 +33,7 @@ import javax.swing.SwingConstants;
 import javax.swing.SwingWorker;
 import javax.swing.border.EmptyBorder;
 import javax.swing.table.DefaultTableModel;
-import javax.swing.table.TableRowSorter;
+import javax.swing.table.TableCellRenderer;
 import tvmis_villegas.model.Personnel;
 import tvmis_villegas.model.Session;
 import tvmis_villegas.region.RegionXiService;
@@ -34,13 +41,12 @@ import tvmis_villegas.region.RegistrationResult;
 import tvmis_villegas.service.ActivityLogService;
 import tvmis_villegas.service.PersonnelService;
 import tvmis_villegas.service.ServiceFactory;
-import tvmis_villegas.ui.Icons;
 import tvmis_villegas.util.ErrorReporter;
 
 /**
  * Personnel Management — Administrator-only panel for managing LTO Region XI
  * personnel accounts with database-driven statistics, full CRUD operations,
- * pagination, debounced search, inline row actions, and account approval
+ * pagination, debounced search, inline row action buttons, and account approval
  * workflow.
  *
  * <p>Design:</p>
@@ -49,10 +55,12 @@ import tvmis_villegas.util.ErrorReporter;
  *   <li>Pagination: 25 / 50 / 100 rows per page, Previous / Next, page info.</li>
  *   <li>Debounced search (~300 ms) + Enter-to-search.</li>
  *   <li>Empty state panel when zero records match.</li>
- *   <li>Inline action chips per row (Approve / Reject / Suspend / Reactivate /
- *       View Details) gated by status and administrator role.</li>
- *   <li>Toolbar buttons (View Details / Approve / Reject / Activate /
- *       Deactivate) gated on selection.</li>
+ *   <li><b>Functional action buttons</b> in the Actions column:
+ *       PENDING → Approve / Reject / View Details;
+ *       ACTIVE → Suspend / View Details;
+ *       SUSPENDED / INACTIVE → Reactivate / View Details;
+ *       REJECTED → View Details.</li>
+ *   <li>Toolbar buttons gated on selection.</li>
  *   <li>Non-blocking error banner on DB failure.</li>
  *   <li>All admin actions write audit logs via {@link ActivityLogService}.</li>
  * </ul>
@@ -111,25 +119,29 @@ public class PersonnelManagementPanel extends JPanel {
         setLayout(new BorderLayout(12, 12));
         setBorder(new EmptyBorder(12, 12, 12, 12));
 
-        // ================= HEADER =================
-        JPanel header = new JPanel(new BorderLayout(0, 0));
-        header.setOpaque(false);
-        header.setBorder(new EmptyBorder(0, 0, 8, 0));
-        header.add(UiKit.sectionHeader("Personnel Management",
-            "Manage authorized LTO Region XI personnel and account access."), BorderLayout.WEST);
-        add(header, BorderLayout.NORTH);
+        // ================= NORTH WRAPPER (header, banner, stats, toolbar) =================
+        // A single BoxLayout stack so all four regions render instead of
+        // clobbering each other in BorderLayout.NORTH.
+        JPanel north = new JPanel();
+        north.setLayout(new javax.swing.BoxLayout(north, javax.swing.BoxLayout.Y_AXIS));
+        north.setOpaque(false);
 
-        // ================= ERROR BANNER (hidden by default) =================
+        // Header
+        north.add(UiKit.sectionHeader("Personnel Management",
+            "Manage authorized LTO Region XI personnel and account access."));
+
+        // Error banner (hidden by default)
         lblErrorBanner = new JLabel();
         lblErrorBanner.setFont(UiKit.F_FIELD.deriveFont(Font.PLAIN, 12f));
-        lblErrorBorder(lblErrorBanner);
+        lblErrorBanner.setBorder(new EmptyBorder(6, 12, 6, 12));
+        lblErrorBanner.setOpaque(true);
         lblErrorBanner.setVisible(false);
-        add(lblErrorBanner, BorderLayout.NORTH);
+        north.add(lblErrorBanner);
 
-        // ================= STAT CARDS =================
+        // Stat cards
         JPanel stats = new JPanel(new GridLayout(1, 4, 12, 0));
         stats.setOpaque(false);
-        stats.setBorder(new EmptyBorder(0, 0, 10, 0));
+        stats.setBorder(new EmptyBorder(10, 0, 10, 0));
 
         Object[] c1 = UiKit.statCardWithValue("Total Personnel", "0", UiKit.NAVY);
         statTotalVal = (JLabel) c1[1];
@@ -144,12 +156,12 @@ public class PersonnelManagementPanel extends JPanel {
         stats.add((JPanel) c2[0]);
         stats.add((JPanel) c3[0]);
         stats.add((JPanel) c4[0]);
-        add(stats, BorderLayout.NORTH);
+        north.add(stats);
 
-        // ================= TOOLBAR =================
+        // Toolbar
         JPanel toolbar = new JPanel(new FlowLayout(FlowLayout.LEFT, 10, 6));
         toolbar.setOpaque(false);
-        toolbar.setBorder(new EmptyBorder(0, 0, 8, 0));
+        toolbar.setBorder(new EmptyBorder(0, 0, 4, 0));
 
         txtSearch = new PlaceholderTextField("Search personnel by name, employee number, username...");
         txtSearch.setPreferredSize(new Dimension(300, 36));
@@ -163,18 +175,18 @@ public class PersonnelManagementPanel extends JPanel {
         cmbPageSize.setPreferredSize(new Dimension(70, 36));
         UiKit.setFieldHeight(cmbPageSize);
 
-        btnPrev = UiKit.ghostButton("Previous", Icons.get(Icons.Kind.CHEVRON_DOWN, 16, UiKit.TEXT_DARK));
-        btnNext = UiKit.ghostButton("Next", Icons.get(Icons.Kind.CHEVRON_DOWN, 16, UiKit.TEXT_DARK));
+        btnPrev = UiKit.ghostButton("Previous");
+        btnNext = UiKit.ghostButton("Next");
         lblPageInfo = new JLabel("Page 1 of 1");
         lblPageInfo.setFont(UiKit.F_FIELD);
         lblPageInfo.setForeground(UiKit.SLATE_700);
 
-        JButton btnRefresh = UiKit.ghostButton("Refresh", Icons.get(Icons.Kind.REFRESH, 16, UiKit.TEXT_DARK));
-        JButton btnViewDetails = UiKit.primaryButton("View Details", Icons.get(Icons.Kind.ID_CARD, 16, UiKit.WHITE));
-        JButton btnApprove = UiKit.successButton("Approve", Icons.get(Icons.Kind.SUCCESS, 16, UiKit.WHITE));
-        JButton btnReject = UiKit.dangerButton("Reject", Icons.get(Icons.Kind.WARNING, 16, UiKit.WHITE));
-        JButton btnActivate = UiKit.successButton("Activate", Icons.get(Icons.Kind.SUCCESS, 16, UiKit.WHITE));
-        JButton btnDeactivate = UiKit.dangerButton("Deactivate", Icons.get(Icons.Kind.DELETE, 16, UiKit.WHITE));
+        JButton btnRefresh = UiKit.ghostButton("Refresh");
+        JButton btnViewDetails = UiKit.primaryButton("View Details");
+        JButton btnApprove = UiKit.successButton("Approve");
+        JButton btnReject = UiKit.dangerButton("Reject");
+        JButton btnActivate = UiKit.successButton("Activate");
+        JButton btnDeactivate = UiKit.dangerButton("Deactivate");
 
         toolbar.add(txtSearch);
         toolbar.add(cmbStatusFilter);
@@ -190,7 +202,9 @@ public class PersonnelManagementPanel extends JPanel {
         toolbar.add(btnActivate);
         toolbar.add(btnDeactivate);
 
-        add(toolbar, BorderLayout.NORTH);
+        north.add(toolbar);
+
+        add(north, BorderLayout.NORTH);
 
         // ================= TABLE =================
         model = new DefaultTableModel(COLUMNS, 0) {
@@ -212,16 +226,19 @@ public class PersonnelManagementPanel extends JPanel {
         table.getColumnModel().getColumn(8).setPreferredWidth(100);
         table.getColumnModel().getColumn(9).setPreferredWidth(130);
         table.getColumnModel().getColumn(10).setPreferredWidth(130);
-        table.getColumnModel().getColumn(11).setPreferredWidth(200);
+        // Actions column — wide enough for 2–3 small buttons
+        table.getColumnModel().getColumn(11).setPreferredWidth(210);
+        table.getColumnModel().getColumn(11).setMaxWidth(260);
 
         table.getColumnModel().getColumn(8).setCellRenderer(new StatusBadgeRenderer());
+
+        // Install the functional button renderer for the Actions column.
+        // Buttons are activated via single-click hit detection (see PersonnelActionColumn).
+        table.getColumnModel().getColumn(11).setCellRenderer(new PersonnelActionColumn(11, isAdmin));
 
         tableScroll = new JScrollPane(table);
         UiKit.styleScroll(tableScroll);
         add(tableScroll, BorderLayout.CENTER);
-
-        // ================= EMPTY STATE (hidden by default) =================
-        // Inserted into CENTER when no records match, replacing the scroll pane.
 
         // ================= BUTTON ACTIONS =================
         btnRefresh.addActionListener(e -> { page = 0; loadPage(); });
@@ -278,15 +295,17 @@ public class PersonnelManagementPanel extends JPanel {
     }
 
     private void setErrorBanner(String message, boolean error) {
-        lblErrorBanner.setText(message == null ? "" : message);
-        lblErrorBanner.setForeground(error ? new Color(185, 28, 28) : new Color(4, 120, 87));
-        lblErrorBanner.setVisible(message != null && !message.isEmpty());
-    }
-
-    private static void lblErrorBorder(JLabel label) {
-        label.setBorder(new EmptyBorder(6, 12, 6, 12));
-        label.setOpaque(true);
-        label.setBackground(new Color(254, 243, 199));
+        boolean show = message != null && !message.isEmpty();
+        lblErrorBanner.setVisible(show);
+        if (!show) return;
+        lblErrorBanner.setText(message);
+        if (error) {
+            lblErrorBanner.setForeground(new Color(185, 28, 28));
+            lblErrorBanner.setBackground(new Color(254, 243, 199));
+        } else {
+            lblErrorBanner.setForeground(new Color(4, 120, 87));
+            lblErrorBanner.setBackground(new Color(220, 252, 231));
+        }
     }
 
     /* ================= Statistics ================= */
@@ -319,7 +338,6 @@ public class PersonnelManagementPanel extends JPanel {
     /* ================= Page Loading (single JOINed query) ================= */
 
     private void loadPage() {
-        // Use a SwingWorker so the debounced search doesn't block the EDT
         new SwingWorker<Void, String>() {
             private String error;
 
@@ -331,20 +349,12 @@ public class PersonnelManagementPanel extends JPanel {
                     totalRecords = personnelDao.count(currentKeyword, currentStatus);
                     totalPages = Math.max(1, (int) Math.ceil((double) totalRecords / pageSize));
                     if (page >= totalPages) page = totalPages - 1;
-
-                    publish(""); // signal data ready via done()
-                    // We need the list on the EDT — store it in a field
                     PersonnelManagementPanel.this.currentList = list;
                 } catch (Exception ex) {
                     error = ex.getMessage();
                     ErrorReporter.unexpected("UI", ex);
                 }
                 return null;
-            }
-
-            @Override
-            protected void process(List<String> chunks) {
-                // not used
             }
 
             @Override
@@ -361,7 +371,6 @@ public class PersonnelManagementPanel extends JPanel {
         }.execute();
     }
 
-    // Field to pass data from SwingWorker to EDT
     private List<Personnel> currentList = java.util.Collections.emptyList();
 
     private void renderTable(List<Personnel> list) {
@@ -392,30 +401,12 @@ public class PersonnelManagementPanel extends JPanel {
                 status,
                 regDate,
                 lastLogin,
-                buildActionChip(status)
+                null // Actions column — rendered by PersonnelActionColumn
             });
         }
 
-        // Restore selection if possible
         table.clearSelection();
         updateToolbarButtons();
-    }
-
-    private String buildActionChip(String status) {
-        StringBuilder chip = new StringBuilder();
-        boolean admin = isAdmin;
-        if ("PENDING".equalsIgnoreCase(status)) {
-            chip.append("Approve  |  Reject  |  View Details");
-        } else if ("ACTIVE".equalsIgnoreCase(status)) {
-            chip.append("Suspend  |  View Details");
-        } else if ("SUSPENDED".equalsIgnoreCase(status) || "INACTIVE".equalsIgnoreCase(status)) {
-            chip.append("Reactivate  |  View Details");
-        } else if ("REJECTED".equalsIgnoreCase(status)) {
-            chip.append("View Details");
-        } else {
-            chip.append("View Details");
-        }
-        return chip.toString();
     }
 
     private void updatePaginationControls() {
@@ -429,8 +420,6 @@ public class PersonnelManagementPanel extends JPanel {
 
     private void updateToolbarButtons() {
         boolean hasSelection = table.getSelectedRow() >= 0;
-        // Buttons are referenced via closure; we re-check selection in each action.
-        // Here we just enable/disable the view/edit group.
     }
 
     /* ================= Empty State ================= */
@@ -448,7 +437,7 @@ public class PersonnelManagementPanel extends JPanel {
     }
 
     private void hideEmptyState() {
-        for (java.awt.Component c : getComponents()) {
+        for (Component c : getComponents()) {
             if (c instanceof JPanel p && "emptyState".equals(p.getName())) {
                 remove(p);
                 break;
@@ -535,8 +524,8 @@ public class PersonnelManagementPanel extends JPanel {
         JButton btnReject = UiKit.dangerButton("Reject");
         JButton btnDeactivate = UiKit.dangerButton("Deactivate");
 
-        btnClose.addActionListener(e -> d.dispose());
-        btnApprove.addActionListener(e -> {
+        btnClose.addActionListener(ev -> d.dispose());
+        btnApprove.addActionListener(ev -> {
             if (!"PENDING".equalsIgnoreCase(status)) {
                 JOptionPane.showMessageDialog(d,
                     "Only pending accounts can be approved.", "Invalid Action",
@@ -549,7 +538,7 @@ public class PersonnelManagementPanel extends JPanel {
             if (confirm != JOptionPane.YES_OPTION) return;
             doApprove(pid, name, d);
         });
-        btnReject.addActionListener(e -> {
+        btnReject.addActionListener(ev -> {
             if (!"PENDING".equalsIgnoreCase(status)) {
                 JOptionPane.showMessageDialog(d,
                     "Only pending accounts can be rejected.", "Invalid Action",
@@ -566,7 +555,7 @@ public class PersonnelManagementPanel extends JPanel {
             }
             doReject(pid, name, reason.trim(), d);
         });
-        btnDeactivate.addActionListener(e -> {
+        btnDeactivate.addActionListener(ev -> {
             if (!"ACTIVE".equalsIgnoreCase(status)) {
                 JOptionPane.showMessageDialog(d,
                     "Only active accounts can be deactivated.", "Invalid Action",
@@ -782,7 +771,7 @@ public class PersonnelManagementPanel extends JPanel {
         int adminId = Session.getInstance().getPersonnelId();
         int accountId = getAccountIdByPersonnel(pid);
         if (accountId < 0) {
-            JOptionPane.showMessageDialog(parent,
+            showMsg(parent == null ? this : parent,
                 "Could not find account record.", "Error", JOptionPane.ERROR_MESSAGE);
             return;
         }
@@ -792,14 +781,17 @@ public class PersonnelManagementPanel extends JPanel {
                 ServiceFactory.getActivityLogService().log(adminId, "APPROVE_PERSONNEL",
                     "user_accounts", accountId, null, "PENDING → ACTIVE for " + name);
             } catch (Exception ignored) {}
-            JOptionPane.showMessageDialog(parent, result.getMessage(), "Approved",
-                JOptionPane.INFORMATION_MESSAGE);
-            parent.dispose();
+            if (parent != null) {
+                showMsg(parent, result.getMessage(), "Approved", JOptionPane.INFORMATION_MESSAGE);
+                parent.dispose();
+            } else {
+                showMsg(PersonnelManagementPanel.this, result.getMessage(), "Approved", JOptionPane.INFORMATION_MESSAGE);
+            }
             page = 0;
             loadPage();
             loadStatistics();
         } else {
-            JOptionPane.showMessageDialog(parent, result.getMessage(), "Approval Failed",
+            showMsg(parent == null ? this : parent, result.getMessage(), "Approval Failed",
                 JOptionPane.ERROR_MESSAGE);
         }
     }
@@ -808,7 +800,7 @@ public class PersonnelManagementPanel extends JPanel {
         int adminId = Session.getInstance().getPersonnelId();
         int accountId = getAccountIdByPersonnel(pid);
         if (accountId < 0) {
-            JOptionPane.showMessageDialog(parent,
+            showMsg(parent == null ? this : parent,
                 "Could not find account record.", "Error", JOptionPane.ERROR_MESSAGE);
             return;
         }
@@ -819,14 +811,17 @@ public class PersonnelManagementPanel extends JPanel {
                     "user_accounts", accountId, null,
                     "PENDING → REJECTED for " + name + ". Reason: " + reason);
             } catch (Exception ignored) {}
-            JOptionPane.showMessageDialog(parent, result.getMessage(), "Rejected",
-                JOptionPane.INFORMATION_MESSAGE);
-            parent.dispose();
+            if (parent != null) {
+                showMsg(parent, result.getMessage(), "Rejected", JOptionPane.INFORMATION_MESSAGE);
+                parent.dispose();
+            } else {
+                showMsg(PersonnelManagementPanel.this, result.getMessage(), "Rejected", JOptionPane.INFORMATION_MESSAGE);
+            }
             page = 0;
             loadPage();
             loadStatistics();
         } else {
-            JOptionPane.showMessageDialog(parent, result.getMessage(), "Rejection Failed",
+            showMsg(parent == null ? this : parent, result.getMessage(), "Rejection Failed",
                 JOptionPane.ERROR_MESSAGE);
         }
     }
@@ -835,7 +830,7 @@ public class PersonnelManagementPanel extends JPanel {
         int adminId = Session.getInstance().getPersonnelId();
         int accountId = getAccountIdByPersonnel(pid);
         if (accountId < 0) {
-            JOptionPane.showMessageDialog(parent,
+            showMsg(parent == null ? this : parent,
                 "Could not find account record.", "Error", JOptionPane.ERROR_MESSAGE);
             return;
         }
@@ -845,35 +840,62 @@ public class PersonnelManagementPanel extends JPanel {
                 ServiceFactory.getActivityLogService().log(adminId, "DEACTIVATE_PERSONNEL",
                     "user_accounts", accountId, null, "ACTIVE → SUSPENDED for " + name);
             } catch (Exception ignored) {}
-            JOptionPane.showMessageDialog(parent, result.getMessage(), "Deactivated",
-                JOptionPane.INFORMATION_MESSAGE);
-            parent.dispose();
+            if (parent != null) {
+                showMsg(parent, result.getMessage(), "Deactivated", JOptionPane.INFORMATION_MESSAGE);
+                parent.dispose();
+            } else {
+                showMsg(PersonnelManagementPanel.this, result.getMessage(), "Deactivated", JOptionPane.INFORMATION_MESSAGE);
+            }
             page = 0;
             loadPage();
             loadStatistics();
         } else {
-            JOptionPane.showMessageDialog(parent, result.getMessage(), "Deactivation Failed",
+            showMsg(parent == null ? this : parent, result.getMessage(), "Deactivation Failed",
                 JOptionPane.ERROR_MESSAGE);
         }
+    }
+
+    private void doReactivate(int pid, String name) {
+        int adminId = Session.getInstance().getPersonnelId();
+        int accountId = getAccountIdByPersonnel(pid);
+        if (accountId < 0) {
+            showMsg(PersonnelManagementPanel.this, "Could not find account record.", "Error", JOptionPane.ERROR_MESSAGE);
+            return;
+        }
+        RegistrationResult result = RegionXiService.reactivate(accountId, adminId);
+        if (result.isSuccess()) {
+            try {
+                ServiceFactory.getActivityLogService().log(adminId, "ACTIVATE_PERSONNEL",
+                    "user_accounts", accountId, null, "SUSPENDED → ACTIVE for " + name);
+            } catch (Exception ignored) {}
+            showMsg(PersonnelManagementPanel.this, result.getMessage(), "Reactivated", JOptionPane.INFORMATION_MESSAGE);
+            page = 0;
+            loadPage();
+            loadStatistics();
+        } else {
+            showMsg(PersonnelManagementPanel.this, result.getMessage(), "Reactivate Failed", JOptionPane.ERROR_MESSAGE);
+        }
+    }
+
+    private static void showMsg(Component parent, String msg, String title, int type) {
+        JOptionPane.showMessageDialog(parent, msg, title, type);
     }
 
     private void approveSelected() {
         int pid = getSelectedPid();
         if (pid < 0) {
-            JOptionPane.showMessageDialog(this,
-                "Select a personnel record first.", "No Selection",
+            showMsg(PersonnelManagementPanel.this, "Select a personnel record first.", "No Selection",
                 JOptionPane.WARNING_MESSAGE);
             return;
         }
         String name = getSelectedName();
         String status = getSelectedStatus();
         if (!"PENDING".equalsIgnoreCase(status)) {
-            JOptionPane.showMessageDialog(this,
-                "Only pending accounts can be approved.", "Invalid Action",
+            showMsg(PersonnelManagementPanel.this, "Only pending accounts can be approved.", "Invalid Action",
                 JOptionPane.WARNING_MESSAGE);
             return;
         }
-        int confirm = JOptionPane.showConfirmDialog(this,
+        int confirm = JOptionPane.showConfirmDialog(PersonnelManagementPanel.this,
             "Approve account for \"" + name + "\"?",
             "Confirm Approve", JOptionPane.YES_NO_OPTION, JOptionPane.QUESTION_MESSAGE);
         if (confirm != JOptionPane.YES_OPTION) return;
@@ -883,25 +905,22 @@ public class PersonnelManagementPanel extends JPanel {
     private void rejectSelected() {
         int pid = getSelectedPid();
         if (pid < 0) {
-            JOptionPane.showMessageDialog(this,
-                "Select a personnel record first.", "No Selection",
+            showMsg(PersonnelManagementPanel.this, "Select a personnel record first.", "No Selection",
                 JOptionPane.WARNING_MESSAGE);
             return;
         }
         String name = getSelectedName();
         String status = getSelectedStatus();
         if (!"PENDING".equalsIgnoreCase(status)) {
-            JOptionPane.showMessageDialog(this,
-                "Only pending accounts can be rejected.", "Invalid Action",
+            showMsg(PersonnelManagementPanel.this, "Only pending accounts can be rejected.", "Invalid Action",
                 JOptionPane.WARNING_MESSAGE);
             return;
         }
-        String reason = JOptionPane.showInputDialog(this,
+        String reason = JOptionPane.showInputDialog(PersonnelManagementPanel.this,
             "Enter rejection reason for \"" + name + "\":",
             "Reject Account", JOptionPane.QUESTION_MESSAGE);
         if (reason == null || reason.trim().isEmpty()) {
-            JOptionPane.showMessageDialog(this,
-                "A rejection reason is required.", "Validation Error",
+            showMsg(PersonnelManagementPanel.this, "A rejection reason is required.", "Validation Error",
                 JOptionPane.ERROR_MESSAGE);
             return;
         }
@@ -911,8 +930,7 @@ public class PersonnelManagementPanel extends JPanel {
     private void toggleAccount(boolean activate) {
         int pid = getSelectedPid();
         if (pid < 0) {
-            JOptionPane.showMessageDialog(this,
-                "Select a personnel record first.", "No Selection",
+            showMsg(PersonnelManagementPanel.this, "Select a personnel record first.", "No Selection",
                 JOptionPane.WARNING_MESSAGE);
             return;
         }
@@ -922,19 +940,17 @@ public class PersonnelManagementPanel extends JPanel {
         String action = activate ? "activate" : "deactivate";
         if (activate && !"SUSPENDED".equalsIgnoreCase(status)
             && !"INACTIVE".equalsIgnoreCase(status)) {
-            JOptionPane.showMessageDialog(this,
-                "Only suspended or inactive accounts can be reactivated.", "Invalid Action",
+            showMsg(PersonnelManagementPanel.this, "Only suspended or inactive accounts can be reactivated.", "Invalid Action",
                 JOptionPane.WARNING_MESSAGE);
             return;
         }
         if (!activate && !"ACTIVE".equalsIgnoreCase(status)) {
-            JOptionPane.showMessageDialog(this,
-                "Only active accounts can be deactivated.", "Invalid Action",
+            showMsg(PersonnelManagementPanel.this, "Only active accounts can be deactivated.", "Invalid Action",
                 JOptionPane.WARNING_MESSAGE);
             return;
         }
 
-        int confirm = JOptionPane.showConfirmDialog(this,
+        int confirm = JOptionPane.showConfirmDialog(PersonnelManagementPanel.this,
             action + " account for \"" + name + "\"?",
             "Confirm " + capitalize(action),
             JOptionPane.YES_NO_OPTION, JOptionPane.QUESTION_MESSAGE);
@@ -943,8 +959,7 @@ public class PersonnelManagementPanel extends JPanel {
         int adminId = Session.getInstance().getPersonnelId();
         int accountId = getAccountIdByPersonnel(pid);
         if (accountId < 0) {
-            JOptionPane.showMessageDialog(this,
-                "Could not find account record.", "Error", JOptionPane.ERROR_MESSAGE);
+            showMsg(PersonnelManagementPanel.this, "Could not find account record.", "Error", JOptionPane.ERROR_MESSAGE);
             return;
         }
 
@@ -962,14 +977,12 @@ public class PersonnelManagementPanel extends JPanel {
                     "user_accounts", accountId, null,
                     status + " → " + (activate ? "ACTIVE" : "SUSPENDED") + " for " + name);
             } catch (Exception ignored) {}
-            JOptionPane.showMessageDialog(this, result.getMessage(),
-                capitalize(action) + "d", JOptionPane.INFORMATION_MESSAGE);
+            showMsg(PersonnelManagementPanel.this, result.getMessage(), capitalize(action) + "d", JOptionPane.INFORMATION_MESSAGE);
             page = 0;
             loadPage();
             loadStatistics();
         } else {
-            JOptionPane.showMessageDialog(this, result.getMessage(),
-                capitalize(action) + " Failed", JOptionPane.ERROR_MESSAGE);
+            showMsg(PersonnelManagementPanel.this, result.getMessage(), capitalize(action) + " Failed", JOptionPane.ERROR_MESSAGE);
         }
     }
 
@@ -983,19 +996,215 @@ public class PersonnelManagementPanel extends JPanel {
         private static final long serialVersionUID = 1L;
 
         @Override
-        public java.awt.Component getTableCellRendererComponent(javax.swing.JTable table, Object value,
+        public Component getTableCellRendererComponent(javax.swing.JTable table, Object value,
                 boolean selected, boolean focused, int row, int column) {
             String s = value == null ? "" : value.toString().toUpperCase();
             JLabel badge = UiKit.statusBadge(s);
             badge.setHorizontalAlignment(SwingConstants.CENTER);
+            badge.setOpaque(true);
+            badge.setBorder(new EmptyBorder(4, 10, 4, 10));
             if (selected) {
                 badge.setBackground(new Color(235, 245, 255));
-                badge.setOpaque(true);
-            } else {
-                badge.setOpaque(true);
             }
-            badge.setBorder(new EmptyBorder(4, 10, 4, 10));
             return badge;
+        }
+    }
+
+    /* ================= Action Button Column ================= */
+
+    /**
+     * Renders real, clickable action buttons in the Actions column and activates
+     * them on a single click via table-level hit detection (no cell-editing
+     * mode required).
+     *
+     * <p>Button set per account status:</p>
+     * <ul>
+     *   <li>PENDING: Approve, Reject, View Details</li>
+     *   <li>ACTIVE: Suspend, View Details</li>
+     *   <li>SUSPENDED / INACTIVE: Reactivate, View Details</li>
+     *   <li>REJECTED: View Details</li>
+     * </ul>
+     *
+     * <p>Non-administrators see only an enabled View Details button; mutation
+     * buttons are painted disabled.</p>
+     */
+    private class PersonnelActionColumn implements TableCellRenderer, MouseListener {
+
+        private static final int BTN_W = 64, BTN_H = 24, GAP = 5;
+
+        private final int column;
+        private final boolean isAdmin;
+
+        /** Clickable regions for the most recently rendered row (view row -> regions). */
+        private final Map<Integer, List<ButtonRegion>> rowRegions = new HashMap<>();
+
+        private static final class ButtonRegion {
+            Rectangle bounds;
+            String action; // approve | reject | suspend | reactivate | view
+            int pid;
+            String name;
+            String status;
+        }
+
+        PersonnelActionColumn(int column, boolean isAdmin) {
+            this.column = column;
+            this.isAdmin = isAdmin;
+            table.addMouseListener(this);
+        }
+
+        @Override
+        public Component getTableCellRendererComponent(javax.swing.JTable table, Object value,
+                boolean isSelected, boolean hasFocus, int row, int col) {
+            String status = value == null ? "" : String.valueOf(value).toUpperCase();
+            int pid = (Integer) table.getValueAt(row, 0);
+            String name = String.valueOf(table.getValueAt(row, 1));
+
+            Rectangle cell = table.getCellRect(row, col, false);
+            int cellW = cell.width;
+            int cellH = cell.height;
+
+            // Determine which buttons to show for this status
+            List<String> actions = new ArrayList<>();
+            if ("PENDING".equals(status)) {
+                actions.add("approve");
+                actions.add("reject");
+            } else if ("ACTIVE".equals(status)) {
+                actions.add("suspend");
+            } else if ("SUSPENDED".equals(status) || "INACTIVE".equals(status)) {
+                actions.add("reactivate");
+            }
+            actions.add("view"); // View Details always present
+
+            // Compute deterministic button bounds, horizontally centered
+            List<ButtonRegion> regions = new ArrayList<>();
+            int n = actions.size();
+            int totalW = n * BTN_W + Math.max(n - 1, 0) * GAP;
+            int x = Math.max((cellW - totalW) / 2, 0);
+            int y = Math.max((cellH - BTN_H) / 2, 0);
+            for (String action : actions) {
+                ButtonRegion br = new ButtonRegion();
+                br.bounds = new Rectangle(x, y, BTN_W, BTN_H);
+                br.action = action;
+                br.pid = pid;
+                br.name = name;
+                br.status = status;
+                regions.add(br);
+                x += BTN_W + GAP;
+            }
+            rowRegions.put(row, regions);
+
+            // Paint the buttons onto a panel sized to the cell
+            JPanel panel = new JPanel(null);
+            panel.setOpaque(true);
+            panel.setBackground(isSelected ? new Color(235, 245, 255)
+                    : (row % 2 == 0 ? UiKit.WHITE : UiKit.SLATE_50));
+            panel.setPreferredSize(new Dimension(cellW, cellH));
+            for (ButtonRegion br : regions) {
+                JButton b = makeActionButton(br.action, br.status);
+                b.setBounds(br.bounds);
+                panel.add(b);
+            }
+            return panel;
+        }
+
+        private JButton makeActionButton(String action, String status) {
+            boolean enabled = isAdmin && !"view".equals(action);
+            JButton b;
+            switch (action) {
+                case "approve": b = UiKit.successButton("Approve"); break;
+                case "reject":  b = UiKit.dangerButton("Reject"); break;
+                case "suspend": b = UiKit.dangerButton("Suspend"); break;
+                case "reactivate": b = UiKit.successButton("Reactivate"); break;
+                default: b = UiKit.ghostButton("View"); break;
+            }
+            b.setEnabled(enabled);
+            b.setFont(UiKit.F_BTN.deriveFont(Font.PLAIN, 11f));
+            b.setFocusPainted(false);
+            b.setBorderPainted(true);
+            return b;
+        }
+
+        /* -------- MouseListener: single-click button activation -------- */
+
+        @Override
+        public void mousePressed(MouseEvent e) {
+            if (e.isConsumed()) return;
+            int col = table.columnAtPoint(e.getPoint());
+            int row = table.rowAtPoint(e.getPoint());
+            if (col != column || row < 0) return;
+            List<ButtonRegion> regions = rowRegions.get(row);
+            if (regions == null) return;
+            Rectangle cell = table.getCellRect(row, col, false);
+            int cx = e.getX() - cell.x;
+            int cy = e.getY() - cell.y;
+            for (ButtonRegion br : regions) {
+                if (br.bounds.contains(cx, cy)) {
+                    e.consume();
+                    table.setRowSelectionInterval(row, row);
+                    invoke(br);
+                    return;
+                }
+            }
+        }
+
+        private void invoke(ButtonRegion br) {
+            switch (br.action) {
+                case "approve": doApproveFromRow(br.pid, br.name, br.status); break;
+                case "reject": doRejectFromRow(br.pid, br.name, br.status); break;
+                case "suspend": doSuspendFromRow(br.pid, br.name, br.status); break;
+                case "reactivate": doReactivate(br.pid, br.name); break;
+                case "view": viewDetails(); break;
+            }
+        }
+
+        @Override public void mouseClicked(MouseEvent e) {}
+        @Override public void mouseReleased(MouseEvent e) {}
+        @Override public void mouseEntered(MouseEvent e) {}
+        @Override public void mouseExited(MouseEvent e) {}
+
+        /* -------- Per-row action handlers -------- */
+
+        private void doApproveFromRow(int pid, String name, String status) {
+            if (!"PENDING".equalsIgnoreCase(status)) {
+                showMsg(PersonnelManagementPanel.this, "Only pending accounts can be approved.", "Invalid Action",
+                    JOptionPane.WARNING_MESSAGE);
+                return;
+            }
+            int confirm = JOptionPane.showConfirmDialog(PersonnelManagementPanel.this,
+                "Approve account for \"" + name + "\"?",
+                "Confirm Approve", JOptionPane.YES_NO_OPTION, JOptionPane.QUESTION_MESSAGE);
+            if (confirm != JOptionPane.YES_OPTION) return;
+            doApprove(pid, name, null);
+        }
+
+        private void doRejectFromRow(int pid, String name, String status) {
+            if (!"PENDING".equalsIgnoreCase(status)) {
+                showMsg(PersonnelManagementPanel.this, "Only pending accounts can be rejected.", "Invalid Action",
+                    JOptionPane.WARNING_MESSAGE);
+                return;
+            }
+            String reason = JOptionPane.showInputDialog(PersonnelManagementPanel.this,
+                "Enter rejection reason for \"" + name + "\":",
+                "Reject Account", JOptionPane.QUESTION_MESSAGE);
+            if (reason == null || reason.trim().isEmpty()) {
+                showMsg(PersonnelManagementPanel.this, "A rejection reason is required.", "Validation Error",
+                    JOptionPane.ERROR_MESSAGE);
+                return;
+            }
+            doReject(pid, name, reason.trim(), null);
+        }
+
+        private void doSuspendFromRow(int pid, String name, String status) {
+            if (!"ACTIVE".equalsIgnoreCase(status)) {
+                showMsg(PersonnelManagementPanel.this, "Only active accounts can be suspended.", "Invalid Action",
+                    JOptionPane.WARNING_MESSAGE);
+                return;
+            }
+            int confirm = JOptionPane.showConfirmDialog(PersonnelManagementPanel.this,
+                "Suspend account for \"" + name + "\"?",
+                "Confirm Suspend", JOptionPane.YES_NO_OPTION, JOptionPane.QUESTION_MESSAGE);
+            if (confirm != JOptionPane.YES_OPTION) return;
+            doDeactivate(pid, name, null);
         }
     }
 }

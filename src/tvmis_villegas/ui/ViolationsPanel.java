@@ -14,6 +14,7 @@ import javax.swing.Box;
 import javax.swing.BoxLayout;
 import javax.swing.RowFilter;
 import javax.swing.JButton;
+import javax.swing.JCheckBox;
 import javax.swing.JComboBox;
 import javax.swing.JDialog;
 import javax.swing.JLabel;
@@ -76,6 +77,10 @@ public class ViolationsPanel extends JPanel {
     private JLabel lblOffenseSubRef;
     private JLabel lblOffenseBadgeRef;
     private JPanel offenseBanner;
+
+    // Enforcer "my issued" filter
+    private boolean showMyIssuedOnly = false;
+    private JCheckBox chkMyIssued;
 
     // Stat cards
     private JLabel statTotalVal;
@@ -371,6 +376,19 @@ public class ViolationsPanel extends JPanel {
         txtSearch = UiKit.field("search violator, plate, type…");
         txtSearch.setPreferredSize(new Dimension(280, 32));
         searchRow.add(txtSearch);
+
+        // Enforcer filter: show only violations issued by the logged-in user
+        chkMyIssued = new JCheckBox("Show only my issued violations");
+        chkMyIssued.setFont(UiKit.F_LABEL.deriveFont(Font.PLAIN, 12f));
+        chkMyIssued.setOpaque(false);
+        chkMyIssued.setFocusPainted(false);
+        // Enforcers default to seeing their own issued violations
+        chkMyIssued.setSelected(Session.getInstance().isEnforcer() || Session.getInstance().isFieldOfficer());
+        chkMyIssued.addItemListener(e -> {
+            showMyIssuedOnly = chkMyIssued.isSelected();
+            loadTable();
+        });
+        searchRow.add(chkMyIssued);
         body.add(searchRow, BorderLayout.NORTH);
 
         String[] cols = {"ID", "Violator", "Vehicle", "Type", "Offense", "Fine", "Date", "Location", "Status"};
@@ -470,8 +488,13 @@ public class ViolationsPanel extends JPanel {
     private void loadTable() {
         model.setRowCount(0);
         try {
+            int myPersonnelId = Session.getInstance().getPersonnelId();
             List<Violation> list = dao.findAll();
             for (Violation v : list) {
+                // Enforcer filter: only show violations issued by the logged-in user
+                if (showMyIssuedOnly && v.getPersonnelId() != myPersonnelId) {
+                    continue;
+                }
                 String violatorName = resolveViolatorName(v.getViolatorId());
                 String plate = resolvePlate(v.getVehicleId() != null ? v.getVehicleId() : 0);
                 String typeCode = resolveTypeCode(v.getViolationTypeId());
@@ -502,11 +525,16 @@ public class ViolationsPanel extends JPanel {
 
     private void loadStats() {
         try {
+            int myPersonnelId = Session.getInstance().getPersonnelId();
             List<Violation> all = dao.findAll();
-            int total = all.size();
+            int total = 0;
             int unpaid = 0, paid = 0;
             double collected = 0.0;
             for (Violation v : all) {
+                if (showMyIssuedOnly && v.getPersonnelId() != myPersonnelId) {
+                    continue;
+                }
+                total++;
                 if ("PAID".equalsIgnoreCase(v.getPaymentStatus())) {
                     paid++;
                     collected += v.getFineAmount();

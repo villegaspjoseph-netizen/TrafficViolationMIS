@@ -270,7 +270,7 @@ public class DigitalTopServiceImpl implements DigitalTopService {
             String.format("PHP %.2f", details.fineAmount),
             details.violationDate != null ? sdf.format(details.violationDate) : "-",
             details.location,
-            details.officerName != null ? details.officerName : Session.getInstance().getFullName(),
+            Session.getInstance().getFullName(),
             String.valueOf(details.personnelId),
             details.officerPosition != null ? details.officerPosition : Session.getInstance().getPosition(),
             Session.getInstance().getEmployeeNumber(),

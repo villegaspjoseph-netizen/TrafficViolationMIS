@@ -751,7 +751,9 @@ public class DigitalTopGenerator extends JPanel {
         lblS3DateTime.setText(s.violationDate != null
             ? new SimpleDateFormat("yyyy-MM-dd hh:mm a").format(s.violationDate) : "—");
         lblS3Location.setText(s.location != null ? s.location : "—");
-        lblS3Officer.setText(s.officerName != null ? s.officerName : "—");
+        lblS3Officer.setText(Session.getInstance().getFullName() != null
+            && !Session.getInstance().getFullName().isEmpty()
+            ? Session.getInstance().getFullName() : "—");
         lblS3Office.setText(s.officeBranch != null ? s.officeBranch : "LTO Region XI");
         lblS3EmployeeId.setText(Session.getInstance().getEmployeeNumber() != null
             && !Session.getInstance().getEmployeeNumber().isEmpty()

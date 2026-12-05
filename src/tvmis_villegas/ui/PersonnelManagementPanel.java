@@ -1443,19 +1443,42 @@ public class PersonnelManagementPanel extends JPanel {
 
         private JButton makeActionButton(String action, String status) {
             boolean enabled = isAdmin && !"view".equals(action);
-            JButton b;
-            switch (action) {
-                case "approve": b = UiKit.successButton("Approve"); break;
-                case "reject":  b = UiKit.dangerButton("Reject"); break;
-                case "suspend": b = UiKit.dangerButton("Suspend"); break;
-                case "reactivate": b = UiKit.successButton("Reactivate"); break;
-                default: b = UiKit.primaryButton("View"); break;
-            }
-            b.setEnabled(enabled);
+            JButton b = new JButton(action.substring(0, 1).toUpperCase() + action.substring(1));
             b.setFont(UiKit.F_BTN.deriveFont(Font.PLAIN, 11f));
             b.setFocusPainted(false);
-            // UiKit factory methods already set appropriate borders per variant:
-            // success/primary -> borderPainted(false), danger/ghost -> LineBorder visible.
+            b.setBorderPainted(true);
+            b.setOpaque(true);
+            b.setBorder(new javax.swing.border.LineBorder(UiKit.SLATE_300, 1));
+            b.setCursor(java.awt.Cursor.getPredefinedCursor(java.awt.Cursor.HAND_CURSOR));
+
+            switch (action) {
+                case "approve":
+                    b.setBackground(new Color(4, 120, 87));   // EMERALD_700
+                    b.setForeground(Color.WHITE);
+                    break;
+                case "reject":
+                    b.setBackground(new Color(214, 69, 69));  // RED
+                    b.setForeground(Color.WHITE);
+                    break;
+                case "suspend":
+                    b.setBackground(new Color(180, 83, 9));   // AMBER_800
+                    b.setForeground(Color.WHITE);
+                    break;
+                case "reactivate":
+                    b.setBackground(new Color(30, 41, 59));   // SLATE_900
+                    b.setForeground(Color.WHITE);
+                    break;
+                default: // view
+                    b.setBackground(new Color(0, 56, 168));   // LTO_BLUE
+                    b.setForeground(Color.WHITE);
+                    break;
+            }
+
+            if (!enabled) {
+                b.setBackground(new Color(226, 232, 240)); // SLATE_200 disabled
+                b.setForeground(new Color(203, 213, 225)); // SLATE_300 disabled
+                b.setCursor(null);
+            }
             return b;
         }
 

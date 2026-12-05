@@ -17,13 +17,13 @@ public class PersonnelTableModel extends AbstractTableModel {
     private static final String[] COLUMN_NAMES = {
         "Request ID", "Employee ID", "Full Name", "Position",
         "LTO Office", "Official Email", "Contact Number", "Username",
-        "Registration Date", "Account Status"
+        "Registration Date", "Account Status", "Actions"
     };
 
     private static final Class<?>[] COLUMN_CLASSES = {
         Integer.class, Integer.class, String.class, String.class,
         String.class, String.class, String.class, String.class,
-        String.class, String.class
+        String.class, String.class, Object.class
     };
 
     private final List<PersonnelRegistration> rows = new ArrayList<>();
@@ -97,6 +97,7 @@ public class PersonnelTableModel extends AbstractTableModel {
             case 8: return r.getRegistrationDate() != null
                 ? new java.text.SimpleDateFormat("yyyy-MM-dd HH:mm").format(r.getRegistrationDate()) : "—";
             case 9: return r.getAccountStatus();
+            case 10: return null; // Actions column — rendered by inline button renderer
             default: return null;
         }
     }

@@ -2,17 +2,26 @@ package tvmis_villegas.ui;
 
 import java.awt.BorderLayout;
 import java.awt.Color;
+import java.awt.Component;
 import java.awt.Dimension;
 import java.awt.Font;
 import java.awt.FlowLayout;
 import java.awt.GridLayout;
-import java.awt.Component;
+import java.awt.Graphics;
+import java.awt.Graphics2D;
+import java.awt.RenderingHints;
+import java.awt.BasicStroke;
+import java.awt.FontMetrics;
+import java.awt.Rectangle;
 import java.awt.event.ActionListener;
+import java.awt.event.MouseEvent;
+import java.awt.event.MouseListener;
+import java.util.HashMap;
 import java.util.List;
-import javax.swing.Box;
-import javax.swing.BorderFactory;
+import java.util.Map;
 import javax.swing.Box;
 import javax.swing.BoxLayout;
+import javax.swing.BorderFactory;
 import javax.swing.DefaultComboBoxModel;
 import javax.swing.JButton;
 import javax.swing.JComboBox;
@@ -26,6 +35,8 @@ import javax.swing.ListSelectionModel;
 import javax.swing.RowSorter;
 import javax.swing.SortOrder;
 import javax.swing.border.EmptyBorder;
+import javax.swing.table.DefaultTableCellRenderer;
+import javax.swing.table.TableCellRenderer;
 import javax.swing.table.TableRowSorter;
 import tvmis_villegas.model.PersonnelRegistration;
 
@@ -38,8 +49,8 @@ import tvmis_villegas.model.PersonnelRegistration;
  * <p>Page layout (three sections):</p>
  * <ul>
  *   <li>A. Page Header and Summary Cards</li>
- *   <li>B. Personnel Registration Requesters Table</li>
- *   <li>C. Selected Registration Details and Actions</li>
+ *   <li>B. Personnel Registration Requesters Table (with inline action buttons)</li>
+ *   <li>C. Selected Registration Details</li>
  * </ul>
  */
 public class PersonnelApprovalFrame extends JPanel implements PersonnelApprovalView {
@@ -71,24 +82,18 @@ public class PersonnelApprovalFrame extends JPanel implements PersonnelApprovalV
     // Table
     private JTable table;
     private PersonnelTableModel tableModel;
+    private PersonnelActionColumn actionColumn;
 
     // Details panel
     private PersonnelDetailsPanel detailsPanel;
-
-    // Action buttons
-    private JButton btnApprove;
-    private JButton btnReject;
-    private JButton btnDeactivate;
-    private JButton btnReactivate;
-    private JButton btnDelete;
-    private JButton btnViewRejectionReason;
-    private JButton btnViewFullProfile;
-    private JButton btnRefresh;
 
     // Pagination
     private JButton btnPrevPage;
     private JButton btnNextPage;
     private JLabel lblPageInfo;
+
+    // Toolbar buttons
+    private JButton btnRefresh;
 
     public PersonnelApprovalFrame() {
         this.controller = new PersonnelApprovalController(this);
@@ -201,6 +206,9 @@ public class PersonnelApprovalFrame extends JPanel implements PersonnelApprovalV
         table.getColumnModel().getColumn(7).setPreferredWidth(100);
         table.getColumnModel().getColumn(8).setPreferredWidth(130);
         table.getColumnModel().getColumn(9).setPreferredWidth(100);
+        // Actions column — inline action buttons
+        table.getColumnModel().getColumn(10).setPreferredWidth(200);
+        table.getColumnModel().getColumn(10).setMaxWidth(260);
 
         // Default sort by Registration Date descending
         TableRowSorter<PersonnelTableModel> sorter = new TableRowSorter<>(tableModel);
@@ -211,6 +219,11 @@ public class PersonnelApprovalFrame extends JPanel implements PersonnelApprovalV
 
         // Status cell renderer
         table.getColumnModel().getColumn(9).setCellRenderer(new StatusBadgeRenderer());
+
+        // Install inline action button renderer for Actions column
+        actionColumn = new PersonnelActionColumn(10, table);
+        table.getColumnModel().getColumn(10).setCellRenderer(actionColumn);
+        table.addMouseListener(actionColumn);
 
         // Row selection listener
         table.getSelectionModel().addListSelectionListener(e -> {
@@ -229,8 +242,8 @@ public class PersonnelApprovalFrame extends JPanel implements PersonnelApprovalV
         // Table scroll pane — capped height so BorderLayout.SOUTH stays visible
         JScrollPane scroll = new JScrollPane(table);
         UiKit.styleScroll(scroll);
-        scroll.setPreferredSize(new Dimension(0, 260));
-        scroll.setMaximumSize(new Dimension(Integer.MAX_VALUE, 280));
+        scroll.setPreferredSize(new Dimension(0, 320));
+        scroll.setMaximumSize(new Dimension(Integer.MAX_VALUE, 340));
         add(scroll, BorderLayout.CENTER);
 
         // ================= PAGINATION =================
@@ -253,50 +266,16 @@ public class PersonnelApprovalFrame extends JPanel implements PersonnelApprovalV
         paginationPanel.add(cmbPageSize);
         paginationPanel.add(lblPageInfo);
 
-        // ================= DETAILS + ACTIONS =================
-        JPanel bottom = new JPanel(new BorderLayout(12, 12));
+        // ================= DETAILS PANEL (read-only) =================
+        detailsPanel = new PersonnelDetailsPanel();
+        JPanel bottom = new JPanel(new BorderLayout(0, 0));
         bottom.setOpaque(false);
         bottom.setBorder(new EmptyBorder(8, 0, 0, 0));
-        bottom.setPreferredSize(new Dimension(0, 110));
+        bottom.setPreferredSize(new Dimension(0, 120));
         bottom.setMinimumSize(new Dimension(0, 90));
-
-        detailsPanel = new PersonnelDetailsPanel();
         bottom.add(detailsPanel, BorderLayout.CENTER);
 
-        // Action buttons (right side)
-        JPanel actions = new JPanel(new FlowLayout(FlowLayout.RIGHT, 8, 0));
-        actions.setOpaque(false);
-        actions.setBorder(new EmptyBorder(0, 0, 4, 0));
-        actions.setMinimumSize(new Dimension(0, 40));
-        actions.setPreferredSize(new Dimension(0, 40));
-
-        btnApprove = UiKit.successButton("Approve", Icons.get(Icons.Kind.SUCCESS, 16, UiKit.WHITE));
-        btnReject = new JButton("Reject", Icons.get(Icons.Kind.WARNING, 16, UiKit.WHITE));
-        styleDangerButton(btnReject);
-        btnDeactivate = new JButton("Deactivate", Icons.get(Icons.Kind.WARNING, 16, UiKit.WHITE));
-        styleWarningButton(btnDeactivate);
-        btnReactivate = UiKit.successButton("Reactivate", Icons.get(Icons.Kind.SUCCESS, 16, UiKit.WHITE));
-        btnDelete = new JButton("Delete Request", Icons.get(Icons.Kind.DELETE, 16, UiKit.WHITE));
-        styleDangerButton(btnDelete);
-        btnViewRejectionReason = new JButton("View Rejection Reason", Icons.get(Icons.Kind.INFO, 16, UiKit.WHITE));
-        btnViewRejectionReason.setBackground(new Color(235, 245, 255));
-        btnViewRejectionReason.setForeground(PRIMARY);
-        btnViewRejectionReason.setFont(UiKit.F_BTN);
-        btnViewRejectionReason.setBorder(new javax.swing.border.LineBorder(BORDER, 1));
-        btnViewRejectionReason.setFocusPainted(false);
-
-        actions.add(btnApprove);
-        actions.add(btnReject);
-        actions.add(btnDeactivate);
-        actions.add(btnReactivate);
-        actions.add(btnDelete);
-        actions.add(btnViewRejectionReason);
-        btnViewFullProfile = UiKit.ghostButton("View Full Profile", Icons.get(Icons.Kind.ID_CARD, 16, UiKit.SLATE_700));
-        actions.add(btnViewFullProfile);
-
-        bottom.add(actions, BorderLayout.SOUTH);
-
-        // South wrapper: pagination above details/actions
+        // South wrapper: pagination above details
         JPanel southWrapper = new JPanel(new BorderLayout(0, 0));
         southWrapper.setOpaque(false);
         southWrapper.add(paginationPanel, BorderLayout.NORTH);
@@ -335,46 +314,6 @@ public class PersonnelApprovalFrame extends JPanel implements PersonnelApprovalV
         cmbStatusFilter.addActionListener(e -> controller.loadTable());
         cmbPositionFilter.addActionListener(e -> controller.loadTable());
         cmbOfficeFilter.addActionListener(e -> controller.loadTable());
-
-        btnApprove.addActionListener(e -> controller.approveSelected());
-        btnReject.addActionListener(e -> controller.rejectSelected());
-        btnDeactivate.addActionListener(e -> controller.deactivateSelected());
-        btnReactivate.addActionListener(e -> controller.reactivateSelected());
-        btnDelete.addActionListener(e -> controller.deleteSelected());
-        btnViewRejectionReason.addActionListener(e -> {
-            int viewRow = table.getSelectedRow();
-            if (viewRow < 0) {
-                JOptionPane.showMessageDialog(this,
-                    "Select a rejected requester from the table first.", "No Selection",
-                    JOptionPane.WARNING_MESSAGE);
-                return;
-            }
-            int modelRow = table.convertRowIndexToModel(viewRow);
-            PersonnelRegistration reg = tableModel.getRow(modelRow);
-            String reason = reg.getRejectionReason();
-            if (reason == null || reason.isEmpty()) {
-                reason = "(no reason recorded)";
-            }
-            JOptionPane.showMessageDialog(this,
-                "Rejection Reason for " + reg.getFullName() + ":\n\n" + reason,
-                "Rejection Reason", JOptionPane.INFORMATION_MESSAGE);
-        });
-
-        btnViewFullProfile.addActionListener(e -> {
-            int viewRow = table.getSelectedRow();
-            if (viewRow < 0) {
-                JOptionPane.showMessageDialog(this,
-                    "Select a requester from the table first.", "No Selection",
-                    JOptionPane.WARNING_MESSAGE);
-                return;
-            }
-            int modelRow = table.convertRowIndexToModel(viewRow);
-            PersonnelRegistration reg = tableModel.getRow(modelRow);
-            new FullProfileDialog(reg).setVisible(true);
-        });
-
-        // Initially disable all action buttons
-        updateActionButtons("");
     }
 
     /* ================= Stat card ================= */
@@ -495,7 +434,6 @@ public class PersonnelApprovalFrame extends JPanel implements PersonnelApprovalV
 
     @Override
     public void showEmptyState(boolean empty) {
-        // The details panel handles its own empty state
         detailsPanel.setVisible(!empty || table.getSelectedRow() >= 0);
     }
 
@@ -511,20 +449,7 @@ public class PersonnelApprovalFrame extends JPanel implements PersonnelApprovalV
 
     @Override
     public void updateActionButtons(String status) {
-        boolean pending = "PENDING".equalsIgnoreCase(status);
-        boolean approved = "APPROVED".equalsIgnoreCase(status);
-        boolean rejected = "REJECTED".equalsIgnoreCase(status);
-        boolean deactivated = "SUSPENDED".equalsIgnoreCase(status);
-        boolean hasSelection = !status.isEmpty();
-
-        // Approve and Reject are always visible when a requester is selected;
-        // the controller validates PENDING status and shows a helpful message.
-        btnApprove.setEnabled(hasSelection);
-        btnReject.setEnabled(hasSelection);
-        btnDeactivate.setEnabled(approved && hasSelection);
-        btnReactivate.setEnabled(deactivated && hasSelection);
-        btnDelete.setEnabled(rejected && hasSelection);
-        btnViewRejectionReason.setEnabled(rejected && hasSelection);
+        // Kept for interface compatibility; inline buttons handle enabling/disabling per row
     }
 
     @Override
@@ -532,41 +457,7 @@ public class PersonnelApprovalFrame extends JPanel implements PersonnelApprovalV
         JOptionPane.showMessageDialog(this, message, title, messageType);
     }
 
-    /* ================= Button styling ================= */
-
-    private void styleDangerButton(JButton b) {
-        b.setBackground(new Color(254, 226, 226));
-        b.setForeground(RED);
-        b.setFont(UiKit.F_BTN);
-        b.setCursor(java.awt.Cursor.getPredefinedCursor(java.awt.Cursor.HAND_CURSOR));
-        b.setBorder(new javax.swing.border.LineBorder(BORDER, 1));
-        b.setMargin(new java.awt.Insets(10, 20, 10, 20));
-        b.setPreferredSize(new Dimension(0, UiKit.BTN_HEIGHT));
-        b.setMinimumSize(new Dimension(90, UiKit.BTN_HEIGHT));
-        b.setMaximumSize(new Dimension(Integer.MAX_VALUE, UiKit.BTN_HEIGHT));
-        b.setFocusPainted(false);
-        b.addMouseListener(new java.awt.event.MouseAdapter() {
-            @Override public void mouseEntered(java.awt.event.MouseEvent e) { b.setBackground(RED); b.setForeground(Color.WHITE); }
-            @Override public void mouseExited(java.awt.event.MouseEvent e) { b.setBackground(new Color(254, 226, 226)); b.setForeground(RED); }
-        });
-    }
-
-    private void styleWarningButton(JButton b) {
-        b.setBackground(new Color(254, 243, 199));
-        b.setForeground(new Color(180, 83, 9));
-        b.setFont(UiKit.F_BTN);
-        b.setCursor(java.awt.Cursor.getPredefinedCursor(java.awt.Cursor.HAND_CURSOR));
-        b.setBorder(new javax.swing.border.LineBorder(BORDER, 1));
-        b.setMargin(new java.awt.Insets(10, 20, 10, 20));
-        b.setPreferredSize(new Dimension(0, UiKit.BTN_HEIGHT));
-        b.setMinimumSize(new Dimension(90, UiKit.BTN_HEIGHT));
-        b.setMaximumSize(new Dimension(Integer.MAX_VALUE, UiKit.BTN_HEIGHT));
-        b.setFocusPainted(false);
-        b.addMouseListener(new java.awt.event.MouseAdapter() {
-            @Override public void mouseEntered(java.awt.event.MouseEvent e) { b.setBackground(new Color(217, 154, 25)); b.setForeground(Color.WHITE); }
-            @Override public void mouseExited(java.awt.event.MouseEvent e) { b.setBackground(new Color(254, 243, 199)); b.setForeground(new Color(180, 83, 9)); }
-        });
-    }
+    /* ================= Stat card ================= */
 
     /* ================= Status badge renderer ================= */
 
@@ -612,10 +503,10 @@ public class PersonnelApprovalFrame extends JPanel implements PersonnelApprovalV
             root.setOpaque(false);
             root.setBorder(new EmptyBorder(12, 12, 12, 12));
 
-            JLabel title = new JLabel("Personnel Registration — Full Profile");
-            title.setFont(UiKit.lato(Font.BOLD, 16f));
-            title.setForeground(NAVY);
-            root.add(title, BorderLayout.NORTH);
+            JLabel dTitle = new JLabel("Personnel Registration — Full Profile");
+            dTitle.setFont(UiKit.lato(Font.BOLD, 16f));
+            dTitle.setForeground(NAVY);
+            root.add(dTitle, BorderLayout.NORTH);
 
             JPanel fields = new JPanel(new GridLayout(0, 2, 12, 8));
             fields.setOpaque(false);
@@ -668,5 +559,195 @@ public class PersonnelApprovalFrame extends JPanel implements PersonnelApprovalV
             panel.add(lab);
             panel.add(val);
         }
+    }
+
+    /* ================= Inline Action Button Column ================= */
+
+    /**
+     * Paints Approve/Reject/View buttons directly in the Actions column cell,
+     * conditioned on the row's account status. No child JComponents are used —
+     * everything is painted in paintComponent() so buttons render reliably
+     * as a JTable cell renderer.
+     *
+     * <p>Button set per status:</p>
+     * <ul>
+     *   <li>PENDING: Approve, Reject, View Details</li>
+     *   <li>ACTIVE: Deactivate, View Details</li>
+     *   <li>REJECTED: View Details, Delete</li>
+     *   <li>SUSPENDED: Reactivate, View Details</li>
+     * </ul>
+     */
+    private class PersonnelActionColumn extends JPanel implements TableCellRenderer, MouseListener {
+
+        private static final int BTN_W = 78, BTN_H = 30, GAP = 6;
+        private static final int ARC = 6;
+
+        private final int column;
+        private final JTable tbl;
+        private final Map<Integer, List<ButtonRegion>> rowRegions = new java.util.HashMap<>();
+        private int currentRow = -1;
+
+        private static final class ButtonRegion {
+            Rectangle bounds;
+            String action; // approve | reject | deactivate | reactivate | delete | view
+            int requestId;
+            String status;
+        }
+
+        PersonnelActionColumn(int column, JTable tbl) {
+            this.column = column;
+            this.tbl = tbl;
+            setOpaque(true);
+        }
+
+        @Override
+        public Component getTableCellRendererComponent(javax.swing.JTable table, Object value,
+                boolean isSelected, boolean hasFocus, int row, int col) {
+            Object statusVal = table.getValueAt(row, 9);
+            String status = statusVal == null ? "" : String.valueOf(statusVal).toUpperCase();
+            int requestId;
+            try {
+                requestId = (Integer) table.getValueAt(row, 0);
+            } catch (Exception ex) {
+                requestId = -1;
+            }
+
+            currentRow = row;
+
+            Rectangle cell = table.getCellRect(row, col, false);
+            int cellW = cell.width;
+            int cellH = cell.height;
+
+            // Determine which buttons to show for this status
+            List<String> actions = new java.util.ArrayList<>();
+            if ("PENDING".equals(status)) {
+                actions.add("approve");
+                actions.add("reject");
+            } else if ("ACTIVE".equals(status)) {
+                actions.add("deactivate");
+            } else if ("REJECTED".equals(status)) {
+                actions.add("delete");
+            } else if ("SUSPENDED".equals(status)) {
+                actions.add("reactivate");
+            }
+            actions.add("view");
+
+            List<ButtonRegion> regions = new java.util.ArrayList<>();
+            int n = actions.size();
+            int totalW = n * BTN_W + Math.max(n - 1, 0) * GAP;
+            int x = Math.max((cellW - totalW) / 2, 0);
+            int y = Math.max((cellH - BTN_H) / 2, 0);
+            for (String action : actions) {
+                ButtonRegion br = new ButtonRegion();
+                br.bounds = new Rectangle(x, y, BTN_W, BTN_H);
+                br.action = action;
+                br.requestId = requestId;
+                br.status = status;
+                regions.add(br);
+                x += BTN_W + GAP;
+            }
+            rowRegions.put(row, regions);
+
+            setBackground(isSelected ? new Color(235, 245, 255)
+                    : (row % 2 == 0 ? UiKit.WHITE : UiKit.SLATE_50));
+            setBounds(cell);
+            return this;
+        }
+
+        @Override
+        protected void paintComponent(Graphics g) {
+            super.paintComponent(g);
+            Graphics2D g2 = (Graphics2D) g.create();
+            g2.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
+
+            List<ButtonRegion> regions = rowRegions.get(currentRow);
+            if (regions == null) {
+                g2.dispose();
+                return;
+            }
+
+            for (ButtonRegion br : regions) {
+                Color bg = buttonColor(br.action);
+                Color fg = Color.WHITE;
+
+                g2.setColor(bg);
+                g2.fillRoundRect(br.bounds.x, br.bounds.y, BTN_W, BTN_H, ARC, ARC);
+
+                g2.setColor(new Color(148, 163, 184));
+                g2.setStroke(new BasicStroke(1.5f));
+                g2.drawRoundRect(br.bounds.x, br.bounds.y, BTN_W, BTN_H, ARC, ARC);
+
+                g2.setColor(fg);
+                g2.setFont(UiKit.F_BTN.deriveFont(Font.BOLD, 11f));
+                FontMetrics fm = g2.getFontMetrics();
+                String label = br.action.substring(0, 1).toUpperCase() + br.action.substring(1);
+                int tx = br.bounds.x + (BTN_W - fm.stringWidth(label)) / 2;
+                int ty = br.bounds.y + ((BTN_H + fm.getAscent() - fm.getDescent()) / 2);
+                g2.drawString(label, tx, ty);
+            }
+
+            g2.dispose();
+        }
+
+        private Color buttonColor(String action) {
+            switch (action) {
+                case "approve":  return new Color(22, 134, 83);   // green
+                case "reject":   return new Color(214, 69, 69);   // red
+                case "deactivate": return new Color(180, 83, 9);  // amber
+                case "reactivate": return new Color(21, 84, 165); // blue
+                case "delete":   return new Color(185, 28, 28);   // dark red
+                default: // view
+                    return new Color(100, 116, 139); // slate
+            }
+        }
+
+        /* -------- MouseListener: single-click button activation -------- */
+
+        @Override
+        public void mousePressed(MouseEvent e) {
+            if (e.isConsumed()) return;
+            int col = tbl.columnAtPoint(e.getPoint());
+            int row = tbl.rowAtPoint(e.getPoint());
+            if (col != column || row < 0) return;
+            List<ButtonRegion> regions = rowRegions.get(row);
+            if (regions == null) return;
+            Rectangle cell = tbl.getCellRect(row, col, false);
+            int cx = e.getX() - cell.x;
+            int cy = e.getY() - cell.y;
+            for (ButtonRegion br : regions) {
+                if (br.bounds.contains(cx, cy)) {
+                    e.consume();
+                    tbl.setRowSelectionInterval(row, row);
+                    invoke(br);
+                    return;
+                }
+            }
+        }
+
+        private void invoke(ButtonRegion br) {
+            switch (br.action) {
+                case "approve": controller.approveSelected(); break;
+                case "reject": controller.rejectSelected(); break;
+                case "deactivate": controller.deactivateSelected(); break;
+                case "reactivate": controller.reactivateSelected(); break;
+                case "delete": controller.deleteSelected(); break;
+                case "view": viewDetails(br.requestId); break;
+            }
+        }
+
+        private void viewDetails(int requestId) {
+            for (int r = 0; r < tableModel.getRowCount(); r++) {
+                if (tableModel.getRow(r).getRequestId() == requestId) {
+                    table.setRowSelectionInterval(r, r);
+                    controller.onRequesterSelected(tableModel.getRow(r));
+                    return;
+                }
+            }
+        }
+
+        @Override public void mouseClicked(MouseEvent e) {}
+        @Override public void mouseReleased(MouseEvent e) {}
+        @Override public void mouseEntered(MouseEvent e) {}
+        @Override public void mouseExited(MouseEvent e) {}
     }
 }

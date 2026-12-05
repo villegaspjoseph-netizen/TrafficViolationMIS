@@ -44,6 +44,7 @@ import java.awt.RenderingHints;
 import java.awt.BasicStroke;
 import java.awt.FontMetrics;
 import java.io.File;
+import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.time.format.DateTimeFormatter;
 import java.util.ArrayList;
@@ -99,6 +100,12 @@ public class ViolationFineManagementPanel extends JPanel {
     private JLabel lblErrorBanner;
 
     private JScrollPane tableScroll;
+
+    // Pagination controls
+    private JComboBox<String> cmbPageSize;
+    private JButton btnPrev;
+    private JButton btnNext;
+    private JLabel lblPageInfo;
 
     private final String[] COLUMNS = {
         "Violation ID", "Violation Code", "Violation Description", "Fine Type",
@@ -185,6 +192,16 @@ public class ViolationFineManagementPanel extends JPanel {
         btnExport = UiKit.primaryButton("Export to CSV",
             Icons.get(Icons.Kind.SAVE, 16, UiKit.WHITE));
 
+        // Pagination controls
+        cmbPageSize = new JComboBox<>(new String[]{"50", "100", "200"});
+        cmbPageSize.setPreferredSize(new Dimension(80, 36));
+        UiKit.setFieldHeight(cmbPageSize);
+        btnPrev = UiKit.ghostButton("Previous");
+        btnNext = UiKit.ghostButton("Next");
+        lblPageInfo = new JLabel("Page 1 of 1");
+        lblPageInfo.setFont(UiKit.F_TABLE);
+        lblPageInfo.setForeground(UiKit.SLATE_700);
+
         toolbar.add(txtSearch);
         toolbar.add(cmbStatusFilter);
         toolbar.add(btnClearFilters);
@@ -194,6 +211,10 @@ public class ViolationFineManagementPanel extends JPanel {
         toolbar.add(btnViewDetails);
         toolbar.add(btnActivate);
         toolbar.add(btnDeactivate);
+        toolbar.add(cmbPageSize);
+        toolbar.add(btnPrev);
+        toolbar.add(lblPageInfo);
+        toolbar.add(btnNext);
         toolbar.add(btnRefresh);
         toolbar.add(btnExport);
 
@@ -270,9 +291,17 @@ public class ViolationFineManagementPanel extends JPanel {
             public void removeUpdate(javax.swing.event.DocumentEvent e) { loadTable(); }
             public void changedUpdate(javax.swing.event.DocumentEvent e) { loadTable(); }
         });
-        cmbStatusFilter.addActionListener(e -> loadTable());
+        cmbStatusFilter.addActionListener(e -> { page = 0; loadTable(); });
+        cmbPageSize.addActionListener(e -> { pageSize = Integer.parseInt((String) cmbPageSize.getSelectedItem()); page = 0; loadTable(); });
+        btnPrev.addActionListener(e -> { if (page > 0) { page--; loadTable(); } });
+        btnNext.addActionListener(e -> { if (page < totalPages - 1) { page++; loadTable(); } });
 
         loadStatistics();
+        loadTable();
+    }
+
+    public void refresh() {
+        page = 0;
         loadTable();
     }
 
@@ -305,69 +334,153 @@ public class ViolationFineManagementPanel extends JPanel {
         return 0;
     }
 
-    /* ================= Table Loading ================= */
+    /* ================= Pagination state ================= */
+
+    private int page = 0;
+    private int pageSize = 50;
+    private int totalRecords = 0;
+    private int totalPages = 1;
+
+    private String currentKeyword = "";
+    private String currentStatusFilter = "All";
+
+    /* ================= Table Loading (server-side via direct SQL JOIN) ================= */
 
     private void loadTable() {
-        model.setRowCount(0);
-        List<ViolationType> matched = new ArrayList<>();
-        try {
-            List<ViolationType> list = vtypeDao.findAll();
-            String raw = txtSearch.getText().trim().toLowerCase();
-            String keyword = raw.equals(((PlaceholderTextField) txtSearch).getPlaceholder()) ? "" : raw;
-            String statusFilter = (String) cmbStatusFilter.getSelectedItem();
+        // Capture current filter values
+        currentKeyword = getSearchText();
+        Object statusSel = cmbStatusFilter.getSelectedItem();
+        currentStatusFilter = (statusSel == null || "All".equals(statusSel)) ? "All" : String.valueOf(statusSel);
 
-            for (ViolationType vt : list) {
-                String code = vt.getViolationCode();
-                String desc = vt.getDescription();
-                if (!keyword.isEmpty()
-                    && !code.toLowerCase().contains(keyword)
-                    && !desc.toLowerCase().contains(keyword)) {
-                    continue;
+        setErrorBanner(null, false);
+
+        try (Connection conn = tvmis_villegas.db.DatabaseConnection.getConnection()) {
+            // Count total matching records
+            StringBuilder countSql = new StringBuilder(
+                "SELECT COUNT(*) FROM violation_types vt WHERE 1=1");
+            List<Object> countParams = new ArrayList<>();
+            appendViolationFilters(countSql, countParams);
+            try (PreparedStatement ps = conn.prepareStatement(countSql.toString())) {
+                setParams(ps, countParams);
+                try (ResultSet rs = ps.executeQuery()) {
+                    if (rs.next()) totalRecords = rs.getInt(1);
                 }
-
-                // Status filter
-                if (!"All".equals(statusFilter)) {
-                    boolean isActive = vt.isActive();
-                    boolean matches = "Active".equalsIgnoreCase(statusFilter) ? isActive : !isActive;
-                    if (!matches) continue;
-                }
-
-                matched.add(vt);
             }
-        } catch (Exception ex) {
+            totalPages = Math.max(1, (int) Math.ceil((double) totalRecords / pageSize));
+            if (page >= totalPages) page = totalPages - 1;
+            if (page < 0) page = 0;
+
+            // Fetch page of records with fine info joined
+            StringBuilder dataSql = new StringBuilder(
+                "SELECT vt.violation_type_id, vt.violation_code, vt.description, vt.violation_category, " +
+                "vt.is_active, " +
+                "vf.first_offense_fine, vf.second_offense_fine, vf.third_offense_fine, " +
+                "vf.fixed_fine, vf.effective_date " +
+                "FROM violation_types vt " +
+                "LEFT JOIN violation_fines vf ON vf.violation_type_id = vt.violation_type_id " +
+                "WHERE 1=1");
+            List<Object> dataParams = new ArrayList<>();
+            appendViolationFilters(dataSql, dataParams);
+            dataSql.append(" ORDER BY vt.violation_code LIMIT ?, ?");
+            dataParams.add(page * pageSize);
+            dataParams.add(pageSize);
+
+            model.setRowCount(0);
+            try (PreparedStatement ps = conn.prepareStatement(dataSql.toString())) {
+                setParams(ps, dataParams);
+                try (ResultSet rs = ps.executeQuery()) {
+                    while (rs.next()) {
+                        int id = rs.getInt("violation_type_id");
+                        String code = rs.getString("violation_code");
+                        String desc = rs.getString("description");
+                        String category = rs.getString("violation_category");
+                        if (category == null || category.isEmpty()) category = "—";
+                        boolean isActive = rs.getInt("is_active") == 1;
+
+                        Double first = rs.getDouble("first_offense_fine");
+                        if (rs.wasNull()) first = null;
+                        Double second = rs.getDouble("second_offense_fine");
+                        if (rs.wasNull()) second = null;
+                        Double third = rs.getDouble("third_offense_fine");
+                        if (rs.wasNull()) third = null;
+                        Double fixed = rs.getDouble("fixed_fine");
+                        if (rs.wasNull()) fixed = null;
+                        java.sql.Date effDate = rs.getDate("effective_date");
+
+                        // Determine fine type label
+                        String fineType;
+                        if (fixed != null && fixed > 0 && (first == null || first == 0)) {
+                            fineType = "Fixed";
+                        } else {
+                            fineType = "Offense Level";
+                        }
+
+                        model.addRow(new Object[]{
+                            id,
+                            code,
+                            desc,
+                            fineType,
+                            first != null ? String.format("₱%.2f", first) : "—",
+                            second != null ? String.format("₱%.2f", second) : "—",
+                            third != null ? String.format("₱%.2f", third) : "—",
+                            fixed != null ? String.format("₱%.2f", fixed) : "—",
+                            effDate != null ? effDate.toString() : "—",
+                            isActive ? "ACTIVE" : "INACTIVE",
+                            null // Actions column — rendered by ViolationActionColumn
+                        });
+                    }
+                }
+            }
+
+            updatePaginationControls();
+
+            if (model.getRowCount() == 0) {
+                showEmptyState();
+            } else {
+                hideEmptyState();
+            }
+
+        } catch (SQLException ex) {
             setErrorBanner("Database error: " + ex.getMessage(), true);
             ErrorReporter.unexpected("UI", ex);
             showEmptyState();
-            return;
         }
+    }
 
-        if (matched.isEmpty()) {
-            showEmptyState();
-            return;
+    private void appendViolationFilters(StringBuilder sql, List<Object> params) {
+        if (currentKeyword != null && !currentKeyword.isEmpty()) {
+            sql.append(" AND (vt.violation_code LIKE ? OR vt.description LIKE ?)");
+            String like = "%" + currentKeyword + "%";
+            params.add(like);
+            params.add(like);
         }
-        hideEmptyState();
-
-        for (ViolationType vt : matched) {
-            String code = vt.getViolationCode();
-            String desc = vt.getDescription();
-            Object[] fineInfo = getFineInfo(vt.getViolationTypeId());
-
-            model.addRow(new Object[]{
-                vt.getViolationTypeId(),
-                code,
-                desc,
-                fineInfo[0], // fine type label
-                fineInfo[1], // first offense
-                fineInfo[2], // second offense
-                fineInfo[3], // third offense
-                fineInfo[4], // fixed fine
-                fineInfo[5], // effective date
-                vt.isActive() ? "ACTIVE" : "INACTIVE",
-                null // Actions column — rendered by ViolationActionColumn
-            });
+        if (!"All".equals(currentStatusFilter)) {
+            boolean wantActive = "Active".equalsIgnoreCase(currentStatusFilter);
+            sql.append(" AND vt.is_active = ?");
+            params.add(wantActive ? 1 : 0);
         }
+    }
 
-        setErrorBanner(null, false);
+    private void setParams(PreparedStatement ps, List<Object> params) throws SQLException {
+        for (int i = 0; i < params.size(); i++) {
+            ps.setObject(i + 1, params.get(i));
+        }
+    }
+
+    private String getSearchText() {
+        String raw = txtSearch.getText().trim();
+        String placeholder = ((PlaceholderTextField) txtSearch).getPlaceholder();
+        if (raw.equals(placeholder) || raw.isEmpty()) return "";
+        return raw.toLowerCase();
+    }
+
+    private void updatePaginationControls() {
+        int from = (totalRecords == 0) ? 0 : (page * pageSize + 1);
+        int to = Math.min(page * pageSize + pageSize, totalRecords);
+        lblPageInfo.setText(String.format("Page %d of %d  (%d–%d of %d)",
+            page + 1, totalPages, from, to, totalRecords));
+        btnPrev.setEnabled(page > 0);
+        btnNext.setEnabled(page < totalPages - 1);
     }
 
     private void setErrorBanner(String message, boolean error) {

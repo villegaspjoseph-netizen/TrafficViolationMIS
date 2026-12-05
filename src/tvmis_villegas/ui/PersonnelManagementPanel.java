@@ -116,6 +116,7 @@ public class PersonnelManagementPanel extends JPanel {
     private JButton btnEditPersonnel;
     private JButton btnDeletePersonnel;
     private JButton btnRefresh;
+    private JButton btnResetPassword;
     private JButton btnExport;
 
     // Stat card value labels
@@ -226,6 +227,8 @@ public class PersonnelManagementPanel extends JPanel {
             Icons.get(Icons.Kind.EDIT, 16, UiKit.WHITE));
         btnDeletePersonnel = UiKit.dangerButton("Delete Personnel",
             Icons.get(Icons.Kind.DELETE, 16, UiKit.WHITE));
+        btnResetPassword = UiKit.ghostButton("Reset Password",
+            Icons.get(Icons.Kind.REFRESH, 16, UiKit.SLATE_700));
         btnExport = UiKit.primaryButton("Export to CSV",
             Icons.get(Icons.Kind.SAVE, 16, UiKit.WHITE));
 
@@ -243,12 +246,14 @@ public class PersonnelManagementPanel extends JPanel {
         toolbar.add(btnAddPersonnel);
         toolbar.add(btnEditPersonnel);
         toolbar.add(btnDeletePersonnel);
+        toolbar.add(btnResetPassword);
         toolbar.add(btnExport);
 
         if (!isAdmin) {
             btnAddPersonnel.setVisible(false);
             btnEditPersonnel.setVisible(false);
             btnDeletePersonnel.setVisible(false);
+            btnResetPassword.setVisible(false);
             btnExport.setVisible(false);
         }
 
@@ -308,6 +313,7 @@ public class PersonnelManagementPanel extends JPanel {
 
         // ================= BUTTON ACTIONS =================
         btnRefresh.addActionListener(e -> { page = 0; loadPage(); });
+        btnResetPassword.addActionListener(e -> resetPassword());
         btnPrev.addActionListener(e -> { if (page > 0) { page--; loadPage(); } });
         btnNext.addActionListener(e -> { if (page < totalPages - 1) { page++; loadPage(); } });
         btnViewDetails.addActionListener(e -> viewDetails());
@@ -1019,6 +1025,58 @@ public class PersonnelManagementPanel extends JPanel {
         JOptionPane.showMessageDialog(parent, msg, title, type);
     }
 
+    /* ================= Reset Password ================= */
+
+    private void resetPassword() {
+        int pid = getSelectedPid();
+        if (pid < 0) {
+            showMsg(PersonnelManagementPanel.this, "Select a personnel record first.", "No Selection",
+                JOptionPane.WARNING_MESSAGE);
+            return;
+        }
+        String name = getSelectedName();
+        String status = getSelectedStatus();
+
+        String newPass = JOptionPane.showInputDialog(this,
+            "Enter new password for \"" + name + "\":",
+            "Reset Password", JOptionPane.QUESTION_MESSAGE);
+        if (newPass == null || newPass.trim().isEmpty()) return;
+
+        int adminId = Session.getInstance().getPersonnelId();
+        int accountId = getAccountIdByPersonnel(pid);
+        if (accountId < 0) {
+            showMsg(PersonnelManagementPanel.this, "Could not find account record.", "Error",
+                JOptionPane.ERROR_MESSAGE);
+            return;
+        }
+
+        try {
+            java.sql.Connection conn = tvmis_villegas.db.DatabaseConnection.getConnection();
+            java.sql.PreparedStatement ps = conn.prepareStatement(
+                "UPDATE users SET password_hash = ? WHERE user_id = ?");
+            tvmis_villegas.security.PasswordHasher hasher = new tvmis_villegas.security.PasswordHasher();
+            String salt = hasher.generateSalt();
+            String hash = hasher.hashPassword(newPass.trim(), salt);
+            ps.setString(1, hash);
+            ps.setInt(2, accountId);
+            ps.executeUpdate();
+            ps.close();
+            conn.close();
+
+            try {
+                ServiceFactory.getActivityLogService().log(adminId, "RESET_PASSWORD",
+                    "user_accounts", accountId, null, "Password reset for " + name);
+            } catch (Exception ignored) {}
+
+            showMsg(PersonnelManagementPanel.this, "Password reset successfully for " + name,
+                "Password Reset", JOptionPane.INFORMATION_MESSAGE);
+        } catch (Exception ex) {
+            ErrorReporter.unexpected("UI", ex);
+            showMsg(PersonnelManagementPanel.this, "Failed to reset password: " + ex.getMessage(),
+                "Error", JOptionPane.ERROR_MESSAGE);
+        }
+    }
+
     private void approveSelected() {
         int pid = getSelectedPid();
         if (pid < 0) {
@@ -1310,7 +1368,7 @@ public class PersonnelManagementPanel extends JPanel {
      */
     private class PersonnelActionColumn implements TableCellRenderer, MouseListener {
 
-        private static final int BTN_W = 72, BTN_H = 30, GAP = 6;
+        private static final int BTN_W = 82, BTN_H = 34, GAP = 7;
 
         private final int column;
         private final boolean isAdmin;

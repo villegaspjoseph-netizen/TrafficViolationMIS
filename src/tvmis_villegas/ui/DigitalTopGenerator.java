@@ -12,6 +12,7 @@ import java.awt.GridLayout;
 import java.awt.event.ActionEvent;
 import java.io.File;
 import java.text.SimpleDateFormat;
+import java.util.ArrayList;
 import java.util.Date;
 import java.util.List;
 import javax.swing.BorderFactory;
@@ -28,9 +29,12 @@ import javax.swing.JScrollPane;
 import javax.swing.SwingConstants;
 import javax.swing.border.EmptyBorder;
 import javax.swing.border.LineBorder;
+import javax.swing.Timer;
 import tvmis_villegas.dao.ViolationSummary;
 import tvmis_villegas.model.DigitalTop;
 import tvmis_villegas.model.Session;
+import tvmis_villegas.region.LtoOffice;
+import tvmis_villegas.region.RegionXiService;
 import tvmis_villegas.util.ErrorReporter;
 
 /**
@@ -81,6 +85,11 @@ public class DigitalTopGenerator extends JPanel {
     private JLabel lblS4Fine, lblS4SettlementInstructions;
     private JLabel lblSigOfficer, lblSigDriver;
     private JLabel lblFooterTopNumber, lblFooterApprehensionId, lblFooterOffice, lblFooterGenerated;
+
+    // ---- Settlement countdown ----
+    private JLabel lblSettlementCountdown;
+    private Timer settlementTimer;
+    private static final int SETTLEMENT_WINDOW_DAYS = 7;
 
     // ---- State ----
     private int selectedApprehensionId = -1;
@@ -204,6 +213,10 @@ public class DigitalTopGenerator extends JPanel {
                 {"Position", lblOfficerPosition = new JLabel("—")},
                 {"Office", lblOfficeBranch = new JLabel("—")},
             }));
+        panel.add(Box.createVerticalStrut(10));
+
+        // --- LTO Offices for Settlement ---
+        panel.add(buildOfficesCard());
 
         panel.add(Box.createVerticalGlue());
         return panel;
@@ -333,11 +346,17 @@ public class DigitalTopGenerator extends JPanel {
         lblDocSettlementStatus.setOpaque(true);
         lblDocSettlementStatus.setBorder(new EmptyBorder(2, 8, 2, 8));
 
+        lblSettlementCountdown = new JLabel("—");
+        lblSettlementCountdown.setFont(UiKit.F_MONO);
+        lblSettlementCountdown.setForeground(UiKit.SLATE_700);
+
         headerRight.add(refBox);
         headerRight.add(Box.createVerticalStrut(6));
         headerRight.add(lblDocDateIssued);
         headerRight.add(Box.createVerticalStrut(4));
         headerRight.add(lblDocSettlementStatus);
+        headerRight.add(Box.createVerticalStrut(4));
+        headerRight.add(lblSettlementCountdown);
 
         header.add(headerRight, BorderLayout.EAST);
         sheet.add(header);
@@ -736,6 +755,171 @@ public class DigitalTopGenerator extends JPanel {
         lblFooterOffice.setText("Issuing Office: "
             + (s.officeBranch != null ? s.officeBranch : "LTO Region XI"));
         lblFooterGenerated.setText("Generated: " + new SimpleDateFormat("yyyy-MM-dd hh:mm a").format(new Date()));
+
+        // Settlement countdown (real-time while the panel is open)
+        if (top == null) {
+            lblSettlementCountdown.setText("—");
+            lblSettlementCountdown.setForeground(UiKit.SLATE_500);
+            stopSettlementTimer();
+        } else {
+            updateSettlementCountdown();
+            startSettlementTimer();
+        }
+    }
+
+    /* ========================================================================
+     * Settlement countdown — real-time while the panel is open
+     * ======================================================================== */
+
+    /** Recomputes and displays the time remaining until the settlement deadline. */
+    private void updateSettlementCountdown() {
+        if (currentTop == null) {
+            lblSettlementCountdown.setText("—");
+            lblSettlementCountdown.setForeground(UiKit.SLATE_500);
+            return;
+        }
+        String status = currentTop.getTopStatus();
+        if ("SETTLED".equalsIgnoreCase(status)) {
+            lblSettlementCountdown.setText("Settled — no time remaining");
+            lblSettlementCountdown.setForeground(UiKit.EMERALD_700);
+            return;
+        }
+        java.util.Date issued = currentTop.getGenerationDate();
+        if (issued == null) {
+            lblSettlementCountdown.setText("—");
+            lblSettlementCountdown.setForeground(UiKit.SLATE_500);
+            return;
+        }
+        long deadline = issued.getTime() + (long) SETTLEMENT_WINDOW_DAYS * 24 * 60 * 60 * 1000;
+        long remaining = deadline - System.currentTimeMillis();
+        if (remaining <= 0) {
+            lblSettlementCountdown.setText("SETTLEMENT OVERDUE — pay immediately at any LTO office");
+            lblSettlementCountdown.setForeground(UiKit.LTO_RED);
+            lblDocSettlementStatus.setText("STATUS: OVERDUE");
+            lblDocSettlementStatus.setForeground(new Color(185, 28, 28)); // RED_800
+            return;
+        }
+        long days = remaining / (24L * 60 * 60 * 1000);
+        long hours = (remaining % (24L * 60 * 60 * 1000)) / (60 * 60 * 1000);
+        lblSettlementCountdown.setText(days + " days, " + hours + " hours remaining to settle");
+        lblSettlementCountdown.setForeground(UiKit.SLATE_700);
+    }
+
+    private void startSettlementTimer() {
+        stopSettlementTimer();
+        settlementTimer = new Timer(1000, e -> updateSettlementCountdown());
+        settlementTimer.setRepeats(true);
+        settlementTimer.start();
+    }
+
+    private void stopSettlementTimer() {
+        if (settlementTimer != null) {
+            settlementTimer.stop();
+            settlementTimer = null;
+        }
+    }
+
+    /* ========================================================================
+     * LTO Offices for Settlement card
+     * ======================================================================== */
+
+    private JPanel buildOfficesCard() {
+        JPanel card = new JPanel(new BorderLayout(0, 8));
+        card.setBackground(Color.WHITE);
+        card.setBorder(BorderFactory.createCompoundBorder(
+            new LineBorder(UiKit.SLATE_200, 1),
+            new EmptyBorder(12, 14, 12, 14)));
+
+        JLabel t = new JLabel("LTO Offices for Settlement");
+        t.setFont(UiKit.F_SECTION);
+        t.setForeground(UiKit.SLATE_900);
+        t.setBorder(new EmptyBorder(0, 0, 8, 0));
+        card.add(t, BorderLayout.NORTH);
+
+        JPanel body = new JPanel();
+        body.setLayout(new BoxLayout(body, BoxLayout.Y_AXIS));
+        body.setBackground(Color.WHITE);
+
+        JLabel note = new JLabel(
+            "<html><div style='font-size:10px;color:#64748B'>Settlement is processed externally "
+            + "at any LTO Region XI office. Bring your T.O.P. Reference No. and Official Receipt (O.R.).</div></html>");
+        note.setFont(UiKit.F_LABEL.deriveFont(Font.PLAIN, 10f));
+        note.setForeground(UiKit.SLATE_500);
+        note.setBorder(new EmptyBorder(0, 0, 10, 0));
+        body.add(note);
+
+        for (OfficeInfo office : loadSettlementOffices()) {
+            JPanel entry = new JPanel(new BorderLayout(0, 3));
+            entry.setBackground(Color.WHITE);
+            entry.setBorder(new EmptyBorder(0, 0, 8, 0));
+            JLabel name = new JLabel(office.name);
+            name.setFont(UiKit.F_LABEL);
+            name.setForeground(UiKit.SLATE_900);
+            JLabel addr = new JLabel(office.address);
+            addr.setFont(UiKit.F_MONO);
+            addr.setForeground(UiKit.SLATE_700);
+            JLabel contact = new JLabel("Tel: " + office.phone + "   •   " + office.hours);
+            contact.setFont(UiKit.F_LABEL.deriveFont(Font.PLAIN, 10f));
+            contact.setForeground(UiKit.SLATE_500);
+            entry.add(name, BorderLayout.NORTH);
+            entry.add(addr, BorderLayout.CENTER);
+            entry.add(contact, BorderLayout.SOUTH);
+            body.add(entry);
+        }
+
+        card.add(body, BorderLayout.CENTER);
+        return card;
+    }
+
+    private List<OfficeInfo> loadSettlementOffices() {
+        List<OfficeInfo> list = new ArrayList<>();
+        try {
+            java.util.List<LtoOffice> dbOffices = RegionXiService.listOffices();
+            for (LtoOffice o : dbOffices) {
+                list.add(new OfficeInfo(o.getOfficeName(),
+                    o.getCityMunicipality() + ", " + o.getProvince(),
+                    officePhone(o.getOfficeName()), officeHours()));
+            }
+        } catch (Exception ex) {
+            // DB unavailable — fall back to the static list below.
+        }
+        if (list.isEmpty()) {
+            list.add(new OfficeInfo("LTO Regional Office No. XI — Davao Region",
+                "Davao City, Davao del Sur", "(082) 221-0000", officeHours()));
+            list.add(new OfficeInfo("LTO Davao City District Office",
+                "Davao City, Davao del Sur", "(082) 222-0000", officeHours()));
+            list.add(new OfficeInfo("LTO Tagum District Office",
+                "Tagum City, Davao del Norte", "(084) 216-0000", officeHours()));
+            list.add(new OfficeInfo("LTO Digos District Office",
+                "Digos City, Davao del Sur", "(082) 553-0000", officeHours()));
+        }
+        return list;
+    }
+
+    private String officePhone(String name) {
+        switch (name == null ? "" : name.trim()) {
+            case "LTO Regional Office No. XI — Davao Region": return "(082) 221-0000";
+            case "LTO Davao City District Office": return "(082) 222-0000";
+            case "LTO Tagum District Office": return "(084) 216-0000";
+            case "LTO Digos District Office": return "(082) 553-0000";
+            case "LTO Mati District Office": return "(087) 388-0000";
+            default: return "(082) 221-0000";
+        }
+    }
+
+    private String officeHours() {
+        return "8:00 AM – 5:00 PM (Mon–Fri)";
+    }
+
+    /** Settlement office summary shown on the locator card. */
+    private static final class OfficeInfo {
+        final String name, address, phone, hours;
+        OfficeInfo(String name, String address, String phone, String hours) {
+            this.name = name;
+            this.address = address;
+            this.phone = phone;
+            this.hours = hours;
+        }
     }
 
     private void onLoadRecord() {
@@ -912,5 +1096,8 @@ public class DigitalTopGenerator extends JPanel {
         lblStatusPill.setText("NO VALID APPREHENSION");
         lblStatusPill.setForeground(new Color(180, 83, 9));
         lblStatusPill.setBackground(new Color(254, 243, 199));
+        lblSettlementCountdown.setText("—");
+        lblSettlementCountdown.setForeground(UiKit.SLATE_500);
+        stopSettlementTimer();
     }
 }

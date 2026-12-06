@@ -37,9 +37,6 @@ public class DatabaseConnection {
         } catch (ClassNotFoundException e) {
             throw new SQLException("MySQL JDBC driver not found on classpath.", e);
         }
-        // Return a fresh connection per call. DAOs use try-with-resources to close
-        // their own connection, which avoids concurrent threads closing a shared
-        // connection out from under each other (e.g. SwingWorker background threads).
         return DriverManager.getConnection(config.getUrl(), config.getUser(), config.getPassword());
     }
 
@@ -55,11 +52,10 @@ public class DatabaseConnection {
     }
 
     public static void bootstrapDefaultAdmin() throws Exception {
-        java.sql.Connection conn = getConnection();
-        // Ensure the exclusive LTO Region XI tables and database guards exist
-        // before any login or registration work starts.
-        tvmis_villegas.region.RegionXiSchema.ensure(conn);
-        tvmis_villegas.region.SystemPromptMigration.ensure(conn);
+        Connection conn = getConnection();
+        RegionXiSchema.ensure(conn);
+        SystemPromptMigration.ensure(conn);
+
         java.util.List<String> usernames = new java.util.ArrayList<>();
         try (java.sql.Statement st = conn.createStatement();
              java.sql.ResultSet rs = st.executeQuery("SELECT username FROM users")) {
@@ -67,6 +63,7 @@ public class DatabaseConnection {
                 usernames.add(rs.getString(1));
             }
         }
+
         if (!usernames.isEmpty()) {
             repairBlankAdminPassword(conn);
             return; // already seeded
@@ -76,6 +73,7 @@ public class DatabaseConnection {
         String salt = hasher.generateSalt();
         String hash = hasher.hashPassword("admin123", salt);
 
+        int personnelId;
         try (java.sql.PreparedStatement ps = conn.prepareStatement(
                 "INSERT INTO personnel (full_name, contact_number, address, position) " +
                 "VALUES (?, ?, ?, ?)", java.sql.Statement.RETURN_GENERATED_KEYS)) {
@@ -86,19 +84,28 @@ public class DatabaseConnection {
             ps.executeUpdate();
             try (java.sql.ResultSet keys = ps.getGeneratedKeys()) {
                 keys.next();
-                int personnelId = keys.getInt(1);
-
-                int roleId = 1; // Administrator role (inserted by schema)
-                try (java.sql.PreparedStatement ps2 = conn.prepareStatement(
-                        "INSERT INTO users (personnel_id, username, password_hash, role_id, is_active) " +
-                        "VALUES (?, ?, ?, ?, 1)")) {
-                    ps2.setInt(1, personnelId);
-                    ps2.setString(2, "admin");
-                    ps2.setString(3, hash);
-                    ps2.setInt(4, roleId);
-                    ps2.executeUpdate();
-                }
+                personnelId = keys.getInt(1);
             }
+        }
+
+        int roleId = 1; // Administrator role (inserted by schema)
+        try (java.sql.PreparedStatement ps2 = conn.prepareStatement(
+                "INSERT INTO users (personnel_id, username, password_hash, role_id, is_active) " +
+                "VALUES (?, ?, ?, ?, 1)")) {
+            ps2.setInt(1, personnelId);
+            ps2.setString(2, "admin");
+            ps2.setString(3, hash);
+            ps2.setInt(4, roleId);
+            ps2.executeUpdate();
+        }
+
+        // Mark the bootstrap administrator as a legacy Region XI account
+        // so isPersonnelAuthorized() recognizes them even though they
+        // have no employees row (they predate the Region XI approval flow).
+        try (java.sql.PreparedStatement ps3 = conn.prepareStatement(
+                "INSERT IGNORE INTO region_xi_legacy (personnel_id, note) VALUES (?, 'bootstrap administrator')")) {
+            ps3.setInt(1, personnelId);
+            ps3.executeUpdate();
         }
 
         try (java.sql.PreparedStatement ps = conn.prepareStatement(
@@ -115,7 +122,7 @@ public class DatabaseConnection {
      * malformed (which makes sign-in impossible). Only runs when there is no
      * usable hash, so a deliberately changed password is never overwritten.
      */
-    private static void repairBlankAdminPassword(java.sql.Connection conn) throws SQLException {
+    private static void repairBlankAdminPassword(Connection conn) throws SQLException {
         try (java.sql.PreparedStatement ps = conn.prepareStatement(
                 "SELECT user_id, password_hash FROM users WHERE username = 'admin'")) {
             try (java.sql.ResultSet rs = ps.executeQuery()) {

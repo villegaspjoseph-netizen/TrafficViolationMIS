@@ -53,7 +53,7 @@ public class SignUp extends javax.swing.JFrame {
             java.util.logging.Logger.getLogger(SignUp.class.getName());
 
     // Field height for all inputs
-    private static final int FIELD_HEIGHT = 40;
+    private static final int FIELD_HEIGHT = 34;
 
     // Colors — LTO government palette
     private static final Color NAVY = new Color(11, 27, 43);        // #0B1B2B
@@ -68,12 +68,12 @@ public class SignUp extends javax.swing.JFrame {
     private static final Color MUTED = new Color(148, 163, 184);      // #94A3B8
 
     // Typography
-    private static final Font F_TITLE = UiKit.lato(Font.BOLD, 24f);
-    private static final Font F_SUBTITLE = UiKit.lato(Font.PLAIN, 13f);
-    private static final Font F_SECTION = UiKit.lato(Font.BOLD, 14f);
-    private static final Font F_LABEL = UiKit.lato(Font.BOLD, 12f);
-    private static final Font F_FIELD = UiKit.lato(Font.PLAIN, 14f);
-    private static final Font F_FOOTNOTE = UiKit.lato(Font.PLAIN, 11f);
+    private static final Font F_TITLE = UiKit.lato(Font.BOLD, 20f);
+    private static final Font F_SUBTITLE = UiKit.lato(Font.PLAIN, 12f);
+    private static final Font F_SECTION = UiKit.lato(Font.BOLD, 13f);
+    private static final Font F_LABEL = UiKit.lato(Font.BOLD, 11f);
+    private static final Font F_FIELD = UiKit.lato(Font.PLAIN, 13f);
+    private static final Font F_FOOTNOTE = UiKit.lato(Font.PLAIN, 10f);
 
     private javax.swing.JTextField txtFullName;
     private javax.swing.JTextField txtEmployeeId;
@@ -97,6 +97,19 @@ public class SignUp extends javax.swing.JFrame {
     // Read-only display labels in the Office Information section
     private JLabel lblAssignedProvince;
     private JLabel lblAssignedCity;
+
+    // Fallback office/province options shown when the database is unavailable,
+    // so the combo boxes are never blank.
+    private static final String[] FALLBACK_OFFICES = {
+        "LTO Davao City North", "LTO Davao City South", "LTO Digos District Office",
+        "LTO Davao de Oro District Office", "LTO Tagum District Office",
+        "LTO Panabo District Office", "LTO Samal District Office",
+        "LTO Malita District Office", "LTO Mati District Office"
+    };
+    private static final String[] FALLBACK_PROVINCES = {
+        "Davao del Sur", "Davao del Norte", "Davao de Oro",
+        "Davao Occidental", "Davao Oriental"
+    };
 
     private final List<LtoOffice> offices = new ArrayList<>();
 
@@ -135,8 +148,23 @@ public class SignUp extends javax.swing.JFrame {
                         false);
             }
         } catch (SQLException e) {
-            showMsg("Could not load the authorized LTO Region XI offices.\n" + e.getMessage(),
-                    false);
+            // Database unavailable — populate fallback options so the UI is
+            // never blank. Start MySQL to load live data from the database.
+            cmbOffice.removeAllItems();
+            cmbOffice.addItem("");
+            for (String f : FALLBACK_OFFICES) {
+                cmbOffice.addItem(f);
+            }
+            txtRegion.setText("REGION XI – DAVAO REGION");
+
+            cmbProvince.removeAllItems();
+            cmbProvince.addItem("");
+            for (String p : FALLBACK_PROVINCES) {
+                cmbProvince.addItem(p);
+            }
+
+            showMsg("Database unavailable — showing fallback office/province options.\n"
+                    + "Start MySQL to load live data from the database.", false);
         }
     }
 
@@ -144,8 +172,8 @@ public class SignUp extends javax.swing.JFrame {
         setDefaultCloseOperation(javax.swing.WindowConstants.DISPOSE_ON_CLOSE);
         setTitle("TVMIS - LTO Region XI Registration");
         setResizable(true);
-        setMinimumSize(new Dimension(900, 700));
-        setSize(1000, 850);
+        setMinimumSize(new Dimension(750, 650));
+        setSize(850, 750);
         setLocationRelativeTo(null);
 
         // Main pane — solid navy blue background
@@ -181,7 +209,7 @@ public class SignUp extends javax.swing.JFrame {
         gbc.anchor = GridBagConstraints.NORTH;
         gbc.fill = GridBagConstraints.HORIZONTAL;
         gbc.ipadx = 0;
-        gbc.insets = new Insets(40, 20, 40, 20);
+        gbc.insets = new Insets(20, 15, 20, 15);
         centerWrapper.add(formCard, gbc);
 
         scroll.setViewportView(centerWrapper);
@@ -202,14 +230,14 @@ public class SignUp extends javax.swing.JFrame {
         card.setBackground(CARD_BG);
         card.setBorder(BorderFactory.createCompoundBorder(
             new LineBorder(CARD_BORDER, 1),
-            new EmptyBorder(24, 24, 24, 24)
+            new EmptyBorder(16, 18, 16, 18)
         ));
-        card.setMaximumSize(new Dimension(960, Integer.MAX_VALUE));
+        card.setMaximumSize(new Dimension(800, Integer.MAX_VALUE));
         card.setAlignmentX(Component.CENTER_ALIGNMENT);
 
         // --- Header ---
         card.add(buildHeaderPanel());
-        card.add(Box.createVerticalStrut(20));
+        card.add(Box.createVerticalStrut(14));
 
         // --- Section 1: Personal Information ---
         card.add(buildSectionCard(
@@ -218,7 +246,7 @@ public class SignUp extends javax.swing.JFrame {
             Icons.get(Icons.Kind.USER, 22, LTO_BLUE),
             buildPersonalPanel()
         ));
-        card.add(Box.createVerticalStrut(16));
+        card.add(Box.createVerticalStrut(12));
 
         // --- Section 2: Office Information ---
         card.add(buildSectionCard(
@@ -227,7 +255,7 @@ public class SignUp extends javax.swing.JFrame {
             Icons.get(Icons.Kind.ID_CARD, 22, LTO_BLUE),
             buildOfficePanel()
         ));
-        card.add(Box.createVerticalStrut(16));
+        card.add(Box.createVerticalStrut(12));
 
         // --- Section 3: Account Credentials ---
         card.add(buildSectionCard(
@@ -236,7 +264,7 @@ public class SignUp extends javax.swing.JFrame {
             Icons.get(Icons.Kind.REGISTER, 22, LTO_BLUE),
             buildCredentialsPanel()
         ));
-        card.add(Box.createVerticalStrut(24));
+        card.add(Box.createVerticalStrut(16));
 
         // --- Footer ---
         card.add(buildFooterPanel());
@@ -337,7 +365,7 @@ public class SignUp extends javax.swing.JFrame {
         // Title bar
         JPanel titleBar = new JPanel(new BorderLayout(10, 0));
         titleBar.setBackground(NAVY);
-        titleBar.setBorder(new EmptyBorder(10, 16, 10, 16));
+        titleBar.setBorder(new EmptyBorder(8, 14, 8, 14));
 
         if (icon != null) {
             JLabel ic = new JLabel(icon);
@@ -366,7 +394,7 @@ public class SignUp extends javax.swing.JFrame {
 
         // Body
         body.setBackground(CARD_BG);
-        body.setBorder(new EmptyBorder(18, 20, 18, 20));
+        body.setBorder(new EmptyBorder(12, 16, 12, 16));
         card.add(body, BorderLayout.CENTER);
 
         return card;
@@ -438,9 +466,11 @@ public class SignUp extends javax.swing.JFrame {
         addField(panel, "Employee ID Number", txtEmployeeId, 0, 0, 1);
 
         // Position / Designation
-        cmbPosition = new javax.swing.JComboBox<>(new String[]{"",
-                "Administrator", "LTO Field Officer", "LTO Traffic Enforcer"});
+        cmbPosition = new javax.swing.JComboBox<>();
         styleComboForCard(cmbPosition, "Select position / designation");
+        cmbPosition.addItem("Administrator");
+        cmbPosition.addItem("LTO Field Officer");
+        cmbPosition.addItem("LTO Traffic Enforcer");
         cmbPosition.setToolTipText("Select your position or designation");
         addField(panel, "Position / Designation", cmbPosition, 0, 1, 1);
 
@@ -540,7 +570,7 @@ public class SignUp extends javax.swing.JFrame {
     private JPanel buildFooterPanel() {
         JPanel panel = new JPanel(new BorderLayout(0, 16));
         panel.setBackground(CARD_BG);
-        panel.setBorder(new EmptyBorder(10, 0, 0, 0));
+        panel.setBorder(new EmptyBorder(8, 0, 0, 0));
 
         // Approval note
         JLabel approvalNote = new JLabel(
@@ -605,10 +635,10 @@ public class SignUp extends javax.swing.JFrame {
                 new LineBorder(CARD_BORDER, 1),
                 new EmptyBorder(6, 10, 6, 10)
             ));
-            cb.setPreferredSize(new Dimension(200, FIELD_HEIGHT));
+            cb.setPreferredSize(new Dimension(180, FIELD_HEIGHT));
             cb.setMaximumSize(new Dimension(Integer.MAX_VALUE, FIELD_HEIGHT));
         } else if (field instanceof JTextField || field instanceof JPasswordField) {
-            field.setPreferredSize(new Dimension(200, FIELD_HEIGHT));
+            field.setPreferredSize(new Dimension(180, FIELD_HEIGHT));
             field.setMaximumSize(new Dimension(Integer.MAX_VALUE, FIELD_HEIGHT));
         }
 
@@ -795,7 +825,8 @@ public class SignUp extends javax.swing.JFrame {
         String fullName = txtFullName.getText().trim();
         String employeeId = txtEmployeeId.getText().trim();
         String position = (String) cmbPosition.getSelectedItem();
-        if (position == null || position.trim().isEmpty()) {
+        if (position == null || position.trim().isEmpty()
+                || "Select position / designation".equals(position)) {
             showMsg("Please select a Position / Designation.", false);
             return;
         }

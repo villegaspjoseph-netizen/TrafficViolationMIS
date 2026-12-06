@@ -588,10 +588,18 @@ public class SignUp extends javax.swing.JFrame {
         fieldWrap.setBackground(CARD_BG);
 
         if (field instanceof JComboBox) {
-            ((JComboBox<?>) field).setPreferredSize(new Dimension(0, FIELD_HEIGHT));
-            ((JComboBox<?>) field).setMaximumSize(new Dimension(Integer.MAX_VALUE, FIELD_HEIGHT));
+            JComboBox<?> cb = (JComboBox<?>) field;
+            cb.setOpaque(true);
+            cb.setBackground(CARD_BG);
+            cb.setForeground(TEXT_COLOR);
+            cb.setBorder(new CompoundBorder(
+                new LineBorder(CARD_BORDER, 1),
+                new EmptyBorder(6, 10, 6, 10)
+            ));
+            cb.setPreferredSize(new Dimension(200, FIELD_HEIGHT));
+            cb.setMaximumSize(new Dimension(Integer.MAX_VALUE, FIELD_HEIGHT));
         } else if (field instanceof JTextField || field instanceof JPasswordField) {
-            field.setPreferredSize(new Dimension(0, FIELD_HEIGHT));
+            field.setPreferredSize(new Dimension(200, FIELD_HEIGHT));
             field.setMaximumSize(new Dimension(Integer.MAX_VALUE, FIELD_HEIGHT));
         }
 

@@ -138,20 +138,15 @@ public class SignUp extends javax.swing.JFrame {
         setSize(1000, 850);
         setLocationRelativeTo(null);
 
-        // Main pane — BorderLayout so the background fills and the scrollable
-        // form card stays centered.
+        // Main pane — solid navy blue background
         JPanel mainPane = new JPanel(new BorderLayout(0, 0));
-        mainPane.setOpaque(false);
+        mainPane.setBackground(NAVY);
         setContentPane(mainPane);
-
-        // Background — painted night-checkpoint scene from login.LoginBackground
-        login.LoginBackground background = new login.LoginBackground();
-        background.setLayout(new BorderLayout(0, 0));
 
         // Scrollable area — allows the form to scroll on smaller screens
         JScrollPane scroll = new JScrollPane();
         scroll.setOpaque(false);
-        scroll.getViewport().setOpaque(false);
+        scroll.getViewport().setBackground(NAVY);
         scroll.setBorder(null);
         scroll.setHorizontalScrollBarPolicy(JScrollPane.HORIZONTAL_SCROLLBAR_NEVER);
         scroll.setVerticalScrollBarPolicy(JScrollPane.VERTICAL_SCROLLBAR_AS_NEEDED);
@@ -160,7 +155,7 @@ public class SignUp extends javax.swing.JFrame {
         // Center wrapper — centers the form card horizontally regardless of
         // window width.
         JPanel centerWrapper = new JPanel(new GridBagLayout());
-        centerWrapper.setOpaque(false);
+        centerWrapper.setBackground(NAVY);
 
         // Form card — white rounded card, primary focus of the screen
         JPanel formCard = buildFormCard();
@@ -178,8 +173,7 @@ public class SignUp extends javax.swing.JFrame {
         centerWrapper.add(formCard, gbc);
 
         scroll.setViewportView(centerWrapper);
-        background.add(scroll, BorderLayout.CENTER);
-        mainPane.add(background, BorderLayout.CENTER);
+        mainPane.add(scroll, BorderLayout.CENTER);
 
         pack();
         setLocationRelativeTo(null);

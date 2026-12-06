@@ -141,4 +141,7 @@ C:\Users\Dell\Documents\NetBeansProjects\TVMIS_villegas\src\tvmis_villegas\util\
 C:\Users\Dell\Documents\NetBeansProjects\TVMIS_villegas\src\tvmis_villegas\util\ReportExporter.java
 C:\Users\Dell\Documents\NetBeansProjects\TVMIS_villegas\src\tvmis_villegas\util\SessionManager.java
 C:\Users\Dell\Documents\NetBeansProjects\TVMIS_villegas\src\tvmis_villegas\util\UiNotify.java
+C:\Users\Dell\Documents\NetBeansProjects\TVMIS_villegas\src\tvmis_villegas\ui\PersonnelAddEditDialog.java
+C:\Users\Dell\Documents\NetBeansProjects\TVMIS_villegas\src\tvmis_villegas\ui\PersonnelAdminPanel.java
+C:\Users\Dell\Documents\NetBeansProjects\TVMIS_villegas\src\tvmis_villegas\ui\PersonnelRecordsPanel.java
 C:\Users\Dell\Documents\NetBeansProjects\TVMIS_villegas\src\tvmis_villegas\util\ValidationUtils.java

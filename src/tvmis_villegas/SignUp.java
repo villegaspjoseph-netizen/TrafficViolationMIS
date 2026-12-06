@@ -9,6 +9,7 @@ import java.awt.event.*;
 import java.sql.SQLException;
 import java.util.ArrayList;
 import java.util.List;
+import tvmis_villegas.images.Images;
 import tvmis_villegas.region.LtoOffice;
 import tvmis_villegas.ui.UiKit;
 import tvmis_villegas.ui.Icons;
@@ -242,18 +243,23 @@ public class SignUp extends javax.swing.JFrame {
         panel.setBackground(CARD_BG);
         panel.setBorder(new EmptyBorder(0, 0, 10, 0));
 
-        // LTO seal / brand block
-        JLabel seal = new JLabel("DOTr\nLTO-XI");
-        seal.setFont(UiKit.lato(Font.BOLD, 13f));
-        seal.setForeground(Color.WHITE);
-        seal.setBackground(NAVY);
-        seal.setOpaque(true);
-        seal.setHorizontalAlignment(SwingConstants.CENTER);
-        seal.setPreferredSize(new Dimension(56, 56));
-        seal.setBorder(BorderFactory.createCompoundBorder(
-            new LineBorder(LTO_GOLD, 2),
-            new EmptyBorder(4, 4, 4, 4)
-        ));
+        // TVMIS badge logo
+        JLabel badge = new JLabel(Images.badge(72));
+        if (badge.getIcon() == null) {
+            // Fallback text seal when the badge image is unavailable
+            badge = new JLabel("DOTr\nLTO-XI");
+            badge.setFont(UiKit.lato(Font.BOLD, 13f));
+            badge.setForeground(Color.WHITE);
+            badge.setBackground(NAVY);
+            badge.setOpaque(true);
+            badge.setHorizontalAlignment(SwingConstants.CENTER);
+            badge.setPreferredSize(new Dimension(56, 56));
+            badge.setBorder(BorderFactory.createCompoundBorder(
+                new LineBorder(LTO_GOLD, 2),
+                new EmptyBorder(4, 4, 4, 4)
+            ));
+        }
+        badge.setHorizontalAlignment(SwingConstants.CENTER);
 
         // Text block
         JPanel textBlock = new JPanel();
@@ -285,7 +291,7 @@ public class SignUp extends javax.swing.JFrame {
         textBlock.add(Box.createVerticalStrut(8));
         textBlock.add(topTitle);
 
-        panel.add(seal, BorderLayout.WEST);
+        panel.add(badge, BorderLayout.WEST);
         panel.add(textBlock, BorderLayout.CENTER);
 
         // Subtitle line

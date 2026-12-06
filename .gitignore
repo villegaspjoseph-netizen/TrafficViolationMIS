@@ -1,0 +1,13 @@
+# Build output
+build/
+dist/
+target/
+nbproject/private/
+*.class
+
+# NetBeans
+.nb-gradle/
+
+# OS
+Thumbs.db
+.DS_Store

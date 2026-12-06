@@ -98,6 +98,19 @@ public class SignUp extends javax.swing.JFrame {
     private JLabel lblAssignedProvince;
     private JLabel lblAssignedCity;
 
+    // Fallback office/province options shown when the database is unavailable,
+    // so the combo boxes are never blank.
+    private static final String[] FALLBACK_OFFICES = {
+        "LTO Davao City North", "LTO Davao City South", "LTO Digos District Office",
+        "LTO Davao de Oro District Office", "LTO Tagum District Office",
+        "LTO Panabo District Office", "LTO Samal District Office",
+        "LTO Malita District Office", "LTO Mati District Office"
+    };
+    private static final String[] FALLBACK_PROVINCES = {
+        "Davao del Sur", "Davao del Norte", "Davao de Oro",
+        "Davao Occidental", "Davao Oriental"
+    };
+
     private final List<LtoOffice> offices = new ArrayList<>();
 
     /** Creates new form SignUp. */
@@ -135,8 +148,23 @@ public class SignUp extends javax.swing.JFrame {
                         false);
             }
         } catch (SQLException e) {
-            showMsg("Could not load the authorized LTO Region XI offices.\n" + e.getMessage(),
-                    false);
+            // Database unavailable — populate fallback options so the UI is
+            // never blank. Start MySQL to load live data from the database.
+            cmbOffice.removeAllItems();
+            cmbOffice.addItem("");
+            for (String f : FALLBACK_OFFICES) {
+                cmbOffice.addItem(f);
+            }
+            txtRegion.setText("REGION XI – DAVAO REGION");
+
+            cmbProvince.removeAllItems();
+            cmbProvince.addItem("");
+            for (String p : FALLBACK_PROVINCES) {
+                cmbProvince.addItem(p);
+            }
+
+            showMsg("Database unavailable — showing fallback office/province options.\n"
+                    + "Start MySQL to load live data from the database.", false);
         }
     }
 

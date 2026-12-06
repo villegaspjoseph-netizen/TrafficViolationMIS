@@ -90,7 +90,9 @@ public final class RegionXiService {
     public static List<String> listProvinces() throws SQLException {
         ensureSchema();
         List<String> provinces = new ArrayList<>();
-        String sql = "SELECT province_name FROM provinces WHERE region_id = ? AND is_active = 1 ORDER BY province_name";
+        String sql = "SELECT p.province_name FROM provinces p "
+                + "JOIN regions r ON r.region_id = p.region_id "
+                + "WHERE r.region_code = ? AND p.is_active = 1 ORDER BY p.province_name";
         try (PreparedStatement ps = DatabaseConnection.getConnection().prepareStatement(sql)) {
             ps.setString(1, REGION_CODE);
             try (ResultSet rs = ps.executeQuery()) {

@@ -84,6 +84,99 @@ public final class RegionXiService {
         return offices;
     }
 
+    // ================= ADDRESS LOADERS (Province / Municipality / Barangay) =================
+
+    /** All active provinces in Region XI, ordered by name. */
+    public static List<String> listProvinces() throws SQLException {
+        ensureSchema();
+        List<String> provinces = new ArrayList<>();
+        String sql = "SELECT province_name FROM provinces WHERE region_id = ? AND is_active = 1 ORDER BY province_name";
+        try (PreparedStatement ps = DatabaseConnection.getConnection().prepareStatement(sql)) {
+            ps.setString(1, REGION_CODE);
+            try (ResultSet rs = ps.executeQuery()) {
+                while (rs.next()) provinces.add(rs.getString(1));
+            }
+        }
+        return provinces;
+    }
+
+    /** Province id by name within Region XI. Returns 0 if not found. */
+    public static int provinceIdByName(String provinceName) throws SQLException {
+        if (provinceName == null || provinceName.trim().isEmpty()) return 0;
+        ensureSchema();
+        String sql = "SELECT p.province_id FROM provinces p "
+            + "JOIN regions r ON r.region_id = p.region_id "
+            + "WHERE p.province_name = ? AND r.region_code = ? AND p.is_active = 1 LIMIT 1";
+        try (PreparedStatement ps = DatabaseConnection.getConnection().prepareStatement(sql)) {
+            ps.setString(1, provinceName.trim());
+            ps.setString(2, REGION_CODE);
+            try (ResultSet rs = ps.executeQuery()) {
+                if (rs.next()) return rs.getInt(1);
+            }
+        }
+        return 0;
+    }
+
+    /** All active municipalities for a given province id, ordered by name. */
+    public static List<String> listMunicipalities(int provinceId) throws SQLException {
+        if (provinceId <= 0) return java.util.Collections.emptyList();
+        ensureSchema();
+        List<String> municipalities = new ArrayList<>();
+        String sql = "SELECT municipality_name FROM municipalities WHERE province_id = ? AND is_active = 1 ORDER BY municipality_name";
+        try (PreparedStatement ps = DatabaseConnection.getConnection().prepareStatement(sql)) {
+            ps.setInt(1, provinceId);
+            try (ResultSet rs = ps.executeQuery()) {
+                while (rs.next()) municipalities.add(rs.getString(1));
+            }
+        }
+        return municipalities;
+    }
+
+    /** Municipality id by name within a province. Returns 0 if not found. */
+    public static int municipalityIdByName(int provinceId, String municipalityName) throws SQLException {
+        if (municipalityName == null || municipalityName.trim().isEmpty()) return 0;
+        ensureSchema();
+        String sql = "SELECT municipality_id FROM municipalities WHERE province_id = ? AND municipality_name = ? AND is_active = 1 LIMIT 1";
+        try (PreparedStatement ps = DatabaseConnection.getConnection().prepareStatement(sql)) {
+            ps.setInt(1, provinceId);
+            ps.setString(2, municipalityName.trim());
+            try (ResultSet rs = ps.executeQuery()) {
+                if (rs.next()) return rs.getInt(1);
+            }
+        }
+        return 0;
+    }
+
+    /** All active barangays for a given municipality id, ordered by name. */
+    public static List<String> listBarangays(int municipalityId) throws SQLException {
+        if (municipalityId <= 0) return java.util.Collections.emptyList();
+        ensureSchema();
+        List<String> barangays = new ArrayList<>();
+        String sql = "SELECT barangay_name FROM barangays WHERE municipality_id = ? AND is_active = 1 ORDER BY barangay_name";
+        try (PreparedStatement ps = DatabaseConnection.getConnection().prepareStatement(sql)) {
+            ps.setInt(1, municipalityId);
+            try (ResultSet rs = ps.executeQuery()) {
+                while (rs.next()) barangays.add(rs.getString(1));
+            }
+        }
+        return barangays;
+    }
+
+    /** Barangay id by name within a municipality. Returns 0 if not found. */
+    public static int barangayIdByName(int municipalityId, String barangayName) throws SQLException {
+        if (barangayName == null || barangayName.trim().isEmpty()) return 0;
+        ensureSchema();
+        String sql = "SELECT barangay_id FROM barangays WHERE municipality_id = ? AND barangay_name = ? AND is_active = 1 LIMIT 1";
+        try (PreparedStatement ps = DatabaseConnection.getConnection().prepareStatement(sql)) {
+            ps.setInt(1, municipalityId);
+            ps.setString(2, barangayName.trim());
+            try (ResultSet rs = ps.executeQuery()) {
+                if (rs.next()) return rs.getInt(1);
+            }
+        }
+        return 0;
+    }
+
     /** Finds an office by its database id, or {@code null}. */
     public static LtoOffice findOffice(int officeId) throws SQLException {
         ensureSchema();
@@ -229,13 +322,14 @@ public final class RegionXiService {
     // ================= REGISTRATION =================
 
     /**
-     * Validates and submits one registration. The province/city pair is not
-     * accepted from the caller: it is derived from the selected database
-     * office so it cannot be edited to a different region.
+     * Validates and submits one registration with detailed address information.
+     * Province, municipality, and barangay are selected from Region XI master
+     * tables; zip code is a free-text field.
      */
     public static synchronized RegistrationResult register(String fullName, String employeeNumber,
             String position, int officeId, String email, String contactNumber,
-            String username, String password, String confirmPassword) {
+            String username, String password, String confirmPassword,
+            int provinceId, int municipalityId, int barangayId, String zipCode) {
 
         String inputError = validateInput(fullName, employeeNumber, position, officeId, email,
                 contactNumber, username, password, confirmPassword);
@@ -266,10 +360,14 @@ public final class RegionXiService {
 
             int roleId = defaultRoleId(conn);
             String passwordHash = HASHER.hashPassword(password);
-            String address = office.getCityMunicipality() + ", " + office.getProvince();
+            String address = (barangayId > 0 ? barangayId + " - " : "")
+                + (municipalityId > 0 ? municipalityId + " - " : "")
+                + (provinceId > 0 ? provinceId + " - " : "")
+                + zipCode;
 
             int personnelId = insertPersonnel(conn, fullName, employeeNumber, email,
-                    contactNumber, office, address, position);
+                    contactNumber, office, address, position, provinceId, municipalityId,
+                    barangayId, zipCode);
             int userId = insertLegacyUser(conn, personnelId, username, passwordHash, roleId);
             int employeeId = insertEmployee(conn, personnelId, employeeNumber, fullName,
                     position, office, email, contactNumber);
@@ -389,10 +487,12 @@ public final class RegionXiService {
 
     private static int insertPersonnel(Connection conn, String fullName, String employeeNumber,
             String email, String contactNumber, LtoOffice office, String address,
-            String position) throws SQLException {
+            String position, int provinceId, int municipalityId, int barangayId,
+            String zipCode) throws SQLException {
         String sql = "INSERT INTO personnel "
-                + "(full_name, employee_id, email, contact_number, office_branch, address, position) "
-                + "VALUES (?, ?, ?, ?, ?, ?, ?)";
+                + "(full_name, employee_id, email, contact_number, office_branch, address, position, "
+                + "province_id, municipality_id, barangay_id, zip_code) "
+                + "VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)";
         try (PreparedStatement ps = conn.prepareStatement(sql, Statement.RETURN_GENERATED_KEYS)) {
             ps.setString(1, fullName.trim());
             ps.setString(2, employeeNumber.trim());
@@ -401,6 +501,10 @@ public final class RegionXiService {
             ps.setString(5, office.getOfficeName());
             ps.setString(6, address);
             ps.setString(7, position.trim());
+            if (provinceId > 0) ps.setInt(8, provinceId); else ps.setNull(8, java.sql.Types.INTEGER);
+            if (municipalityId > 0) ps.setInt(9, municipalityId); else ps.setNull(9, java.sql.Types.INTEGER);
+            if (barangayId > 0) ps.setInt(10, barangayId); else ps.setNull(10, java.sql.Types.INTEGER);
+            ps.setString(11, zipCode != null ? zipCode.trim() : "");
             ps.executeUpdate();
             return generatedId(ps);
         }

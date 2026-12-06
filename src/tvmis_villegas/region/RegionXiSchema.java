@@ -65,6 +65,9 @@ public final class RegionXiSchema {
             ensureLegacyColumns(conn);
             seedRegion(conn);
             seedOffices(conn);
+            seedProvinces(conn);
+            seedMunicipalities(conn);
+            seedBarangays(conn);
             seedRoles(conn);
             seedSamplePersonnel(conn);
             if (migrateLegacyAccounts) {
@@ -103,6 +106,39 @@ public final class RegionXiSchema {
                 + " created_at DATETIME DEFAULT CURRENT_TIMESTAMP,"
                 + " CONSTRAINT fk_lto_offices_region FOREIGN KEY (region_id)"
                 + "   REFERENCES regions(region_id)"
+                + ") ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci");
+
+            st.executeUpdate(
+                "CREATE TABLE IF NOT EXISTS provinces ("
+                + " province_id INT AUTO_INCREMENT PRIMARY KEY,"
+                + " region_id INT NOT NULL,"
+                + " province_name VARCHAR(100) NOT NULL UNIQUE,"
+                + " is_active TINYINT(1) NOT NULL DEFAULT 1,"
+                + " created_at DATETIME DEFAULT CURRENT_TIMESTAMP,"
+                + " CONSTRAINT fk_provinces_region FOREIGN KEY (region_id)"
+                + "   REFERENCES regions(region_id)"
+                + ") ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci");
+
+            st.executeUpdate(
+                "CREATE TABLE IF NOT EXISTS municipalities ("
+                + " municipality_id INT AUTO_INCREMENT PRIMARY KEY,"
+                + " province_id INT NOT NULL,"
+                + " municipality_name VARCHAR(100) NOT NULL,"
+                + " is_active TINYINT(1) NOT NULL DEFAULT 1,"
+                + " created_at DATETIME DEFAULT CURRENT_TIMESTAMP,"
+                + " CONSTRAINT fk_municipalities_province FOREIGN KEY (province_id)"
+                + "   REFERENCES provinces(province_id)"
+                + ") ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci");
+
+            st.executeUpdate(
+                "CREATE TABLE IF NOT EXISTS barangays ("
+                + " barangay_id INT AUTO_INCREMENT PRIMARY KEY,"
+                + " municipality_id INT NOT NULL,"
+                + " barangay_name VARCHAR(100) NOT NULL,"
+                + " is_active TINYINT(1) NOT NULL DEFAULT 1,"
+                + " created_at DATETIME DEFAULT CURRENT_TIMESTAMP,"
+                + " CONSTRAINT fk_barangays_municipality FOREIGN KEY (municipality_id)"
+                + "   REFERENCES municipalities(municipality_id)"
                 + ") ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci");
 
             st.executeUpdate(
@@ -200,6 +236,12 @@ public final class RegionXiSchema {
         addColumnIfMissing(conn, "employees", "suspended_by", "INT NULL");
         addUniqueIndexIfMissing(conn, "personnel", "employee_id", "uq_personnel_employee_id");
 
+        // Address columns on personnel table
+        addColumnIfMissing(conn, "personnel", "province_id", "INT NULL");
+        addColumnIfMissing(conn, "personnel", "municipality_id", "INT NULL");
+        addColumnIfMissing(conn, "personnel", "barangay_id", "INT NULL");
+        addColumnIfMissing(conn, "personnel", "zip_code", "VARCHAR(10) NULL");
+
         // Add SUSPENDED to the user_accounts account_status enum if missing
         try {
             try (Statement st = conn.createStatement();
@@ -294,6 +336,97 @@ public final class RegionXiSchema {
             }
             ps.executeBatch();
         }
+    }
+
+    /** Seeds Region XI provinces into the provinces table. */
+    private static void seedProvinces(Connection conn) throws SQLException {
+        int regionId = regionId(conn);
+        String[] provinces = {
+            "Davao del Sur", "Davao del Norte", "Davao de Oro",
+            "Davao Occidental", "Davao Oriental"
+        };
+        String sql = "INSERT INTO provinces (region_id, province_name, is_active) VALUES (?, ?, 1) "
+            + "ON DUPLICATE KEY UPDATE province_name = VALUES(province_name), is_active = 1";
+        try (PreparedStatement ps = conn.prepareStatement(sql)) {
+            for (String p : provinces) {
+                ps.setInt(1, regionId);
+                ps.setString(2, p);
+                ps.addBatch();
+            }
+            ps.executeBatch();
+        }
+    }
+
+    /** Seeds Davao Region cities/municipalities into the municipalities table. */
+    private static void seedMunicipalities(Connection conn) throws SQLException {
+        // province_id → list of municipalities
+        java.util.Map<String, java.util.List<String>> data = new java.util.HashMap<>();
+        data.put("Davao del Sur", java.util.Arrays.asList(
+            "Davao City", "Digos City", "Santa Cruz", "Bansalan", "Magsaysay",
+            "Matanao", "Kiblawan", "Sulop", "Padada", "Hagonoy"));
+        data.put("Davao del Norte", java.util.Arrays.asList(
+            "Tagum City", "Samal", "Panabo City", "New Corella", "San Isidro",
+            "Sto. Tomas", "Kapalong", "Talaingod", "Carmen", "B.E. Dujali"));
+        data.put("Davao de Oro", java.util.Arrays.asList(
+            "Nabunturan", "Monkayo", "Compostela", "Montevista", "New Bataan",
+            "Maragusan", "Mawab", "Macao", "Laak", "Pantukan"));
+        data.put("Davao Occidental", java.util.Arrays.asList(
+            "Malita", "Santa Maria", "Sarangani", "Don Marcelino", "Jose Abad Santos"));
+        data.put("Davao Oriental", java.util.Arrays.asList(
+            "Mati City", "Tagum City", "Lupon", "San Isidro", "Governor Generoso",
+            "Banaybanay", "Cateel", "Baganga", "Cateel", "Manay"));
+
+        for (java.util.Map.Entry<String, java.util.List<String>> entry : data.entrySet()) {
+            String provinceName = entry.getKey();
+            Integer provinceId = provinceIdByName(conn, provinceName);
+            if (provinceId == null) continue;
+            String sql = "INSERT INTO municipalities (province_id, municipality_name, is_active) VALUES (?, ?, 1) "
+                + "ON DUPLICATE KEY UPDATE municipality_name = VALUES(municipality_name), is_active = 1";
+            try (PreparedStatement ps = conn.prepareStatement(sql)) {
+                for (String muni : entry.getValue()) {
+                    ps.setInt(1, provinceId);
+                    ps.setString(2, muni);
+                    ps.addBatch();
+                }
+                ps.executeBatch();
+            }
+        }
+    }
+
+    /** Seeds sample barangays into the barangays table. */
+    private static void seedBarangays(Connection conn) throws SQLException {
+        // Seed a few representative barangays per municipality for demo
+        String sql = "SELECT municipality_id, municipality_name FROM municipalities WHERE is_active = 1";
+        try (PreparedStatement ps = conn.prepareStatement(sql);
+             ResultSet rs = ps.executeQuery()) {
+            while (rs.next()) {
+                int muniId = rs.getInt("municipality_id");
+                String muniName = rs.getString("municipality_name");
+                String[] sampleBarangays = {"Poblacion", "Central", "Downtown", "Uptown", "Riverside"};
+                String insSql = "INSERT INTO barangays (municipality_id, barangay_name, is_active) VALUES (?, ?, 1) "
+                    + "ON DUPLICATE KEY UPDATE barangay_name = VALUES(barangay_name), is_active = 1";
+                try (PreparedStatement ins = conn.prepareStatement(insSql)) {
+                    for (String b : sampleBarangays) {
+                        ins.setInt(1, muniId);
+                        ins.setString(2, b + " - " + muniName);
+                        ins.addBatch();
+                    }
+                    ins.executeBatch();
+                }
+            }
+        }
+    }
+
+    private static Integer provinceIdByName(Connection conn, String provinceName) throws SQLException {
+        try (PreparedStatement ps = conn.prepareStatement(
+                "SELECT province_id FROM provinces WHERE province_name = ? AND region_id = ?")) {
+            ps.setString(1, provinceName);
+            ps.setInt(2, regionId(conn));
+            try (ResultSet rs = ps.executeQuery()) {
+                if (rs.next()) return rs.getInt(1);
+            }
+        }
+        return null;
     }
 
     private static void seedRoles(Connection conn) throws SQLException {

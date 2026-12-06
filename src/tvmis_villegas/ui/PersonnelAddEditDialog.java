@@ -348,7 +348,7 @@ public class PersonnelAddEditDialog extends JDialog {
             // Registration goes through the admin approval workflow (PENDING)
             RegistrationResult result = RegionXiService.register(
                 fullName, employeeNumber, position, officeItem.id, email, contact,
-                username, password, confirmPassword);
+                username, password, confirmPassword, 0, 0, 0, "");
             if (result.isSuccess()) {
                 UiNotify.success(this, result.getMessage(), "Personnel Registered");
                 saved = true;

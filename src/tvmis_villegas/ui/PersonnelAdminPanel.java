@@ -13,7 +13,7 @@ import javax.swing.border.EmptyBorder;
 /**
  * Personnel Administration — combined panel for staff management.
  *
- * <p>Two tabs:</p>
+ * <p>Three tabs:</p>
  * <ul>
  *   <li><b>Registration Requests</b> — approve/reject new staff registration
  *   requests (PENDING → APPROVED/REJECTED), deactivate ACTIVE accounts,
@@ -21,6 +21,9 @@ import javax.swing.border.EmptyBorder;
  *   <li><b>Staff Records</b> — ongoing account management: add new staff,
  *   edit staff details (name, position, office, contact), deactivate/reactivate
  *   existing accounts.</li>
+ *   <li><b>Personnel Records</b> — read-only directory of all LTO Region XI
+ *   personnel with address details (province, city/municipality, barangay,
+ *   ZIP code), searchable via live search bar. Admin-only.</li>
  * </ul>
  */
 public class PersonnelAdminPanel extends JPanel {
@@ -41,11 +44,14 @@ public class PersonnelAdminPanel extends JPanel {
 
         PersonnelApprovalFrame approvalTab = new PersonnelApprovalFrame();
         PersonnelManagementPanel managementTab = new PersonnelManagementPanel();
+        PersonnelRecordsPanel recordsTab = new PersonnelRecordsPanel();
 
         tabs.addTab("Registration Requests", null, approvalTab,
             "Approve or reject new personnel registration requests");
         tabs.addTab("Staff Records", null, managementTab,
             "Add, edit, deactivate, or reactivate staff accounts");
+        tabs.addTab("Personnel Records", null, recordsTab,
+            "Search and view all personnel records with address details");
 
         // Style tab headers
         for (int i = 0; i < tabs.getTabCount(); i++) {

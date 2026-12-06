@@ -33,6 +33,8 @@ public class PersonnelDaoImpl extends GenericDao<Personnel, Integer> implements 
     private static final String BASE_SELECT =
         "SELECT p.personnel_id, p.full_name, p.contact_number, p.address, p.position, " +
         "       p.employee_id, p.email, p.office_branch, p.last_login, " +
+        "       p.province_id, p.municipality_id, p.barangay_id, p.zip_code, " +
+        "       pv.province_name, muni.municipality_name, brgy.barangay_name, " +
         "       e.employee_number, e.office_id, e.approval_status AS emp_status, " +
         "       o.office_name, o.district, " +
         "       r.region_name, " +
@@ -40,6 +42,9 @@ public class PersonnelDaoImpl extends GenericDao<Personnel, Integer> implements 
         "       ua.account_status, ua.created_at AS reg_date, " +
         "       rl.role_name " +
         "FROM personnel p " +
+        "LEFT JOIN provinces pv ON pv.province_id = p.province_id " +
+        "LEFT JOIN municipalities muni ON muni.municipality_id = p.municipality_id " +
+        "LEFT JOIN barangays brgy ON brgy.barangay_id = p.barangay_id " +
         "LEFT JOIN employees e ON e.personnel_id = p.personnel_id " +
         "LEFT JOIN lto_offices o ON o.office_id = e.office_id " +
         "LEFT JOIN regions r ON r.region_id = o.region_id " +
@@ -451,6 +456,18 @@ public class PersonnelDaoImpl extends GenericDao<Personnel, Integer> implements 
         p.setDistrict(rs.getString("district"));
         p.setRegion(rs.getString("region_name"));
         p.setRoleName(rs.getString("role_name"));
+
+        // Address fields
+        Integer provId = rs.getInt("province_id");
+        if (!rs.wasNull()) p.setProvinceId(provId);
+        Integer munId = rs.getInt("municipality_id");
+        if (!rs.wasNull()) p.setMunicipalityId(munId);
+        Integer brgyId = rs.getInt("barangay_id");
+        if (!rs.wasNull()) p.setBarangayId(brgyId);
+        p.setZipCode(rs.getString("zip_code"));
+        p.setProvinceName(rs.getString("province_name"));
+        p.setMunicipalityName(rs.getString("municipality_name"));
+        p.setBarangayName(rs.getString("barangay_name"));
 
         // Account status: source of truth is user_accounts.account_status,
         // with legacy users.is_active fallback.

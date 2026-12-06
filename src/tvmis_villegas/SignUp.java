@@ -68,8 +68,10 @@ public class SignUp extends javax.swing.JFrame {
     private javax.swing.JTextField txtEmployeeId;
     private javax.swing.JComboBox<String> cmbPosition;
     private javax.swing.JComboBox<String> cmbOffice;
-    private javax.swing.JTextField txtProvince;
-    private javax.swing.JTextField txtCity;
+    private javax.swing.JComboBox<String> cmbProvince;
+    private javax.swing.JComboBox<String> cmbCityMunicipality;
+    private javax.swing.JComboBox<String> cmbBarangay;
+    private javax.swing.JTextField txtZipCode;
 
     private javax.swing.JTextField txtEmail;
     private javax.swing.JTextField txtContact;
@@ -183,14 +185,33 @@ public class SignUp extends javax.swing.JFrame {
                 LEFT_FIELD_X, LEFT_FIELD_W, y);
         y += STEP;
 
-        txtProvince = readOnlyField();
-        addRow(background, "Province (auto) :", txtProvince, LEFT_LABEL_X, LEFT_LABEL_W,
+        cmbProvince = new javax.swing.JComboBox<>(new String[]{""});
+        login.styleCombo(cmbProvince, "Select province");
+        cmbProvince.setToolTipText("Select your province");
+        cmbProvince.addActionListener(e -> provinceChanged());
+        addRow(background, "Province :", cmbProvince, LEFT_LABEL_X, LEFT_LABEL_W,
                 LEFT_FIELD_X, LEFT_FIELD_W, y);
         y += STEP;
 
-        txtCity = readOnlyField();
-        addRow(background, "City / Municipality :", txtCity, LEFT_LABEL_X, LEFT_LABEL_W,
+        cmbCityMunicipality = new javax.swing.JComboBox<>(new String[]{""});
+        login.styleCombo(cmbCityMunicipality, "Select city / municipality");
+        cmbCityMunicipality.setToolTipText("Select your city / municipality");
+        cmbCityMunicipality.addActionListener(e -> municipalityChanged());
+        addRow(background, "City / Municipality :", cmbCityMunicipality, LEFT_LABEL_X, LEFT_LABEL_W,
                 LEFT_FIELD_X, LEFT_FIELD_W, y);
+        y += STEP;
+
+        cmbBarangay = new javax.swing.JComboBox<>(new String[]{""});
+        login.styleCombo(cmbBarangay, "Select barangay");
+        cmbBarangay.setToolTipText("Select your barangay");
+        addRow(background, "Barangay :", cmbBarangay, LEFT_LABEL_X, LEFT_LABEL_W,
+                LEFT_FIELD_X, LEFT_FIELD_W, y);
+        y += STEP;
+
+        txtZipCode = textField();
+        addRow(background, "ZIP Code :", txtZipCode, LEFT_LABEL_X, LEFT_LABEL_W,
+                LEFT_FIELD_X, LEFT_FIELD_W, y);
+        y += STEP;
 
         // ================= RIGHT COLUMN =================
         y = 340;
@@ -229,17 +250,17 @@ public class SignUp extends javax.swing.JFrame {
                 + "\u2013 Davao Region</b> and require administrator approval before sign-in.</html>");
         approvalNote.setFont(UiKit.lato(Font.PLAIN, 12f));
         approvalNote.setForeground(MUTED);
-        approvalNote.setBounds(LEFT_FIELD_X, 566, 560, 34);
+        approvalNote.setBounds(LEFT_FIELD_X, 630, 560, 34);
         background.add(approvalNote);
 
         btnRegister = new login.LoginButton("Submit Registration");
-        btnRegister.setBounds(LEFT_FIELD_X, 610, LEFT_FIELD_W, 36);
+        btnRegister.setBounds(LEFT_FIELD_X, 674, LEFT_FIELD_W, 36);
         btnRegister.addActionListener(this::btnRegisterActionPerformed);
         background.add(btnRegister);
 
         btnBack = new login.LoginButton("Back to Login");
         btnBack.setFont(UiKit.lato(Font.PLAIN, 12f));
-        btnBack.setBounds(RIGHT_FIELD_X, 610, RIGHT_FIELD_W, 36);
+        btnBack.setBounds(RIGHT_FIELD_X, 674, RIGHT_FIELD_W, 36);
         btnBack.addActionListener(this::btnBackActionPerformed);
         background.add(btnBack);
 
@@ -285,19 +306,92 @@ public class SignUp extends javax.swing.JFrame {
         parent.add(box);
     }
 
-    /** Fills province/city/region from the selected DB office row. */
+    /** Pre-selects province/city from the selected DB office row and loads region. */
     private void officeChanged() {
         String name = selectedItem(cmbOffice);
         LtoOffice office = findOffice(name);
         if (office == null) {
-            txtProvince.setText("");
-            txtCity.setText("");
+            cmbProvince.setSelectedIndex(0);
+            cmbCityMunicipality.setSelectedIndex(0);
+            cmbBarangay.setSelectedIndex(0);
+            txtZipCode.setText("");
             txtRegion.setText("");
             return;
         }
-        txtProvince.setText(office.getProvince());
-        txtCity.setText(office.getCityMunicipality());
+        // Pre-select province in combo
+        for (int i = 0; i < cmbProvince.getItemCount(); i++) {
+            if (office.getProvince().equalsIgnoreCase((String) cmbProvince.getItemAt(i))) {
+                cmbProvince.setSelectedIndex(i);
+                break;
+            }
+        }
+        // Load municipalities for the province and pre-select city
+        try {
+            int provinceId = RegionXiService.provinceIdByName(office.getProvince());
+            List<String> municipalities = RegionXiService.listMunicipalities(provinceId);
+            cmbCityMunicipality.removeAllItems();
+            cmbCityMunicipality.addItem("");
+            for (String m : municipalities) cmbCityMunicipality.addItem(m);
+            for (int i = 0; i < cmbCityMunicipality.getItemCount(); i++) {
+                if (office.getCityMunicipality().equalsIgnoreCase((String) cmbCityMunicipality.getItemAt(i))) {
+                    cmbCityMunicipality.setSelectedIndex(i);
+                    break;
+                }
+            }
+        } catch (SQLException ex) {
+            ErrorReporter.unexpected("officeChanged municipalities", ex);
+        }
+        cmbBarangay.setSelectedIndex(0);
+        txtZipCode.setText("");
         txtRegion.setText(office.getRegionName());
+    }
+
+    /** Loads municipalities when a province is selected. */
+    private void provinceChanged() {
+        String province = selectedItem(cmbProvince);
+        if (province.isEmpty()) {
+            cmbCityMunicipality.removeAllItems();
+            cmbCityMunicipality.addItem("");
+            cmbBarangay.removeAllItems();
+            cmbBarangay.addItem("");
+            txtZipCode.setText("");
+            return;
+        }
+        try {
+            int provinceId = RegionXiService.provinceIdByName(province);
+            List<String> municipalities = RegionXiService.listMunicipalities(provinceId);
+            cmbCityMunicipality.removeAllItems();
+            cmbCityMunicipality.addItem("");
+            for (String m : municipalities) cmbCityMunicipality.addItem(m);
+            cmbBarangay.removeAllItems();
+            cmbBarangay.addItem("");
+            txtZipCode.setText("");
+        } catch (SQLException ex) {
+            ErrorReporter.unexpected("provinceChanged", ex);
+        }
+    }
+
+    /** Loads barangays when a municipality is selected. */
+    private void municipalityChanged() {
+        String province = selectedItem(cmbProvince);
+        String municipality = selectedItem(cmbCityMunicipality);
+        if (province.isEmpty() || municipality.isEmpty()) {
+            cmbBarangay.removeAllItems();
+            cmbBarangay.addItem("");
+            txtZipCode.setText("");
+            return;
+        }
+        try {
+            int provinceId = RegionXiService.provinceIdByName(province);
+            int municipalityId = RegionXiService.municipalityIdByName(provinceId, municipality);
+            List<String> barangays = RegionXiService.listBarangays(municipalityId);
+            cmbBarangay.removeAllItems();
+            cmbBarangay.addItem("");
+            for (String b : barangays) cmbBarangay.addItem(b);
+            txtZipCode.setText("");
+        } catch (SQLException ex) {
+            ErrorReporter.unexpected("municipalityChanged", ex);
+        }
     }
 
     private LtoOffice findOffice(String name) {
@@ -331,9 +425,12 @@ public class SignUp extends javax.swing.JFrame {
             showMsg("Please select an authorized LTO Region XI Office / Branch.", false);
             return;
         }
-        if (txtProvince.getText().trim().isEmpty() || txtCity.getText().trim().isEmpty()) {
-            showMsg("Province and City / Municipality could not be resolved from the selected office.",
-                    false);
+        String province = selectedItem(cmbProvince);
+        String cityMunicipality = selectedItem(cmbCityMunicipality);
+        String barangay = selectedItem(cmbBarangay);
+        String zipCode = txtZipCode.getText().trim();
+        if (province.isEmpty() || cityMunicipality.isEmpty() || barangay.isEmpty()) {
+            showMsg("Please select Province, City / Municipality, and Barangay.", false);
             return;
         }
         if (!password.equals(confirm)) {
@@ -341,8 +438,20 @@ public class SignUp extends javax.swing.JFrame {
             return;
         }
 
+        int provinceId, municipalityId, barangayId;
+        try {
+            provinceId = RegionXiService.provinceIdByName(province);
+            municipalityId = RegionXiService.municipalityIdByName(provinceId, cityMunicipality);
+            barangayId = RegionXiService.barangayIdByName(municipalityId, barangay);
+        } catch (SQLException ex) {
+            ErrorReporter.unexpected("SignUp address lookup", ex);
+            showMsg("Failed to resolve address IDs from database.", false);
+            return;
+        }
+
         RegistrationResult result = RegionXiService.register(fullName, employeeId, position,
-                office.getOfficeId(), email, contact, username, password, confirm);
+                office.getOfficeId(), email, contact, username, password, confirm,
+                provinceId, municipalityId, barangayId, zipCode);
         if (!result.isSuccess()) {
             showMsg(result.getMessage(), false);
             return;
@@ -382,13 +491,15 @@ public class SignUp extends javax.swing.JFrame {
         txtFullName.setText("");
         txtEmployeeId.setText("");
         cmbPosition.setSelectedIndex(0);
+        cmbProvince.setSelectedIndex(0);
+        cmbCityMunicipality.setSelectedIndex(0);
+        cmbBarangay.setSelectedIndex(0);
+        txtZipCode.setText("");
         txtEmail.setText("");
         txtContact.setText("");
         txtUsername.setText("");
         txtPassword.setText("");
         txtConfirmPassword.setText("");
-        txtProvince.setText("");
-        txtCity.setText("");
         if (cmbOffice.getItemCount() > 0) {
             cmbOffice.setSelectedIndex(0);
         }

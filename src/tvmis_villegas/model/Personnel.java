@@ -22,6 +22,13 @@ public class Personnel extends Person {
     private String username;
     private LocalDateTime registrationDate;
     private LocalDateTime lastLogin;
+    private Integer provinceId;
+    private Integer municipalityId;
+    private Integer barangayId;
+    private String zipCode;
+    private String provinceName;
+    private String municipalityName;
+    private String barangayName;
 
     public Personnel() {
         super();
@@ -114,4 +121,29 @@ public class Personnel extends Person {
     public void setLastLogin(LocalDateTime lastLogin) {
         this.lastLogin = lastLogin;
     }
+
+    public Integer getProvinceId() { return provinceId; }
+    public void setProvinceId(Integer provinceId) { this.provinceId = provinceId; }
+
+    public Integer getMunicipalityId() { return municipalityId; }
+    public void setMunicipalityId(Integer municipalityId) { this.municipalityId = municipalityId; }
+
+    public Integer getBarangayId() { return barangayId; }
+    public void setBarangayId(Integer barangayId) { this.barangayId = barangayId; }
+
+    public String getZipCode() { return zipCode != null ? zipCode : ""; }
+    public void setZipCode(String zipCode) { this.zipCode = zipCode == null ? "" : zipCode.trim(); }
+
+    public String getProvinceName() { return provinceName != null ? provinceName : ""; }
+    public void setProvinceName(String provinceName) { this.provinceName = provinceName; }
+
+    public String getMunicipalityName() { return municipalityName != null ? municipalityName : ""; }
+    public void setMunicipalityName(String municipalityName) { this.municipalityName = municipalityName; }
+
+    public String getBarangayName() { return barangayName != null ? barangayName : ""; }
+    public void setBarangayName(String barangayName) { this.barangayName = barangayName; }
+
+    public String getProvince() { return getProvinceName(); }
+    public String getMunicipality() { return getMunicipalityName(); }
+    public String getBarangay() { return getBarangayName(); }
 }

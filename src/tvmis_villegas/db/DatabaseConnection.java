@@ -4,6 +4,8 @@ import java.sql.Connection;
 import java.sql.DriverManager;
 import java.sql.SQLException;
 import tvmis_villegas.util.ErrorReporter;
+import tvmis_villegas.region.RegionXiSchema;
+import tvmis_villegas.region.SystemPromptMigration;
 
 /**
  * Single, reusable database connection point.

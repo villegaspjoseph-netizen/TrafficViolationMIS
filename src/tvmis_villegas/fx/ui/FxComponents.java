@@ -4,7 +4,6 @@ import java.awt.image.BufferedImage;
 import java.text.NumberFormat;
 import java.util.Locale;
 import java.util.Optional;
-import javafx.embed.swing.SwingFXUtils;
 import javafx.geometry.Insets;
 import javafx.geometry.Pos;
 import javafx.scene.Node;
@@ -18,6 +17,7 @@ import javafx.scene.control.TextArea;
 import javafx.scene.control.TextField;
 import javafx.scene.image.Image;
 import javafx.scene.image.ImageView;
+import javafx.scene.image.WritableImage;
 import javafx.scene.layout.HBox;
 import javafx.scene.layout.Priority;
 import javafx.scene.layout.Region;
@@ -344,7 +344,16 @@ public final class FxComponents {
         if (buf == null) {
             return null;
         }
-        return SwingFXUtils.toFXImage(buf, null);
+        int width = buf.getWidth();
+        int height = buf.getHeight();
+        WritableImage fxImage = new WritableImage(width, height);
+        var pixelWriter = fxImage.getPixelWriter();
+        for (int y = 0; y < height; y++) {
+            for (int x = 0; x < width; x++) {
+                pixelWriter.setArgb(x, y, buf.getRGB(x, y));
+            }
+        }
+        return fxImage;
     }
 
     public static Node badgeView(double size) {

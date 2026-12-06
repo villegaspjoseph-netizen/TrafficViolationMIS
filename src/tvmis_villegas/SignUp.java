@@ -150,8 +150,10 @@ public class SignUp extends javax.swing.JFrame {
         scroll.getViewport().setBackground(NAVY);
         scroll.setBorder(null);
         scroll.setHorizontalScrollBarPolicy(JScrollPane.HORIZONTAL_SCROLLBAR_NEVER);
-        scroll.setVerticalScrollBarPolicy(JScrollPane.VERTICAL_SCROLLBAR_AS_NEEDED);
+        scroll.setVerticalScrollBarPolicy(JScrollPane.VERTICAL_SCROLLBAR_ALWAYS);
         scroll.getViewport().setScrollMode(JViewport.SIMPLE_SCROLL_MODE);
+        // Right-side scrollbar unit increment for smooth scrolling
+        scroll.getVerticalScrollBar().setUnitIncrement(16);
 
         // Center wrapper — centers the form card horizontally regardless of
         // window width.

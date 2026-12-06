@@ -386,21 +386,21 @@ public class SignUp extends javax.swing.JFrame {
 
         // Province
         cmbProvince = new javax.swing.JComboBox<>(new String[]{""});
-        login.styleCombo(cmbProvince, "Select province");
+        styleComboForCard(cmbProvince, "Select province");
         cmbProvince.setToolTipText("Select your province");
         cmbProvince.addActionListener(e -> provinceChanged());
         addField(panel, "Province", cmbProvince, 2, 0, 1);
 
         // City / Municipality
         cmbCityMunicipality = new javax.swing.JComboBox<>(new String[]{""});
-        login.styleCombo(cmbCityMunicipality, "Select city / municipality");
+        styleComboForCard(cmbCityMunicipality, "Select city / municipality");
         cmbCityMunicipality.setToolTipText("Select your city / municipality");
         cmbCityMunicipality.addActionListener(e -> municipalityChanged());
         addField(panel, "City / Municipality", cmbCityMunicipality, 2, 1, 1);
 
         // Barangay
         cmbBarangay = new javax.swing.JComboBox<>(new String[]{""});
-        login.styleCombo(cmbBarangay, "Select barangay");
+        styleComboForCard(cmbBarangay, "Select barangay");
         cmbBarangay.setToolTipText("Select your barangay");
         addField(panel, "Barangay", cmbBarangay, 3, 0, 1);
 
@@ -431,13 +431,13 @@ public class SignUp extends javax.swing.JFrame {
         // Position / Designation
         cmbPosition = new javax.swing.JComboBox<>(new String[]{"",
                 "Administrator", "LTO Field Officer", "LTO Traffic Enforcer"});
-        login.styleCombo(cmbPosition, "Select position / designation");
+        styleComboForCard(cmbPosition, "Select position / designation");
         cmbPosition.setToolTipText("Select your position or designation");
         addField(panel, "Position / Designation", cmbPosition, 0, 1, 1);
 
         // Office / Branch
         cmbOffice = new javax.swing.JComboBox<>(new String[]{""});
-        login.styleCombo(cmbOffice, "Select authorized office");
+        styleComboForCard(cmbOffice, "Select authorized office");
         cmbOffice.setToolTipText("Only LTO Region XI offices are available");
         cmbOffice.addActionListener(e -> officeChanged());
         addField(panel, "Office / Branch", cmbOffice, 1, 0, 1);
@@ -613,6 +613,23 @@ public class SignUp extends javax.swing.JFrame {
         fieldGbc.weightx = 1.0;
         fieldGbc.insets = new Insets(0, 0, 14, 8);
         panel.add(fieldWrap, fieldGbc);
+    }
+
+    /** Simple combo box styling for the white card — uses default UI so the
+     *  dropdown popup opens correctly. Does NOT install the dark-themed custom
+     *  UI from {@code login.styleCombo()}. */
+    private void styleComboForCard(JComboBox<String> combo, String placeholder) {
+        combo.removeAllItems();
+        combo.addItem(placeholder);
+        combo.setOpaque(true);
+        combo.setBackground(CARD_BG);
+        combo.setForeground(TEXT_COLOR);
+        combo.setFont(F_FIELD);
+        combo.setFocusable(true);
+        combo.setBorder(new CompoundBorder(
+            new LineBorder(CARD_BORDER, 1),
+            new EmptyBorder(6, 10, 6, 10)
+        ));
     }
 
     /** Creates GridBagConstraints for a spacer cell. */

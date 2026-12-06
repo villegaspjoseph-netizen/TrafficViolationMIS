@@ -3,13 +3,15 @@ package tvmis_villegas;
 import javax.swing.*;
 import javax.swing.plaf.basic.BasicPasswordFieldUI;
 import javax.swing.plaf.basic.BasicTextFieldUI;
+import javax.swing.border.*;
 import java.awt.*;
-import java.awt.event.ActionEvent;
+import java.awt.event.*;
 import java.sql.SQLException;
 import java.util.ArrayList;
 import java.util.List;
 import tvmis_villegas.region.LtoOffice;
 import tvmis_villegas.ui.UiKit;
+import tvmis_villegas.ui.Icons;
 import tvmis_villegas.region.RegionXiService;
 import tvmis_villegas.region.RegistrationResult;
 import tvmis_villegas.util.ErrorReporter;
@@ -17,14 +19,23 @@ import tvmis_villegas.util.ErrorReporter;
 /**
  * TVMIS registration screen — exclusive to LTO Region XI (Davao Region).
  *
- * <p>Fields, in order: Full Name, Employee ID Number, Position / Designation,
- * Office / Branch, Province, City / Municipality, Email Address, Contact
- * Number, Username, Password, Confirm Password.</p>
+ * <p>Professional government personnel registration portal with a card-based
+ * layout organized into three sections:</p>
  *
- * <p>The office dropdown is loaded from {@code lto_offices}. Province and city
- * are read-only and populated from the selected database row, so the
- * registrant cannot type a different region. The region is never editable: it
- * is resolved from the office's region row and must be Region XI.</p>
+ * <ul>
+ *   <li><b>Personal Information</b> — Full Name, Email Address, Contact Number,
+ *       Province, City / Municipality, Barangay, ZIP Code.</li>
+ *   <li><b>Office Information</b> — Employee ID Number, Position / Designation,
+ *       Office / Branch, Assigned Province, Assigned City / Municipality,
+ *       Region XI.</li>
+ *   <li><b>Account Credentials</b> — Username, Password, Confirm Password,
+ *       plus account approval status information.</li>
+ * </ul>
+ *
+ * <p>All layout is done with {@link BorderLayout}, {@link GridBagLayout}, and
+ * nested {@link JPanel} containers — no absolute positioning. The form sits
+ * inside a scrollable pane so it adapts to smaller screens, and the card is
+ * horizontally centered on the window.</p>
  *
  * <p>Registration creates the legacy {@code personnel}/{@code users} records
  * and the new {@code employees}/{@code user_accounts} records in one
@@ -40,29 +51,28 @@ public class SignUp extends javax.swing.JFrame {
     private static final java.util.logging.Logger logger =
             java.util.logging.Logger.getLogger(SignUp.class.getName());
 
-    private static final int W = 1000;
-    private static final int H = 820;
+    // Field height for all inputs
+    private static final int FIELD_HEIGHT = 40;
 
-    private static final Color CREAM = new Color(242, 227, 196);
-    private static final Color MUTED = new Color(198, 210, 223);
-    private static final Color READ_ONLY = new Color(200, 214, 230);
+    // Colors — LTO government palette
+    private static final Color NAVY = new Color(11, 27, 43);        // #0B1B2B
+    private static final Color NAVY_LIGHT = new Color(22, 78, 154); // #164E9A
+    private static final Color LTO_BLUE = new Color(0, 56, 168);    // #0038A8
+    private static final Color LTO_GOLD = new Color(252, 209, 22);  // #FCD116
+    private static final Color CARD_BG = Color.WHITE;
+    private static final Color CARD_BORDER = new Color(226, 232, 240); // #E2E8F0
+    private static final Color SECTION_BG = new Color(241, 245, 249);  // #F1F5F9
+    private static final Color LABEL_COLOR = new Color(100, 116, 139); // #64748B
+    private static final Color TEXT_COLOR = new Color(30, 41, 59);    // #1E293B
+    private static final Color MUTED = new Color(148, 163, 184);      // #94A3B8
 
-    // Typography — Lato via UiKit, matching the rest of the app.
+    // Typography
+    private static final Font F_TITLE = UiKit.lato(Font.BOLD, 24f);
+    private static final Font F_SUBTITLE = UiKit.lato(Font.PLAIN, 13f);
+    private static final Font F_SECTION = UiKit.lato(Font.BOLD, 14f);
     private static final Font F_LABEL = UiKit.lato(Font.BOLD, 12f);
-    private static final Font F_HEAD = UiKit.lato(Font.BOLD, 22f);
-
-    private static final int LEFT_LABEL_X = 26;
-    private static final int LEFT_LABEL_W = 196;
-    private static final int LEFT_FIELD_X = 228;
-    private static final int LEFT_FIELD_W = 266;
-
-    private static final int RIGHT_LABEL_X = 532;
-    private static final int RIGHT_LABEL_W = 150;
-    private static final int RIGHT_FIELD_X = 688;
-    private static final int RIGHT_FIELD_W = 282;
-
-    private static final int ROW_H = 27;
-    private static final int STEP = 36;
+    private static final Font F_FIELD = UiKit.lato(Font.PLAIN, 14f);
+    private static final Font F_FOOTNOTE = UiKit.lato(Font.PLAIN, 11f);
 
     private javax.swing.JTextField txtFullName;
     private javax.swing.JTextField txtEmployeeId;
@@ -82,6 +92,10 @@ public class SignUp extends javax.swing.JFrame {
 
     private javax.swing.JButton btnRegister;
     private javax.swing.JButton btnBack;
+
+    // Read-only display labels in the Office Information section
+    private JLabel lblAssignedProvince;
+    private JLabel lblAssignedCity;
 
     private final List<LtoOffice> offices = new ArrayList<>();
 
@@ -117,194 +131,523 @@ public class SignUp extends javax.swing.JFrame {
     }
 
     private void initComponents() {
-
         setDefaultCloseOperation(javax.swing.WindowConstants.DISPOSE_ON_CLOSE);
         setTitle("TVMIS - LTO Region XI Registration");
-        setResizable(false);
+        setResizable(true);
+        setMinimumSize(new Dimension(900, 700));
+        setSize(1000, 850);
+        setLocationRelativeTo(null);
 
-        // Reuse the login screen's painted night-checkpoint chrome so both
-        // screens match.
+        // Main pane — BorderLayout so the background fills and the scrollable
+        // form card stays centered.
+        JPanel mainPane = new JPanel(new BorderLayout(0, 0));
+        mainPane.setOpaque(false);
+        setContentPane(mainPane);
+
+        // Background — painted night-checkpoint scene from login.LoginBackground
         login.LoginBackground background = new login.LoginBackground();
-        background.setLayout(null);
-        background.setPreferredSize(new Dimension(W, H));
-        setContentPane(background);
+        background.setLayout(new BorderLayout(0, 0));
 
-        // ================= OFFICIAL HEADER =================
-        background.add(login.label("Republic of The Philippines",
-                UiKit.lato(Font.BOLD, 17f), Color.WHITE, 94, 21, 430, 24));
-        background.add(login.label("Land Transportation Office",
-                UiKit.lato(Font.ITALIC, 14f), new Color(224, 232, 240), 94, 45, 430, 22));
+        // Scrollable area — allows the form to scroll on smaller screens
+        JScrollPane scroll = new JScrollPane();
+        scroll.setOpaque(false);
+        scroll.getViewport().setOpaque(false);
+        scroll.setBorder(null);
+        scroll.setHorizontalScrollBarPolicy(JScrollPane.HORIZONTAL_SCROLLBAR_NEVER);
+        scroll.setVerticalScrollBarPolicy(JScrollPane.VERTICAL_SCROLLBAR_AS_NEEDED);
+        scroll.getViewport().setScrollMode(JViewport.SIMPLE_SCROLL_MODE);
 
-        // ================= TITLE BAND =================
-        background.add(login.label("Traffic Violation Management Information System",
-                UiKit.lato(Font.BOLD, 27f), Color.WHITE, 30, 119, 930, 40));
+        // Center wrapper — centers the form card horizontally regardless of
+        // window width.
+        JPanel centerWrapper = new JPanel(new GridBagLayout());
+        centerWrapper.setOpaque(false);
 
-        JLabel subtitle = new JLabel("<html>Authorized portal for traffic law enforcement, citation recording,<br>"
-                + "adjudications, and official clearance verification.</html>");
-        subtitle.setFont(UiKit.lato(Font.PLAIN, 13f));
-        subtitle.setForeground(MUTED);
-        subtitle.setBounds(32, 164, 730, 44);
-        background.add(subtitle);
-        background.add(login.label("Exclusive access: LTO Region XI \u2013 Davao Region",
-                UiKit.lato(Font.BOLD, 12f), new Color(150, 190, 255),
-                30, 210, 640, 20));
+        // Form card — white rounded card, primary focus of the screen
+        JPanel formCard = buildFormCard();
+        formCard.setAlignmentX(Component.CENTER_ALIGNMENT);
 
-        // ================= REGISTER HEADING =================
-        background.add(login.label("Register / Sign up", F_HEAD, Color.WHITE, 28, 238, 540, 36));
-        background.add(login.label("Create an account to access Traffic Violation Management Information System",
-                UiKit.lato(Font.PLAIN, 12f), MUTED, 30, 276, 760, 20));
-        background.add(login.label("Personnel Information",
-                UiKit.lato(Font.BOLD, 17f), Color.WHITE, 34, 302, 400, 28));
+        GridBagConstraints gbc = new GridBagConstraints();
+        gbc.gridx = 0;
+        gbc.gridy = 0;
+        gbc.weightx = 1.0;
+        gbc.weighty = 1.0;
+        gbc.anchor = GridBagConstraints.NORTH;
+        gbc.fill = GridBagConstraints.HORIZONTAL;
+        gbc.ipadx = 0;
+        gbc.insets = new Insets(40, 20, 40, 20);
+        centerWrapper.add(formCard, gbc);
 
-        // ================= LEFT COLUMN =================
-        int y = 340;
+        scroll.setViewportView(centerWrapper);
+        background.add(scroll, BorderLayout.CENTER);
+        mainPane.add(background, BorderLayout.CENTER);
 
-        txtFullName = textField();
-        addRow(background, "Full Name :", txtFullName, LEFT_LABEL_X, LEFT_LABEL_W,
-                LEFT_FIELD_X, LEFT_FIELD_W, y);
-        y += STEP;
-
-        txtEmployeeId = textField();
-        addRow(background, "Employee ID Number :", txtEmployeeId, LEFT_LABEL_X, LEFT_LABEL_W,
-                LEFT_FIELD_X, LEFT_FIELD_W, y);
-        y += STEP;
-
-        cmbPosition = new javax.swing.JComboBox<>(new String[]{"",
-                "Administrator", "LTO Field Officer", "LTO Traffic Enforcer"});
-        login.styleCombo(cmbPosition, "Select position / designation");
-        cmbPosition.setToolTipText("Select your position or designation");
-        addRow(background, "Position / Designation :", cmbPosition, LEFT_LABEL_X, LEFT_LABEL_W,
-                LEFT_FIELD_X, LEFT_FIELD_W, y);
-        y += STEP;
-
-        cmbOffice = new javax.swing.JComboBox<>(new String[]{""});
-        login.styleCombo(cmbOffice, "Select authorized office");
-        cmbOffice.setToolTipText("Only LTO Region XI offices are available");
-        cmbOffice.addActionListener(e -> officeChanged());
-        addRow(background, "Office / Branch :", cmbOffice, LEFT_LABEL_X, LEFT_LABEL_W,
-                LEFT_FIELD_X, LEFT_FIELD_W, y);
-        y += STEP;
-
-        cmbProvince = new javax.swing.JComboBox<>(new String[]{""});
-        login.styleCombo(cmbProvince, "Select province");
-        cmbProvince.setToolTipText("Select your province");
-        cmbProvince.addActionListener(e -> provinceChanged());
-        addRow(background, "Province :", cmbProvince, LEFT_LABEL_X, LEFT_LABEL_W,
-                LEFT_FIELD_X, LEFT_FIELD_W, y);
-        y += STEP;
-
-        cmbCityMunicipality = new javax.swing.JComboBox<>(new String[]{""});
-        login.styleCombo(cmbCityMunicipality, "Select city / municipality");
-        cmbCityMunicipality.setToolTipText("Select your city / municipality");
-        cmbCityMunicipality.addActionListener(e -> municipalityChanged());
-        addRow(background, "City / Municipality :", cmbCityMunicipality, LEFT_LABEL_X, LEFT_LABEL_W,
-                LEFT_FIELD_X, LEFT_FIELD_W, y);
-        y += STEP;
-
-        cmbBarangay = new javax.swing.JComboBox<>(new String[]{""});
-        login.styleCombo(cmbBarangay, "Select barangay");
-        cmbBarangay.setToolTipText("Select your barangay");
-        addRow(background, "Barangay :", cmbBarangay, LEFT_LABEL_X, LEFT_LABEL_W,
-                LEFT_FIELD_X, LEFT_FIELD_W, y);
-        y += STEP;
-
-        txtZipCode = textField();
-        addRow(background, "ZIP Code :", txtZipCode, LEFT_LABEL_X, LEFT_LABEL_W,
-                LEFT_FIELD_X, LEFT_FIELD_W, y);
-        y += STEP;
-
-        // ================= RIGHT COLUMN =================
-        y = 340;
-
-        txtEmail = textField();
-        addRow(background, "Email Address :", txtEmail, RIGHT_LABEL_X, RIGHT_LABEL_W,
-                RIGHT_FIELD_X, RIGHT_FIELD_W, y);
-        y += STEP;
-
-        txtContact = textField();
-        addRow(background, "Contact Number :", txtContact, RIGHT_LABEL_X, RIGHT_LABEL_W,
-                RIGHT_FIELD_X, RIGHT_FIELD_W, y);
-        y += STEP;
-
-        txtUsername = textField();
-        addRow(background, "Username :", txtUsername, RIGHT_LABEL_X, RIGHT_LABEL_W,
-                RIGHT_FIELD_X, RIGHT_FIELD_W, y);
-        y += STEP;
-
-        txtPassword = passwordField();
-        addRow(background, "Password :", txtPassword, RIGHT_LABEL_X, RIGHT_LABEL_W,
-                RIGHT_FIELD_X, RIGHT_FIELD_W, y);
-        y += STEP;
-
-        txtConfirmPassword = passwordField();
-        addRow(background, "Confirm Password :", txtConfirmPassword, RIGHT_LABEL_X, RIGHT_LABEL_W,
-                RIGHT_FIELD_X, RIGHT_FIELD_W, y);
-        y += STEP;
-
-        txtRegion = readOnlyField();
-        addRow(background, "Region (auto) :", txtRegion, RIGHT_LABEL_X, RIGHT_LABEL_W,
-                RIGHT_FIELD_X, RIGHT_FIELD_W, y);
-
-        // ================= NOTE + BUTTONS =================
-        JLabel approvalNote = new JLabel("<html>All registrations are exclusive to <b>LTO Region XI "
-                + "\u2013 Davao Region</b> and require administrator approval before sign-in.</html>");
-        approvalNote.setFont(UiKit.lato(Font.PLAIN, 12f));
-        approvalNote.setForeground(MUTED);
-        approvalNote.setBounds(LEFT_FIELD_X, 630, 560, 34);
-        background.add(approvalNote);
-
-        btnRegister = new login.LoginButton("Submit Registration");
-        btnRegister.setBounds(LEFT_FIELD_X, 674, LEFT_FIELD_W, 36);
-        btnRegister.addActionListener(this::btnRegisterActionPerformed);
-        background.add(btnRegister);
-
-        btnBack = new login.LoginButton("Back to Login");
-        btnBack.setFont(UiKit.lato(Font.PLAIN, 12f));
-        btnBack.setBounds(RIGHT_FIELD_X, 674, RIGHT_FIELD_W, 36);
-        btnBack.addActionListener(this::btnBackActionPerformed);
-        background.add(btnBack);
-
-        getRootPane().setDefaultButton(btnRegister);
         pack();
         setLocationRelativeTo(null);
     }
 
-    /** A borderless text field whose background is painted by its FieldBox. */
+    /* ========================================================================
+     * Form card builder
+     * ======================================================================== */
+
+    /** Builds the white registration card with header, three sections, and footer. */
+    private JPanel buildFormCard() {
+        JPanel card = new JPanel();
+        card.setLayout(new BoxLayout(card, BoxLayout.Y_AXIS));
+        card.setBackground(CARD_BG);
+        card.setBorder(BorderFactory.createCompoundBorder(
+            new LineBorder(CARD_BORDER, 1),
+            new EmptyBorder(24, 24, 24, 24)
+        ));
+        card.setMaximumSize(new Dimension(960, Integer.MAX_VALUE));
+        card.setAlignmentX(Component.CENTER_ALIGNMENT);
+
+        // --- Header ---
+        card.add(buildHeaderPanel());
+        card.add(Box.createVerticalStrut(20));
+
+        // --- Section 1: Personal Information ---
+        card.add(buildSectionCard(
+            "Personal Information",
+            "Your personal details as they appear on official documents",
+            Icons.get(Icons.Kind.USER, 22, LTO_BLUE),
+            buildPersonalPanel()
+        ));
+        card.add(Box.createVerticalStrut(16));
+
+        // --- Section 2: Office Information ---
+        card.add(buildSectionCard(
+            "Office Information",
+            "Your LTO Region XI assignment and designation",
+            Icons.get(Icons.Kind.ID_CARD, 22, LTO_BLUE),
+            buildOfficePanel()
+        ));
+        card.add(Box.createVerticalStrut(16));
+
+        // --- Section 3: Account Credentials ---
+        card.add(buildSectionCard(
+            "Account Credentials",
+            "Create your login credentials. All new accounts require administrator approval.",
+            Icons.get(Icons.Kind.REGISTER, 22, LTO_BLUE),
+            buildCredentialsPanel()
+        ));
+        card.add(Box.createVerticalStrut(24));
+
+        // --- Footer ---
+        card.add(buildFooterPanel());
+
+        return card;
+    }
+
+    /* ========================================================================
+     * Header
+     * ======================================================================== */
+
+    /** Builds the LTO-branded header at the top of the form card. */
+    private JPanel buildHeaderPanel() {
+        JPanel panel = new JPanel(new BorderLayout(0, 10));
+        panel.setBackground(CARD_BG);
+        panel.setBorder(new EmptyBorder(0, 0, 10, 0));
+
+        // LTO seal / brand block
+        JLabel seal = new JLabel("DOTr\nLTO-XI");
+        seal.setFont(UiKit.lato(Font.BOLD, 13f));
+        seal.setForeground(Color.WHITE);
+        seal.setBackground(NAVY);
+        seal.setOpaque(true);
+        seal.setHorizontalAlignment(SwingConstants.CENTER);
+        seal.setPreferredSize(new Dimension(56, 56));
+        seal.setBorder(BorderFactory.createCompoundBorder(
+            new LineBorder(LTO_GOLD, 2),
+            new EmptyBorder(4, 4, 4, 4)
+        ));
+
+        // Text block
+        JPanel textBlock = new JPanel();
+        textBlock.setLayout(new BoxLayout(textBlock, BoxLayout.Y_AXIS));
+        textBlock.setBackground(CARD_BG);
+        textBlock.setBorder(new EmptyBorder(0, 12, 0, 0));
+
+        JLabel rep = new JLabel("Republic of the Philippines");
+        rep.setFont(UiKit.lato(Font.BOLD, 11f));
+        rep.setForeground(NAVY);
+
+        JLabel dept = new JLabel("Department of Transportation • Land Transportation Office");
+        dept.setFont(UiKit.lato(Font.BOLD, 12f));
+        dept.setForeground(TEXT_COLOR);
+
+        JLabel office = new JLabel("Regional Office No. XI — Davao Region");
+        office.setFont(UiKit.lato(Font.BOLD, 10f));
+        office.setForeground(LABEL_COLOR);
+
+        JLabel topTitle = new JLabel("TVMIS — LTO Region XI Registration");
+        topTitle.setFont(UiKit.lato(Font.BOLD, 18f));
+        topTitle.setForeground(TEXT_COLOR);
+
+        textBlock.add(rep);
+        textBlock.add(Box.createVerticalStrut(1));
+        textBlock.add(dept);
+        textBlock.add(Box.createVerticalStrut(4));
+        textBlock.add(office);
+        textBlock.add(Box.createVerticalStrut(8));
+        textBlock.add(topTitle);
+
+        panel.add(seal, BorderLayout.WEST);
+        panel.add(textBlock, BorderLayout.CENTER);
+
+        // Subtitle line
+        JLabel subtitle = new JLabel(
+            "<html>Authorized portal for traffic law enforcement, citation recording, "
+            + "and official personnel registration.</html>");
+        subtitle.setFont(F_SUBTITLE);
+        subtitle.setForeground(MUTED);
+        subtitle.setBorder(new EmptyBorder(4, 0, 0, 0));
+
+        JPanel headerWrap = new JPanel(new BorderLayout(0, 0));
+        headerWrap.setBackground(CARD_BG);
+        headerWrap.add(panel, BorderLayout.NORTH);
+        headerWrap.add(subtitle, BorderLayout.SOUTH);
+
+        return headerWrap;
+    }
+
+    /* ========================================================================
+     * Section cards
+     * ======================================================================== */
+
+    /** Builds a section card: navy title bar + white body containing the given panel. */
+    private JPanel buildSectionCard(String title, String subtitle, Icon icon, JPanel body) {
+        JPanel card = new JPanel(new BorderLayout(0, 0));
+        card.setBackground(CARD_BG);
+        card.setBorder(BorderFactory.createCompoundBorder(
+            new LineBorder(CARD_BORDER, 1),
+            new EmptyBorder(0, 0, 0, 0)
+        ));
+
+        // Title bar
+        JPanel titleBar = new JPanel(new BorderLayout(10, 0));
+        titleBar.setBackground(NAVY);
+        titleBar.setBorder(new EmptyBorder(10, 16, 10, 16));
+
+        if (icon != null) {
+            JLabel ic = new JLabel(icon);
+            titleBar.add(ic, BorderLayout.WEST);
+        }
+
+        JPanel text = new JPanel();
+        text.setLayout(new BoxLayout(text, BoxLayout.Y_AXIS));
+        text.setBackground(NAVY);
+        text.setBorder(new EmptyBorder(0, 0, 0, 0));
+
+        JLabel t = new JLabel(title);
+        t.setFont(F_SECTION);
+        t.setForeground(Color.WHITE);
+
+        JLabel s = new JLabel(subtitle);
+        s.setFont(F_FOOTNOTE);
+        s.setForeground(new Color(174, 194, 216));
+        s.setBorder(new EmptyBorder(2, 0, 0, 0));
+
+        text.add(t);
+        text.add(s);
+
+        titleBar.add(text, BorderLayout.CENTER);
+        card.add(titleBar, BorderLayout.NORTH);
+
+        // Body
+        body.setBackground(CARD_BG);
+        body.setBorder(new EmptyBorder(18, 20, 18, 20));
+        card.add(body, BorderLayout.CENTER);
+
+        return card;
+    }
+
+    /* ========================================================================
+     * Section 1 — Personal Information
+     * ======================================================================== */
+
+    /** Builds the Personal Information section body (two-column grid). */
+    private JPanel buildPersonalPanel() {
+        JPanel panel = new JPanel(new GridBagLayout());
+        panel.setBackground(CARD_BG);
+
+        // Full Name
+        txtFullName = textField();
+        addField(panel, "Full Name", txtFullName, 0, 0, 2);
+
+        // Email Address
+        txtEmail = textField();
+        addField(panel, "Email Address", txtEmail, 1, 0, 1);
+
+        // Contact Number
+        txtContact = textField();
+        addField(panel, "Contact Number", txtContact, 1, 1, 1);
+
+        // Province
+        cmbProvince = new javax.swing.JComboBox<>(new String[]{""});
+        login.styleCombo(cmbProvince, "Select province");
+        cmbProvince.setToolTipText("Select your province");
+        cmbProvince.addActionListener(e -> provinceChanged());
+        addField(panel, "Province", cmbProvince, 2, 0, 1);
+
+        // City / Municipality
+        cmbCityMunicipality = new javax.swing.JComboBox<>(new String[]{""});
+        login.styleCombo(cmbCityMunicipality, "Select city / municipality");
+        cmbCityMunicipality.setToolTipText("Select your city / municipality");
+        cmbCityMunicipality.addActionListener(e -> municipalityChanged());
+        addField(panel, "City / Municipality", cmbCityMunicipality, 2, 1, 1);
+
+        // Barangay
+        cmbBarangay = new javax.swing.JComboBox<>(new String[]{""});
+        login.styleCombo(cmbBarangay, "Select barangay");
+        cmbBarangay.setToolTipText("Select your barangay");
+        addField(panel, "Barangay", cmbBarangay, 3, 0, 1);
+
+        // ZIP Code
+        txtZipCode = textField();
+        addField(panel, "ZIP Code", txtZipCode, 3, 1, 1);
+
+        // Column weights
+        panel.add(new JLabel(), createGBC(4, 0, 1, 1, 1.0, 0.0));
+        panel.add(new JLabel(), createGBC(4, 1, 1, 1, 1.0, 0.0));
+
+        return panel;
+    }
+
+    /* ========================================================================
+     * Section 2 — Office Information
+     * ======================================================================== */
+
+    /** Builds the Office Information section body (two-column grid). */
+    private JPanel buildOfficePanel() {
+        JPanel panel = new JPanel(new GridBagLayout());
+        panel.setBackground(CARD_BG);
+
+        // Employee ID Number
+        txtEmployeeId = textField();
+        addField(panel, "Employee ID Number", txtEmployeeId, 0, 0, 1);
+
+        // Position / Designation
+        cmbPosition = new javax.swing.JComboBox<>(new String[]{"",
+                "Administrator", "LTO Field Officer", "LTO Traffic Enforcer"});
+        login.styleCombo(cmbPosition, "Select position / designation");
+        cmbPosition.setToolTipText("Select your position or designation");
+        addField(panel, "Position / Designation", cmbPosition, 0, 1, 1);
+
+        // Office / Branch
+        cmbOffice = new javax.swing.JComboBox<>(new String[]{""});
+        login.styleCombo(cmbOffice, "Select authorized office");
+        cmbOffice.setToolTipText("Only LTO Region XI offices are available");
+        cmbOffice.addActionListener(e -> officeChanged());
+        addField(panel, "Office / Branch", cmbOffice, 1, 0, 1);
+
+        // Assigned Province (read-only display)
+        lblAssignedProvince = new JLabel("—");
+        lblAssignedProvince.setFont(F_FIELD);
+        lblAssignedProvince.setForeground(TEXT_COLOR);
+        addField(panel, "Assigned Province", lblAssignedProvince, 1, 1, 1);
+
+        // Assigned City / Municipality (read-only display)
+        lblAssignedCity = new JLabel("—");
+        lblAssignedCity.setFont(F_FIELD);
+        lblAssignedCity.setForeground(TEXT_COLOR);
+        addField(panel, "Assigned City / Municipality", lblAssignedCity, 2, 0, 1);
+
+        // Region XI (read-only display)
+        txtRegion = readOnlyField();
+        addField(panel, "Region", txtRegion, 2, 1, 1);
+
+        // Column weights
+        panel.add(new JLabel(), createGBC(3, 0, 1, 1, 1.0, 0.0));
+        panel.add(new JLabel(), createGBC(3, 1, 1, 1, 1.0, 0.0));
+
+        return panel;
+    }
+
+    /* ========================================================================
+     * Section 3 — Account Credentials
+     * ======================================================================== */
+
+    /** Builds the Account Credentials section body (full-width grid). */
+    private JPanel buildCredentialsPanel() {
+        JPanel panel = new JPanel(new GridBagLayout());
+        panel.setBackground(CARD_BG);
+
+        // Username
+        txtUsername = textField();
+        addField(panel, "Username", txtUsername, 0, 0, 1);
+
+        // Password
+        txtPassword = passwordField();
+        addField(panel, "Password", txtPassword, 0, 1, 1);
+
+        // Confirm Password
+        txtConfirmPassword = passwordField();
+        addField(panel, "Confirm Password", txtConfirmPassword, 0, 2, 1);
+
+        // Column weights — three equal columns
+        panel.add(new JLabel(), createGBC(1, 0, 1, 1, 1.0, 0.0));
+        panel.add(new JLabel(), createGBC(1, 1, 1, 1, 1.0, 0.0));
+        panel.add(new JLabel(), createGBC(1, 2, 1, 1, 1.0, 0.0));
+
+        // Approval status footnote (full width)
+        JPanel footnotePanel = new JPanel(new BorderLayout(0, 6));
+        footnotePanel.setBackground(SECTION_BG);
+        footnotePanel.setBorder(BorderFactory.createCompoundBorder(
+            new LineBorder(CARD_BORDER, 1),
+            new EmptyBorder(12, 14, 12, 14)
+        ));
+
+        Icon infoIcon = Icons.get(Icons.Kind.INFO, 16, new Color(100, 116, 139));
+        JLabel infoLabel = new JLabel(infoIcon);
+        JLabel footnote = new JLabel(
+            "<html><b>Account Approval Required.</b> All new registrations start as "
+            + "<b>PENDING</b> and cannot sign in until an LTO Region XI administrator "
+            + "approves the account. Approved accounts receive ACTIVE status.</html>");
+        footnote.setFont(F_FOOTNOTE);
+        footnote.setForeground(LABEL_COLOR);
+
+        footnotePanel.add(infoLabel, BorderLayout.WEST);
+        footnotePanel.add(footnote, BorderLayout.CENTER);
+
+        GridBagConstraints gbc = new GridBagConstraints();
+        gbc.gridx = 0;
+        gbc.gridy = 2;
+        gbc.gridwidth = 3;
+        gbc.fill = GridBagConstraints.HORIZONTAL;
+        gbc.weightx = 1.0;
+        gbc.insets = new Insets(16, 0, 0, 0);
+        panel.add(footnotePanel, gbc);
+
+        return panel;
+    }
+
+    /* ========================================================================
+     * Footer
+     * ======================================================================== */
+
+    /** Builds the footer with approval note and action buttons. */
+    private JPanel buildFooterPanel() {
+        JPanel panel = new JPanel(new BorderLayout(0, 16));
+        panel.setBackground(CARD_BG);
+        panel.setBorder(new EmptyBorder(10, 0, 0, 0));
+
+        // Approval note
+        JLabel approvalNote = new JLabel(
+            "<html>All registrations are exclusive to <b>LTO Region XI – Davao Region</b> "
+            + "and require administrator approval before sign-in.</html>");
+        approvalNote.setFont(F_FOOTNOTE);
+        approvalNote.setForeground(MUTED);
+        panel.add(approvalNote, BorderLayout.WEST);
+
+        // Button row
+        JPanel btnRow = new JPanel(new FlowLayout(FlowLayout.RIGHT, 10, 0));
+        btnRow.setBackground(CARD_BG);
+
+        btnBack = new login.LoginButton("Back to Login");
+        btnBack.setFont(UiKit.lato(Font.PLAIN, 12f));
+        btnBack.addActionListener(this::btnBackActionPerformed);
+        btnRow.add(btnBack);
+
+        btnRegister = new login.LoginButton("Submit Registration");
+        btnRegister.addActionListener(this::btnRegisterActionPerformed);
+        btnRow.add(btnRegister);
+
+        panel.add(btnRow, BorderLayout.EAST);
+
+        getRootPane().setDefaultButton(btnRegister);
+        return panel;
+    }
+
+    /* ========================================================================
+     * Field helpers
+     * ======================================================================== */
+
+    /** Adds a labeled field to a GridBagLayout panel. Label sits above the input. */
+    private void addField(JPanel panel, String labelText, JComponent field,
+                          int row, int col, int colSpan) {
+        // Label
+        JLabel label = new JLabel(labelText);
+        label.setFont(F_LABEL);
+        label.setForeground(LABEL_COLOR);
+        label.setBorder(new EmptyBorder(0, 0, 4, 0));
+
+        GridBagConstraints labelGbc = new GridBagConstraints();
+        labelGbc.gridx = col;
+        labelGbc.gridy = row * 2;
+        labelGbc.gridwidth = colSpan;
+        labelGbc.anchor = GridBagConstraints.WEST;
+        labelGbc.fill = GridBagConstraints.HORIZONTAL;
+        labelGbc.weightx = 1.0;
+        labelGbc.insets = new Insets(0, 0, 0, 8);
+        panel.add(label, labelGbc);
+
+        // Field wrapper
+        JPanel fieldWrap = new JPanel(new BorderLayout(0, 0));
+        fieldWrap.setBackground(CARD_BG);
+
+        if (field instanceof JComboBox) {
+            ((JComboBox<?>) field).setPreferredSize(new Dimension(0, FIELD_HEIGHT));
+            ((JComboBox<?>) field).setMaximumSize(new Dimension(Integer.MAX_VALUE, FIELD_HEIGHT));
+        } else if (field instanceof JTextField || field instanceof JPasswordField) {
+            field.setPreferredSize(new Dimension(0, FIELD_HEIGHT));
+            field.setMaximumSize(new Dimension(Integer.MAX_VALUE, FIELD_HEIGHT));
+        }
+
+        fieldWrap.add(field, BorderLayout.CENTER);
+
+        GridBagConstraints fieldGbc = new GridBagConstraints();
+        fieldGbc.gridx = col;
+        fieldGbc.gridy = row * 2 + 1;
+        fieldGbc.gridwidth = colSpan;
+        fieldGbc.fill = GridBagConstraints.HORIZONTAL;
+        fieldGbc.weightx = 1.0;
+        fieldGbc.insets = new Insets(0, 0, 14, 8);
+        panel.add(fieldWrap, fieldGbc);
+    }
+
+    /** Creates GridBagConstraints for a spacer cell. */
+    private GridBagConstraints createGBC(int row, int col, int w, int h,
+                                         double wx, double wy) {
+        GridBagConstraints gbc = new GridBagConstraints();
+        gbc.gridx = col;
+        gbc.gridy = row;
+        gbc.gridwidth = w;
+        gbc.gridheight = h;
+        gbc.weightx = wx;
+        gbc.weighty = wy;
+        gbc.fill = GridBagConstraints.NONE;
+        gbc.anchor = GridBagConstraints.NORTHWEST;
+        return gbc;
+    }
+
+    /** A borderless text field styled for the white card. */
     private static javax.swing.JTextField textField() {
         javax.swing.JTextField field = new javax.swing.JTextField();
         field.setUI(new BasicTextFieldUI());
+        field.setFont(F_FIELD);
         return field;
     }
 
-    /** A read-only field used for the DB-derived province/city/region. */
+    /** A read-only field used for DB-derived values. */
     private static javax.swing.JTextField readOnlyField() {
         javax.swing.JTextField field = textField();
         field.setEditable(false);
         field.setFocusable(false);
-        field.setForeground(READ_ONLY);
+        field.setForeground(TEXT_COLOR);
+        field.setBackground(SECTION_BG);
         return field;
     }
 
     private static javax.swing.JPasswordField passwordField() {
         javax.swing.JPasswordField field = new javax.swing.JPasswordField();
         field.setUI(new BasicPasswordFieldUI());
+        field.setFont(F_FIELD);
         return field;
     }
 
-    private void addRow(java.awt.Container parent, String labelText,
-            javax.swing.JComponent field, int labelX, int labelW,
-            int fieldX, int fieldW, int y) {
-        JLabel label = new JLabel(labelText);
-        label.setFont(F_LABEL);
-        label.setForeground(CREAM);
-        label.setHorizontalAlignment(SwingConstants.RIGHT);
-        label.setBounds(labelX, y, labelW, ROW_H);
-        parent.add(label);
-
-        login.FieldBox box = login.wrap(field);
-        box.setBounds(fieldX, y, fieldW, ROW_H);
-        parent.add(box);
-    }
+    /* ========================================================================
+     * Cascading address logic
+     * ======================================================================== */
 
     /** Pre-selects province/city from the selected DB office row and loads region. */
     private void officeChanged() {
@@ -316,6 +659,8 @@ public class SignUp extends javax.swing.JFrame {
             cmbBarangay.setSelectedIndex(0);
             txtZipCode.setText("");
             txtRegion.setText("");
+            lblAssignedProvince.setText("—");
+            lblAssignedCity.setText("—");
             return;
         }
         // Pre-select province in combo
@@ -344,6 +689,10 @@ public class SignUp extends javax.swing.JFrame {
         cmbBarangay.setSelectedIndex(0);
         txtZipCode.setText("");
         txtRegion.setText(office.getRegionName());
+
+        // Update office section read-only displays
+        lblAssignedProvince.setText(office.getProvince());
+        lblAssignedCity.setText(office.getCityMunicipality());
     }
 
     /** Loads municipalities when a province is selected. */

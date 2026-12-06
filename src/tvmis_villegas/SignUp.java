@@ -121,6 +121,15 @@ public class SignUp extends javax.swing.JFrame {
                 cmbOffice.addItem(office.getOfficeName());
             }
             txtRegion.setText(RegionXiService.regionName());
+
+            // Load provinces into the Province combo box
+            cmbProvince.removeAllItems();
+            cmbProvince.addItem("");
+            List<String> provinces = RegionXiService.listProvinces();
+            for (String p : provinces) {
+                cmbProvince.addItem(p);
+            }
+
             if (offices.isEmpty()) {
                 showMsg("No authorized LTO Region XI offices are configured in the database.",
                         false);

@@ -438,9 +438,11 @@ public class SignUp extends javax.swing.JFrame {
         addField(panel, "Employee ID Number", txtEmployeeId, 0, 0, 1);
 
         // Position / Designation
-        cmbPosition = new javax.swing.JComboBox<>(new String[]{"",
-                "Administrator", "LTO Field Officer", "LTO Traffic Enforcer"});
+        cmbPosition = new javax.swing.JComboBox<>();
         styleComboForCard(cmbPosition, "Select position / designation");
+        cmbPosition.addItem("Administrator");
+        cmbPosition.addItem("LTO Field Officer");
+        cmbPosition.addItem("LTO Traffic Enforcer");
         cmbPosition.setToolTipText("Select your position or designation");
         addField(panel, "Position / Designation", cmbPosition, 0, 1, 1);
 
@@ -795,7 +797,8 @@ public class SignUp extends javax.swing.JFrame {
         String fullName = txtFullName.getText().trim();
         String employeeId = txtEmployeeId.getText().trim();
         String position = (String) cmbPosition.getSelectedItem();
-        if (position == null || position.trim().isEmpty()) {
+        if (position == null || position.trim().isEmpty()
+                || "Select position / designation".equals(position)) {
             showMsg("Please select a Position / Designation.", false);
             return;
         }

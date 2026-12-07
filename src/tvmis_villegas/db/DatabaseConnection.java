@@ -66,57 +66,60 @@ public class DatabaseConnection {
             }
         }
 
-        if (!usernames.isEmpty()) {
-            ensureAdminCanSignIn(conn);
-            return; // already seeded
-        }
+        if (usernames.isEmpty()) {
+            tvmis_villegas.security.PasswordHasher hasher = new tvmis_villegas.security.PasswordHasher();
+            String salt = hasher.generateSalt();
+            String hash = hasher.hashPassword("admin123", salt);
 
-        tvmis_villegas.security.PasswordHasher hasher = new tvmis_villegas.security.PasswordHasher();
-        String salt = hasher.generateSalt();
-        String hash = hasher.hashPassword("admin123", salt);
-
-        int personnelId;
-        try (java.sql.PreparedStatement ps = conn.prepareStatement(
-                "INSERT INTO personnel (full_name, contact_number, address, position) " +
-                "VALUES (?, ?, ?, ?)", java.sql.Statement.RETURN_GENERATED_KEYS)) {
-            ps.setString(1, "System Administrator");
-            ps.setString(2, "09123456789");
-            ps.setString(3, "LTO Central Office");
-            ps.setString(4, "Administrator");
-            ps.executeUpdate();
-            try (java.sql.ResultSet keys = ps.getGeneratedKeys()) {
-                keys.next();
-                personnelId = keys.getInt(1);
+            int personnelId;
+            try (java.sql.PreparedStatement ps = conn.prepareStatement(
+                    "INSERT INTO personnel (full_name, contact_number, address, position) " +
+                    "VALUES (?, ?, ?, ?)", java.sql.Statement.RETURN_GENERATED_KEYS)) {
+                ps.setString(1, "System Administrator");
+                ps.setString(2, "09123456789");
+                ps.setString(3, "LTO Central Office");
+                ps.setString(4, "Administrator");
+                ps.executeUpdate();
+                try (java.sql.ResultSet keys = ps.getGeneratedKeys()) {
+                    keys.next();
+                    personnelId = keys.getInt(1);
+                }
             }
+
+            int roleId = 1; // Administrator role (inserted by schema)
+            try (java.sql.PreparedStatement ps2 = conn.prepareStatement(
+                    "INSERT INTO users (personnel_id, username, password_hash, role_id, is_active) " +
+                    "VALUES (?, ?, ?, ?, 1)")) {
+                ps2.setInt(1, personnelId);
+                ps2.setString(2, "admin");
+                ps2.setString(3, hash);
+                ps2.setInt(4, roleId);
+                ps2.executeUpdate();
+            }
+
+            // Mark the bootstrap administrator as a legacy Region XI account
+            // so isPersonnelAuthorized() recognizes them even though they
+            // have no employees row (they predate the Region XI approval flow).
+            try (java.sql.PreparedStatement ps3 = conn.prepareStatement(
+                    "INSERT IGNORE INTO region_xi_legacy (personnel_id, note) VALUES (?, 'bootstrap administrator')")) {
+                ps3.setInt(1, personnelId);
+                ps3.executeUpdate();
+            }
+
+            try (java.sql.PreparedStatement ps = conn.prepareStatement(
+                    "INSERT INTO activity_logs (personnel_id, action, table_name, new_values) " +
+                    "VALUES (1, 'SEED_DEFAULT_ADMIN', 'users', 'Default administrator account created')")) {
+                ps.executeUpdate();
+            }
+
+            System.out.println("[Bootstrap] Default admin created: admin / admin123");
         }
 
-        int roleId = 1; // Administrator role (inserted by schema)
-        try (java.sql.PreparedStatement ps2 = conn.prepareStatement(
-                "INSERT INTO users (personnel_id, username, password_hash, role_id, is_active) " +
-                "VALUES (?, ?, ?, ?, 1)")) {
-            ps2.setInt(1, personnelId);
-            ps2.setString(2, "admin");
-            ps2.setString(3, hash);
-            ps2.setInt(4, roleId);
-            ps2.executeUpdate();
-        }
-
-        // Mark the bootstrap administrator as a legacy Region XI account
-        // so isPersonnelAuthorized() recognizes them even though they
-        // have no employees row (they predate the Region XI approval flow).
-        try (java.sql.PreparedStatement ps3 = conn.prepareStatement(
-                "INSERT IGNORE INTO region_xi_legacy (personnel_id, note) VALUES (?, 'bootstrap administrator')")) {
-            ps3.setInt(1, personnelId);
-            ps3.executeUpdate();
-        }
-
-        try (java.sql.PreparedStatement ps = conn.prepareStatement(
-                "INSERT INTO activity_logs (personnel_id, action, table_name, new_values) " +
-                "VALUES (1, 'SEED_DEFAULT_ADMIN', 'users', 'Default administrator account created')")) {
-            ps.executeUpdate();
-        }
-
-        System.out.println("[Bootstrap] Default admin created: admin / admin123");
+        // Always ensure the bootstrap administrator can sign in. This runs on
+        // every application start, so an admin account that was previously
+        // suspended or deactivated is automatically reactivated before the
+        // login attempt proceeds.
+        ensureAdminCanSignIn(conn);
     }
 
     /**

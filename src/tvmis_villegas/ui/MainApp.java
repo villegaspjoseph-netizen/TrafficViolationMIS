@@ -303,15 +303,19 @@ public class MainApp extends JFrame {
         sidebar.add(Box.createRigidArea(new Dimension(0, 12)));
         root.add(sidebar, BorderLayout.WEST);
 
-        // ============ HERO STRIP — dashboard-style brand + title (top) ============
-        // Sidebar logo + TVMIS branding moved here, following the DashboardPanel hero.
-        JPanel hero = new JPanel(new BorderLayout(16, 0));
+        // ============ TOP HEADER — two organized rows ============
+        // Row 1: system branding. Row 2: current page title + office + live clock.
+        JPanel hero = new JPanel(new BorderLayout(0, 0));
         hero.setBackground(WHITE);
         hero.setBorder(BorderFactory.createCompoundBorder(
             BorderFactory.createMatteBorder(0, 0, 1, 0, SLATE_200),
-            new EmptyBorder(10, 16, 10, 16)));
+            new EmptyBorder(12, 16, 12, 16)));
 
-        // Brand (west): LTO badge + agency / portal text
+        // ROW 1 — SYSTEM BRANDING: LTO logo + government branding
+        JPanel row1 = new JPanel(new BorderLayout(16, 0));
+        row1.setOpaque(false);
+        row1.setBorder(new EmptyBorder(0, 0, 8, 0));
+
         JPanel brand = new JPanel(new FlowLayout(FlowLayout.LEFT, 14, 0));
         brand.setOpaque(false);
         brand.add(new JLabel(DashboardPanel.ltoBadge(44)));
@@ -320,16 +324,22 @@ public class MainApp extends JFrame {
         brandTextCol.setLayout(new BoxLayout(brandTextCol, BoxLayout.Y_AXIS));
         brandTextCol.setOpaque(false);
         brandTextCol.add(UiKit.label("Republic of the Philippines"));
+        brandTextCol.add(Box.createRigidArea(new Dimension(0, 2)));
         brandTextCol.add(UiKit.label("Land Transportation Office"));
-        brandTextCol.add(Box.createRigidArea(new Dimension(0, 4)));
+        brandTextCol.add(Box.createRigidArea(new Dimension(0, 6)));
         JLabel portal = new JLabel("TVMIS Official Portal");
-        portal.setFont(UiKit.F_TITLE);
+        portal.setFont(UiKit.lato(Font.BOLD, 16f));
         portal.setForeground(UiKit.SLATE_900);
         brandTextCol.add(portal);
 
         brand.add(brandTextCol);
+        row1.add(brand, BorderLayout.WEST);
 
-        // Title column (center): page title + breadcrumb subtitle
+        // ROW 2 — CURRENT PAGE INFORMATION: title left, office badge + clock right
+        JPanel row2 = new JPanel(new BorderLayout(16, 0));
+        row2.setOpaque(false);
+
+        // Page title column
         JPanel titleCol = new JPanel();
         titleCol.setLayout(new BoxLayout(titleCol, BoxLayout.Y_AXIS));
         titleCol.setOpaque(false);
@@ -344,10 +354,9 @@ public class MainApp extends JFrame {
         breadcrumbLabel.setBorder(new EmptyBorder(0, 0, 2, 0));
         titleCol.add(breadcrumbLabel);
 
-        hero.add(brand, BorderLayout.WEST);
-        hero.add(titleCol, BorderLayout.CENTER);
+        row2.add(titleCol, BorderLayout.WEST);
 
-        // Right: office badge + clock
+        // Right: office badge + live date/time
         JPanel right = new JPanel(new FlowLayout(FlowLayout.RIGHT, 12, 0));
         right.setOpaque(false);
 
@@ -371,7 +380,10 @@ public class MainApp extends JFrame {
 
         right.add(officeBadge);
         right.add(clockLabel);
-        hero.add(right, BorderLayout.EAST);
+        row2.add(right, BorderLayout.EAST);
+
+        hero.add(row1, BorderLayout.NORTH);
+        hero.add(row2, BorderLayout.SOUTH);
 
         root.add(hero, BorderLayout.NORTH);
 

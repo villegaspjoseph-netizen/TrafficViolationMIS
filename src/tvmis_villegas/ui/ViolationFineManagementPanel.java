@@ -251,9 +251,9 @@ public class ViolationFineManagementPanel extends JPanel {
         table.getColumnModel().getColumn(7).setPreferredWidth(90);
         table.getColumnModel().getColumn(8).setPreferredWidth(110);
         table.getColumnModel().getColumn(9).setPreferredWidth(90);
-        // Actions column — wide enough for 3–4 small buttons
-        table.getColumnModel().getColumn(10).setPreferredWidth(240);
-        table.getColumnModel().getColumn(10).setMaxWidth(300);
+        // Actions column — wide enough for all row buttons (Edit, Deactivate/Activate, Delete, View)
+        table.getColumnModel().getColumn(10).setPreferredWidth(480);
+        table.getColumnModel().getColumn(10).setMaxWidth(520);
 
         // Install the functional button renderer for the Actions column.
         table.getColumnModel().getColumn(10).setCellRenderer(new ViolationActionColumn(10, isAdmin));

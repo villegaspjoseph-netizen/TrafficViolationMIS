@@ -67,7 +67,7 @@ public class DatabaseConnection {
         }
 
         if (!usernames.isEmpty()) {
-            repairBlankAdminPassword(conn);
+            ensureAdminCanSignIn(conn);
             return; // already seeded
         }
 
@@ -120,31 +120,60 @@ public class DatabaseConnection {
     }
 
     /**
-     * Repairs an administrator account whose password hash is missing or
-     * malformed (which makes sign-in impossible). Only runs when there is no
-     * usable hash, so a deliberately changed password is never overwritten.
+     * Ensures the bootstrap administrator can always sign in. Reactivates the
+     * account if it was previously suspended or deactivated, and repairs a
+     * missing or malformed password hash. A deliberately changed password is
+     * never overwritten.
      */
-    private static void repairBlankAdminPassword(Connection conn) throws SQLException {
+    private static void ensureAdminCanSignIn(Connection conn) throws SQLException {
+        tvmis_villegas.security.PasswordHasher hasher = new tvmis_villegas.security.PasswordHasher();
+
         try (java.sql.PreparedStatement ps = conn.prepareStatement(
-                "SELECT user_id, password_hash FROM users WHERE username = 'admin'")) {
+                "SELECT user_id, personnel_id, password_hash FROM users WHERE username = 'admin'")) {
             try (java.sql.ResultSet rs = ps.executeQuery()) {
                 if (!rs.next()) {
-                    return;
-                }
-                String stored = rs.getString(2);
-                if (stored != null && stored.split(":").length == 3) {
-                    return; // valid hash, leave it alone
+                    return; // no admin account to repair
                 }
                 int userId = rs.getInt(1);
-                tvmis_villegas.security.PasswordHasher hasher = new tvmis_villegas.security.PasswordHasher();
-                String hash = hasher.hashPassword("admin123", hasher.generateSalt());
+                int personnelId = rs.getInt(2);
+                String stored = rs.getString(3);
+
+                // Repair password hash only when missing or malformed
+                if (stored == null || stored.split(":").length != 3) {
+                    String hash = hasher.hashPassword("admin123", hasher.generateSalt());
+                    try (java.sql.PreparedStatement fix = conn.prepareStatement(
+                            "UPDATE users SET password_hash = ?, is_active = 1 WHERE user_id = ?")) {
+                        fix.setString(1, hash);
+                        fix.setInt(2, userId);
+                        fix.executeUpdate();
+                    }
+                    System.out.println("[Bootstrap] Repaired admin password: admin / admin123");
+                }
+
+                // Reactivate the legacy users row
                 try (java.sql.PreparedStatement fix = conn.prepareStatement(
-                        "UPDATE users SET password_hash = ?, is_active = 1 WHERE user_id = ?")) {
-                    fix.setString(1, hash);
-                    fix.setInt(2, userId);
+                        "UPDATE users SET is_active = 1 WHERE username = 'admin'")) {
                     fix.executeUpdate();
                 }
-                System.out.println("[Bootstrap] Repaired admin password: admin / admin123");
+
+                // Reactivate the employee record (required by the
+                // trg_user_accounts_region_xi_bu trigger before account_status
+                // can be set to ACTIVE)
+                try (java.sql.PreparedStatement fix = conn.prepareStatement(
+                        "UPDATE employees e JOIN users u ON e.personnel_id = u.personnel_id " +
+                        "SET e.approval_status = 'APPROVED', e.suspended_at = NULL, e.suspended_by = NULL " +
+                        "WHERE u.username = 'admin'")) {
+                    fix.executeUpdate();
+                }
+
+                // Reactivate the user_accounts row
+                try (java.sql.PreparedStatement fix = conn.prepareStatement(
+                        "UPDATE user_accounts ua JOIN users u ON ua.user_id = u.user_id " +
+                        "SET ua.account_status = 'ACTIVE' WHERE u.username = 'admin'")) {
+                    fix.executeUpdate();
+                }
+
+                System.out.println("[Bootstrap] Ensured admin can sign in: admin / admin123 (personnel_id=" + personnelId + ")");
             }
         }
     }

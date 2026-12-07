@@ -32,7 +32,7 @@ public class DbConfig {
      */
     public static DbConfig localDefaults() {
         return new DbConfig(
-            "jdbc:mysql://localhost:3306/lto_system?useSSL=false&allowPublicKeyRetrieval=true",
+            "jdbc:mysql://localhost:3306/lto_system?useSSL=false",
             "root",
             "060324"
         );

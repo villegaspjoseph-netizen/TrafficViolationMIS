@@ -1,7 +1,6 @@
 # Build output
 build/
 dist/
-target/
 nbproject/private/
 *.class
 

@@ -462,7 +462,7 @@ public final class RegionXiSchema {
             {"Ana Marie Castillo", "EMP-2024-003", "LTO Traffic Enforcer", 2, "ana.castillo@lto.gov.ph", "09171110003", "acastillo", "password123", "PENDING", "LTO Traffic Enforcer"},
             {"Robert Lim", "EMP-2024-004", "LTO Field Officer", 3, "robert.lim@lto.gov.ph", "09171110004", "rlim", "password123", "SUSPENDED", "LTO Field Officer"},
             {"Sheila Gomez", "EMP-2024-005", "LTO Traffic Enforcer", 4, "sheila.gomez@lto.gov.ph", "09171110005", "sgomez", "password123", "REJECTED", "LTO Traffic Enforcer"},
-            {"Mark Anthony Velasco", "EMP-2024-006", "LTO Field Officer", 0, "mark.velasco@lto.gov.ph", "09171110006", "mvelasco", "password123", "APPROVED", "LTO REGIONAL PERSONNEL"},
+            {"Mark Anthony Velasco", "EMP-2024-006", "LTO REGIONAL PERSONNEL", 0, "mark.velasco@lto.gov.ph", "09171110006", "mvelasco", "password123", "APPROVED", "LTO REGIONAL PERSONNEL"},
             {"Grace Villanueva", "EMP-2024-007", "LTO Field Officer", 1, "grace.villanueva@lto.gov.ph", "09171110007", "gvillanueva", "password123", "PENDING", "LTO Field Officer"},
             {"Christian Bautista", "EMP-2024-008", "LTO Traffic Enforcer", 2, "christian.bautista@lto.gov.ph", "09171110008", "cbautista", "password123", "APPROVED", "LTO Traffic Enforcer"}
         };
@@ -568,14 +568,6 @@ public final class RegionXiSchema {
                             psUserAccounts.setInt(5, roleId);
                             psUserAccounts.setString(6, accountStatus);
                             psUserAccounts.executeUpdate();
-                            if (!"PENDING".equals(accountStatus)) {
-                                try (PreparedStatement psUpdAcc = conn.prepareStatement(
-                                        "UPDATE user_accounts SET account_status = ? WHERE employee_id = ?")) {
-                                    psUpdAcc.setString(1, accountStatus);
-                                    psUpdAcc.setInt(2, employeeId);
-                                    psUpdAcc.executeUpdate();
-                                }
-                            }
                         }
                     }
                 }

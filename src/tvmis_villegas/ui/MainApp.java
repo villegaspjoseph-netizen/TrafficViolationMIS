@@ -27,6 +27,7 @@ import java.awt.FlowLayout;
 import tvmis_villegas.model.Session;
 import tvmis_villegas.login;
 import tvmis_villegas.service.ServiceFactory;
+import tvmis_villegas.images.Images;
 import tvmis_villegas.ui.Icons;
 
 /**
@@ -103,7 +104,7 @@ public class MainApp extends JFrame {
         brandBar.setPreferredSize(new Dimension(0, 110));
         brandBar.setMaximumSize(new Dimension(Integer.MAX_VALUE, 110));
 
-        JLabel brandIcon = new JLabel(DashboardPanel.ltoBadge(32));
+        JLabel brandIcon = new JLabel(ltoBadge(32));
         brandIcon.setAlignmentY(Component.CENTER_ALIGNMENT);
 
         JPanel brandText = new JPanel();
@@ -318,7 +319,7 @@ public class MainApp extends JFrame {
 
         JPanel brand = new JPanel(new FlowLayout(FlowLayout.LEFT, 14, 0));
         brand.setOpaque(false);
-        brand.add(new JLabel(DashboardPanel.ltoBadge(44)));
+        brand.add(new JLabel(ltoBadge(44)));
 
         JPanel brandTextCol = new JPanel();
         brandTextCol.setLayout(new BoxLayout(brandTextCol, BoxLayout.Y_AXIS));
@@ -545,7 +546,7 @@ public class MainApp extends JFrame {
     private void startClock(JLabel label) {
         Timer t = new Timer(1000, e -> {
             LocalDateTime now = LocalDateTime.now();
-            label.setText(now.format(DateTimeFormatter.ofPattern("EEEE, MMM dd, yyyy  hh:mm:ss a")));
+            label.setText(now.format(DateTimeFormatter.ofPattern("EEEE, MMMM dd, yyyy | hh:mm a")));
             if (Session.getInstance().isExpired()) {
                 ((Timer) e.getSource()).stop();
                 javax.swing.JOptionPane.showMessageDialog(MainApp.this,
@@ -641,5 +642,47 @@ public class MainApp extends JFrame {
         b.setMinimumSize(new Dimension(0, 0));
         b.setMaximumSize(new Dimension(0, 0));
         return b;
+    }
+
+    /**
+     * Badge used by the header branding — loads the official TVMIS badge from
+     * the image package, falling back to a painted LTO/PH placeholder.
+     */
+    static Icon ltoBadge(int d) {
+        Icon badge = Images.icon(Images.BADGE, d);
+        if (badge != null) {
+            return badge;
+        }
+        java.awt.image.BufferedImage img = new java.awt.image.BufferedImage(d, d, java.awt.image.BufferedImage.TYPE_INT_ARGB);
+        java.awt.Graphics2D g = img.createGraphics();
+        g.setRenderingHint(java.awt.RenderingHints.KEY_ANTIALIASING, java.awt.RenderingHints.VALUE_ANTIALIAS_ON);
+
+        g.setColor(new Color(8, 38, 82));
+        g.fillOval(0, 0, d, d);
+        g.setColor(java.awt.Color.WHITE);
+        g.fillOval(3, 3, d - 6, d - 6);
+        g.setColor(new Color(0, 56, 168));
+        g.setStroke(new java.awt.BasicStroke(1.5f));
+        g.drawOval(3, 3, d - 6, d - 6);
+        g.setColor(new Color(206, 17, 38));
+        g.setStroke(new java.awt.BasicStroke(2f));
+        g.drawArc(5, 5, d - 10, d - 10, 30, 90);
+
+        g.setFont(new Font("Segoe UI", Font.BOLD, Math.max(9, d / 4)));
+        g.setColor(new Color(8, 38, 82));
+        drawCentered(g, "LTO", 0, d / 4, d, d / 4);
+        g.setColor(new Color(206, 17, 38));
+        g.setFont(new Font("Segoe UI", Font.BOLD, Math.max(7, d / 6)));
+        drawCentered(g, "PH", 0, d / 2, d, d / 5);
+
+        g.dispose();
+        return new javax.swing.ImageIcon(img);
+    }
+
+    private static void drawCentered(java.awt.Graphics2D g, String text, int x, int y, int w, int h) {
+        java.awt.FontMetrics fm = g.getFontMetrics();
+        int tx = x + (w - fm.stringWidth(text)) / 2;
+        int ty = y + (h - fm.getHeight()) / 2 + fm.getAscent();
+        g.drawString(text, tx, ty);
     }
 }

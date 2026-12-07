@@ -45,8 +45,6 @@ public class DashboardPanel extends JPanel {
 
     private static final long serialVersionUID = 1L;
 
-    private JLabel clockLabel;
-    private Timer clockTimer;
     private Navigator navigator;
 
     public interface Navigator {
@@ -67,110 +65,19 @@ public class DashboardPanel extends JPanel {
     private void buildUi() {
         removeAll();
 
-        // North: welcome hero
-        JPanel northStack = new JPanel();
-        northStack.setLayout(new BoxLayout(northStack, BoxLayout.Y_AXIS));
-        northStack.setOpaque(false);
-
-        JPanel hero = buildHero();
-        hero.setAlignmentX(Component.LEFT_ALIGNMENT);
-        hero.setMaximumSize(new Dimension(Integer.MAX_VALUE, hero.getPreferredSize().height));
-        northStack.add(hero);
-        northStack.add(Box.createRigidArea(new Dimension(0, 16)));
-
-        add(northStack, BorderLayout.NORTH);
+        setLayout(new BorderLayout(0, 16));
+        setBorder(new EmptyBorder(0, 16, 16, 16));
 
         // Body: stats + tables + quick actions
-        JPanel body = new JPanel(new BorderLayout(0, 20));
+        JPanel body = new JPanel(new BorderLayout(0, 16));
         body.setOpaque(false);
         body.add(buildStats(), BorderLayout.NORTH);
         body.add(buildTables(), BorderLayout.CENTER);
         body.add(buildQuickActions(), BorderLayout.SOUTH);
         add(body, BorderLayout.CENTER);
 
-        startClock(clockLabel);
         revalidate();
         repaint();
-    }
-
-    private JPanel buildHero() {
-        JPanel hero = UiKit.card();
-        hero.setLayout(new BorderLayout(20, 0));
-
-        // Brand (west): LTO badge + agency / portal text
-        JPanel brand = new JPanel(new FlowLayout(FlowLayout.LEFT, 16, 0));
-        brand.setOpaque(false);
-        brand.add(new JLabel(ltoBadge(48)));
-
-        JPanel brandText = new JPanel();
-        brandText.setLayout(new BoxLayout(brandText, BoxLayout.Y_AXIS));
-        brandText.setOpaque(false);
-        brandText.add(UiKit.label("Republic of the Philippines"));
-        brandText.add(UiKit.label("Land Transportation Office"));
-        brandText.add(Box.createRigidArea(new Dimension(0, 4)));
-        JLabel portal = new JLabel("TVMIS Official Portal");
-        portal.setFont(UiKit.F_TITLE);
-        portal.setForeground(UiKit.SLATE_900);
-        brandText.add(portal);
-
-        brand.add(brandText);
-
-        // Title column (center): page title + subtitle + role badge
-        JPanel titleCol = new JPanel();
-        titleCol.setLayout(new BoxLayout(titleCol, BoxLayout.Y_AXIS));
-        titleCol.setOpaque(false);
-        JLabel title = new JLabel("Executive Dashboard");
-        title.setFont(UiKit.F_TITLE);
-        title.setForeground(UiKit.SLATE_900);
-        titleCol.add(title);
-        titleCol.add(Box.createRigidArea(new Dimension(0, 4)));
-        JLabel sub = new JLabel("LTO Violation Management  •  Region XI – Davao Region");
-        sub.setFont(UiKit.F_PAGE_SUB);
-        sub.setForeground(UiKit.SLATE_500);
-        titleCol.add(sub);
-
-        // Role badge (bottom right of title column)
-        Session s = Session.getInstance();
-        String roleKey = s.getRoleName();
-        JLabel roleBadge = UiKit.statusBadge("ROLE: " + roleKey,
-                s.isAdministrator() ? UiKit.RED_100 : UiKit.EMERALD_100,
-                s.isAdministrator() ? UiKit.RED_800 : UiKit.EMERALD_700);
-        roleBadge.setAlignmentX(Component.LEFT_ALIGNMENT);
-        roleBadge.setBorder(new EmptyBorder(2, 0, 0, 0));
-        titleCol.add(roleBadge);
-
-        // Right: user greeting + clock
-        JPanel right = new JPanel(new FlowLayout(FlowLayout.RIGHT, 0, 0));
-        right.setOpaque(false);
-
-        JPanel greeting = new JPanel();
-        greeting.setLayout(new BoxLayout(greeting, BoxLayout.Y_AXIS));
-        greeting.setOpaque(false);
-        JLabel userName = new JLabel("Welcome, " + Session.getInstance().getFullName());
-        userName.setFont(UiKit.F_LABEL);
-        userName.setForeground(UiKit.SLATE_700);
-        userName.setAlignmentX(Component.RIGHT_ALIGNMENT);
-        JLabel userRole = new JLabel(Session.getInstance().getRoleName());
-        userRole.setFont(UiKit.F_LABEL.deriveFont(Font.PLAIN, 10f));
-        userRole.setForeground(UiKit.SLATE_500);
-        userRole.setAlignmentX(Component.RIGHT_ALIGNMENT);
-        greeting.add(userName);
-        greeting.add(Box.createRigidArea(new Dimension(0, 1)));
-        greeting.add(userRole);
-
-        clockLabel = new JLabel("");
-        clockLabel.setFont(UiKit.F_FIELD.deriveFont(Font.BOLD, 11f));
-        clockLabel.setForeground(UiKit.SLATE_700);
-        clockLabel.setHorizontalAlignment(SwingConstants.RIGHT);
-
-        right.add(greeting);
-        right.add(Box.createRigidArea(new Dimension(0, 12)));
-        right.add(clockLabel);
-
-        hero.add(brand, BorderLayout.WEST);
-        hero.add(titleCol, BorderLayout.CENTER);
-        hero.add(right, BorderLayout.EAST);
-        return hero;
     }
 
     private JPanel buildStats() {
@@ -512,61 +419,4 @@ public class DashboardPanel extends JPanel {
         }
     }
 
-    private void startClock(JLabel label) {
-        if (clockTimer != null) {
-            clockTimer.stop();
-        }
-        if (label == null) {
-            return;
-        }
-        java.time.LocalDateTime now = java.time.LocalDateTime.now();
-        label.setText(now.format(java.time.format.DateTimeFormatter.ofPattern("EEEE, MMM dd, yyyy  hh:mm:ss a")));
-        clockTimer = new Timer(1000, e -> {
-            java.time.LocalDateTime n = java.time.LocalDateTime.now();
-            label.setText(n.format(java.time.format.DateTimeFormatter.ofPattern("EEEE, MMM dd, yyyy  hh:mm:ss a")));
-        });
-        clockTimer.start();
-    }
-
-    /**
-     * Badge used by the dashboard hero — loads the official TVMIS badge from
-     * the image package, falling back to a painted LTO/PH placeholder.
-     */
-    static Icon ltoBadge(int d) {
-        Icon badge = Images.icon(Images.BADGE, d);
-        if (badge != null) {
-            return badge;
-        }
-        java.awt.image.BufferedImage img = new java.awt.image.BufferedImage(d, d, java.awt.image.BufferedImage.TYPE_INT_ARGB);
-        java.awt.Graphics2D g = img.createGraphics();
-        g.setRenderingHint(java.awt.RenderingHints.KEY_ANTIALIASING, java.awt.RenderingHints.VALUE_ANTIALIAS_ON);
-
-        g.setColor(new Color(8, 38, 82));
-        g.fillOval(0, 0, d, d);
-        g.setColor(java.awt.Color.WHITE);
-        g.fillOval(3, 3, d - 6, d - 6);
-        g.setColor(new Color(0, 56, 168));
-        g.setStroke(new java.awt.BasicStroke(1.5f));
-        g.drawOval(3, 3, d - 6, d - 6);
-        g.setColor(new Color(206, 17, 38));
-        g.setStroke(new java.awt.BasicStroke(2f));
-        g.drawArc(5, 5, d - 10, d - 10, 30, 90);
-
-        g.setFont(new Font("Segoe UI", Font.BOLD, Math.max(9, d / 4)));
-        g.setColor(new Color(8, 38, 82));
-        drawCentered(g, "LTO", 0, d / 4, d, d / 4);
-        g.setColor(new Color(206, 17, 38));
-        g.setFont(new Font("Segoe UI", Font.BOLD, Math.max(7, d / 6)));
-        drawCentered(g, "PH", 0, d / 2, d, d / 5);
-
-        g.dispose();
-        return new javax.swing.ImageIcon(img);
-    }
-
-    private static void drawCentered(java.awt.Graphics2D g, String text, int x, int y, int w, int h) {
-        java.awt.FontMetrics fm = g.getFontMetrics();
-        int tx = x + (w - fm.stringWidth(text)) / 2;
-        int ty = y + (h - fm.getHeight()) / 2 + fm.getAscent();
-        g.drawString(text, tx, ty);
-    }
 }

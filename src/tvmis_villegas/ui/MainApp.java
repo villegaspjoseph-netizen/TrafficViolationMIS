@@ -104,7 +104,7 @@ public class MainApp extends JFrame {
         brandBar.setPreferredSize(new Dimension(0, 110));
         brandBar.setMaximumSize(new Dimension(Integer.MAX_VALUE, 110));
 
-        JLabel brandIcon = new JLabel(ltoBadge(32));
+        JLabel brandIcon = new JLabel(ltoBadge(36));
         brandIcon.setAlignmentY(Component.CENTER_ALIGNMENT);
 
         JPanel brandText = new JPanel();
@@ -319,7 +319,7 @@ public class MainApp extends JFrame {
 
         JPanel brand = new JPanel(new FlowLayout(FlowLayout.LEFT, 14, 0));
         brand.setOpaque(false);
-        brand.add(new JLabel(ltoBadge(44)));
+        brand.add(new JLabel(ltoBadge(48)));
 
         JPanel brandTextCol = new JPanel();
         brandTextCol.setLayout(new BoxLayout(brandTextCol, BoxLayout.Y_AXIS));

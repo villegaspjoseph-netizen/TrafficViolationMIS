@@ -53,7 +53,6 @@ public class MainApp extends JFrame {
     private JLabel pageTitle;
     private JLabel breadcrumbLabel;
     private AuditLogsPanel auditLogsPanel;
-    private ViolationsPanel violationsPanel;
     private final Map<String, NavButton> navButtons = new java.util.HashMap<>();
 
     // Sidebar colors per professional navy theme spec
@@ -149,7 +148,6 @@ public class MainApp extends JFrame {
             {"Violation Records", "violationrecords"},
             {"Digital T.O.P. Generation", "digitop"},
             {"Digital T.O.P. Records", "digitoprecords"},
-            {"Violation & Fine Management", "violationfine"},
             {"Audit Logs", "auditlogs"},
         };
 
@@ -408,9 +406,7 @@ public class MainApp extends JFrame {
         digitopPanel.setOnTopGenerated(() -> digitopRecords.loadTable());
         content.add(new RecordsManagementPanel(), "recordsmanagement");
         content.add(new PersonnelAdminPanel(), "personneladmin");
-        content.add(new ViolationFineManagementPanel(), "violationfine");
-        violationsPanel = new ViolationsPanel();
-        content.add(violationsPanel, "violationrecords");
+        content.add(new CombinedViolationPanel(), "violationrecords");
         auditLogsPanel = new AuditLogsPanel();
         content.add(auditLogsPanel, "auditlogs");
 
@@ -450,7 +446,6 @@ public class MainApp extends JFrame {
             case "digitop": return Icons.Kind.TOP_PERMIT;
             case "digitoprecords": return Icons.Kind.DOCUMENT;
             case "personneladmin": return Icons.Kind.PERSONNEL;
-            case "violationfine": return Icons.Kind.FINE;
             case "violationrecords": return Icons.Kind.DOCUMENT;
             case "auditlogs": return Icons.Kind.ARCHIVE;
             default: return Icons.Kind.DASHBOARD;
@@ -466,7 +461,6 @@ public class MainApp extends JFrame {
             case "digitoprecords": return s.isAdministrator() || s.isFieldOfficer() || s.isEnforcer() || s.isRegionalPersonnel();
             case "recordsmanagement": return s.isAdministrator();
             case "personneladmin": return s.isAdministrator();
-            case "violationfine": return s.isAdministrator();
             case "violationrecords": return s.isAdministrator() || s.isFieldOfficer() || s.isEnforcer();
             case "auditlogs": return s.isAdministrator();
             case "logout": return true;
@@ -522,7 +516,6 @@ public class MainApp extends JFrame {
             case "digitop": return "Digital T.O.P. Generation";
             case "digitoprecords": return "Digital T.O.P. Records";
             case "personneladmin": return "Personnel Administration";
-            case "violationfine": return "Violation & Fine Schedule";
             case "violationrecords": return "Violation Records";
             case "auditlogs": return "Audit Logs";
             default: return target;
@@ -536,7 +529,6 @@ public class MainApp extends JFrame {
             case "unifiedviolators": return "Traffic Apprehension Management";
             case "digitoprecords": return "Issued Digital T.O.P. Registry";
             case "personneladmin": return "Personnel Administration — LTO Region XI";
-            case "violationfine": return "Violation Types & Fine Schedule";
             case "violationrecords": return "Violation Records — LTO Region XI";
             case "auditlogs": return "System Security & Activity Audit Trail";
             default: return capitalize(target);

@@ -62,6 +62,7 @@ public final class RegionXiSchema {
             boolean migrateLegacyAccounts = !tableExists(conn, "region_xi_legacy");
 
             createTables(conn);
+            cleanupUnusedTables(conn);
             ensureLegacyColumns(conn);
             seedRegion(conn);
             seedOffices(conn);
@@ -142,6 +143,18 @@ public final class RegionXiSchema {
                 + ") ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci");
 
             st.executeUpdate(
+                "CREATE TABLE IF NOT EXISTS login_history ("
+                + " login_id INT AUTO_INCREMENT PRIMARY KEY,"
+                + " user_id INT NULL,"
+                + " attempted_username VARCHAR(50) NOT NULL,"
+                + " status VARCHAR(20) NOT NULL,"
+                + " login_time DATETIME DEFAULT CURRENT_TIMESTAMP,"
+                + " logout_time DATETIME NULL,"
+                + " CONSTRAINT fk_login_history_user FOREIGN KEY (user_id)"
+                + "   REFERENCES users(user_id) ON DELETE SET NULL"
+                + ") ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci");
+
+            st.executeUpdate(
                 "CREATE TABLE IF NOT EXISTS employees ("
                 + " employee_id INT AUTO_INCREMENT PRIMARY KEY,"
                 + " personnel_id INT NULL UNIQUE,"
@@ -192,6 +205,40 @@ public final class RegionXiSchema {
                 + " CONSTRAINT fk_region_xi_legacy_personnel FOREIGN KEY (personnel_id)"
                 + "   REFERENCES personnel(personnel_id) ON DELETE CASCADE"
                 + ") ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci");
+        }
+    }
+
+    /**
+     * Removes database objects that are no longer used by the application:
+     * drops the {@code districts} table (its FK from {@code lto_offices} is
+     * removed first) since location data is now captured as plain VARCHAR text
+     * on the {@code personnel} table instead of via cascading dropdowns.
+     */
+    private static void cleanupUnusedTables(Connection conn) throws SQLException {
+        try {
+            // Remove the foreign key constraint from lto_offices -> districts
+            try (Statement st = conn.createStatement()) {
+                st.executeUpdate(
+                    "ALTER TABLE lto_offices DROP FOREIGN KEY fk_lto_offices_district");
+            } catch (SQLException ignored) {
+                // Constraint may already be gone.
+            }
+            // Remove the now-unused district_id column from lto_offices
+            // (the district VARCHAR column on lto_offices is still used)
+            try {
+                if (columnExists(conn, "lto_offices", "district_id")) {
+                    try (Statement st = conn.createStatement()) {
+                        st.executeUpdate("ALTER TABLE lto_offices DROP COLUMN district_id");
+                    }
+                }
+            } catch (SQLException ignored) {}
+        } catch (Exception ignored) {}
+
+        // Drop the unused districts table if it still exists
+        if (tableExists(conn, "districts")) {
+            try (Statement st = conn.createStatement()) {
+                st.executeUpdate("DROP TABLE districts");
+            } catch (SQLException ignored) {}
         }
     }
 

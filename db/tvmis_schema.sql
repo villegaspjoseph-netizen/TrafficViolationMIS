@@ -175,6 +175,20 @@ CREATE TABLE region_xi_legacy (
 ) ENGINE=InnoDB;
 
 -- ----------------------------------------------------------------------------
+-- 3f. login_history  (authentication attempt audit trail)
+-- ----------------------------------------------------------------------------
+CREATE TABLE login_history (
+    login_id           INT AUTO_INCREMENT PRIMARY KEY,
+    user_id            INT          NULL,
+    attempted_username VARCHAR(50)  NOT NULL,
+    status             VARCHAR(20)  NOT NULL,
+    login_time         DATETIME     DEFAULT CURRENT_TIMESTAMP,
+    logout_time        DATETIME     NULL,
+    CONSTRAINT fk_login_history_user FOREIGN KEY (user_id)
+        REFERENCES users(user_id) ON DELETE SET NULL
+) ENGINE=InnoDB;
+
+-- ----------------------------------------------------------------------------
 -- 4. violators
 -- ----------------------------------------------------------------------------
 CREATE TABLE violators (

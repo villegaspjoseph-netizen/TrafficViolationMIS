@@ -79,9 +79,9 @@ public class SignUp extends javax.swing.JFrame {
     private javax.swing.JTextField txtEmployeeId;
     private javax.swing.JComboBox<String> cmbPosition;
     private javax.swing.JComboBox<String> cmbOffice;
-    private javax.swing.JComboBox<String> cmbProvince;
-    private javax.swing.JComboBox<String> cmbCityMunicipality;
-    private javax.swing.JComboBox<String> cmbBarangay;
+    private javax.swing.JTextField txtProvince;
+    private javax.swing.JTextField txtCityMunicipality;
+    private javax.swing.JTextField txtBarangay;
     private javax.swing.JTextField txtZipCode;
 
     private javax.swing.JTextField txtEmail;
@@ -106,11 +106,6 @@ public class SignUp extends javax.swing.JFrame {
         "LTO Panabo District Office", "LTO Samal District Office",
         "LTO Malita District Office", "LTO Mati District Office"
     };
-    private static final String[] FALLBACK_PROVINCES = {
-        "Davao del Sur", "Davao del Norte", "Davao de Oro",
-        "Davao Occidental", "Davao Oriental"
-    };
-
     private final List<LtoOffice> offices = new ArrayList<>();
 
     /** Creates new form SignUp. */
@@ -135,14 +130,6 @@ public class SignUp extends javax.swing.JFrame {
             }
             txtRegion.setText(RegionXiService.regionName());
 
-            // Load provinces into the Province combo box
-            cmbProvince.removeAllItems();
-            cmbProvince.addItem("");
-            List<String> provinces = RegionXiService.listProvinces();
-            for (String p : provinces) {
-                cmbProvince.addItem(p);
-            }
-
             if (offices.isEmpty()) {
                 showMsg("No authorized LTO Region XI offices are configured in the database.",
                         false);
@@ -157,13 +144,7 @@ public class SignUp extends javax.swing.JFrame {
             }
             txtRegion.setText("REGION XI – DAVAO REGION");
 
-            cmbProvince.removeAllItems();
-            cmbProvince.addItem("");
-            for (String p : FALLBACK_PROVINCES) {
-                cmbProvince.addItem(p);
-            }
-
-            showMsg("Database unavailable — showing fallback office/province options.\n"
+            showMsg("Database unavailable — showing fallback office options.\n"
                     + "Start MySQL to load live data from the database.", false);
         }
     }
@@ -422,24 +403,19 @@ public class SignUp extends javax.swing.JFrame {
         addField(panel, "Contact Number", txtContact, 1, 1, 1);
 
         // Province
-        cmbProvince = new javax.swing.JComboBox<>(new String[]{""});
-        styleComboForCard(cmbProvince, "Select province");
-        cmbProvince.setToolTipText("Select your province");
-        cmbProvince.addActionListener(e -> provinceChanged());
-        addField(panel, "Province", cmbProvince, 2, 0, 1);
+        txtProvince = textField();
+        txtProvince.setToolTipText("Enter your province");
+        addField(panel, "Province", txtProvince, 2, 0, 1);
 
         // City / Municipality
-        cmbCityMunicipality = new javax.swing.JComboBox<>(new String[]{""});
-        styleComboForCard(cmbCityMunicipality, "Select city / municipality");
-        cmbCityMunicipality.setToolTipText("Select your city / municipality");
-        cmbCityMunicipality.addActionListener(e -> municipalityChanged());
-        addField(panel, "City / Municipality", cmbCityMunicipality, 2, 1, 1);
+        txtCityMunicipality = textField();
+        txtCityMunicipality.setToolTipText("Enter your city / municipality");
+        addField(panel, "City / Municipality", txtCityMunicipality, 2, 1, 1);
 
         // Barangay
-        cmbBarangay = new javax.swing.JComboBox<>(new String[]{""});
-        styleComboForCard(cmbBarangay, "Select barangay");
-        cmbBarangay.setToolTipText("Select your barangay");
-        addField(panel, "Barangay", cmbBarangay, 3, 0, 1);
+        txtBarangay = textField();
+        txtBarangay.setToolTipText("Enter your barangay");
+        addField(panel, "Barangay", txtBarangay, 3, 0, 1);
 
         // ZIP Code
         txtZipCode = textField();
@@ -715,98 +691,19 @@ public class SignUp extends javax.swing.JFrame {
      * Cascading address logic
      * ======================================================================== */
 
-    /** Pre-selects province/city from the selected DB office row and loads region. */
+    /** Updates office section read-only displays when an office is selected. */
     private void officeChanged() {
         String name = selectedItem(cmbOffice);
         LtoOffice office = findOffice(name);
         if (office == null) {
-            cmbProvince.setSelectedIndex(0);
-            cmbCityMunicipality.setSelectedIndex(0);
-            cmbBarangay.setSelectedIndex(0);
-            txtZipCode.setText("");
             txtRegion.setText("");
             lblAssignedProvince.setText("—");
             lblAssignedCity.setText("—");
             return;
         }
-        // Pre-select province in combo
-        for (int i = 0; i < cmbProvince.getItemCount(); i++) {
-            if (office.getProvince().equalsIgnoreCase((String) cmbProvince.getItemAt(i))) {
-                cmbProvince.setSelectedIndex(i);
-                break;
-            }
-        }
-        // Load municipalities for the province and pre-select city
-        try {
-            int provinceId = RegionXiService.provinceIdByName(office.getProvince());
-            List<String> municipalities = RegionXiService.listMunicipalities(provinceId);
-            cmbCityMunicipality.removeAllItems();
-            cmbCityMunicipality.addItem("");
-            for (String m : municipalities) cmbCityMunicipality.addItem(m);
-            for (int i = 0; i < cmbCityMunicipality.getItemCount(); i++) {
-                if (office.getCityMunicipality().equalsIgnoreCase((String) cmbCityMunicipality.getItemAt(i))) {
-                    cmbCityMunicipality.setSelectedIndex(i);
-                    break;
-                }
-            }
-        } catch (SQLException ex) {
-            ErrorReporter.unexpected("officeChanged municipalities", ex);
-        }
-        cmbBarangay.setSelectedIndex(0);
-        txtZipCode.setText("");
         txtRegion.setText(office.getRegionName());
-
-        // Update office section read-only displays
         lblAssignedProvince.setText(office.getProvince());
         lblAssignedCity.setText(office.getCityMunicipality());
-    }
-
-    /** Loads municipalities when a province is selected. */
-    private void provinceChanged() {
-        String province = selectedItem(cmbProvince);
-        if (province.isEmpty()) {
-            cmbCityMunicipality.removeAllItems();
-            cmbCityMunicipality.addItem("");
-            cmbBarangay.removeAllItems();
-            cmbBarangay.addItem("");
-            txtZipCode.setText("");
-            return;
-        }
-        try {
-            int provinceId = RegionXiService.provinceIdByName(province);
-            List<String> municipalities = RegionXiService.listMunicipalities(provinceId);
-            cmbCityMunicipality.removeAllItems();
-            cmbCityMunicipality.addItem("");
-            for (String m : municipalities) cmbCityMunicipality.addItem(m);
-            cmbBarangay.removeAllItems();
-            cmbBarangay.addItem("");
-            txtZipCode.setText("");
-        } catch (SQLException ex) {
-            ErrorReporter.unexpected("provinceChanged", ex);
-        }
-    }
-
-    /** Loads barangays when a municipality is selected. */
-    private void municipalityChanged() {
-        String province = selectedItem(cmbProvince);
-        String municipality = selectedItem(cmbCityMunicipality);
-        if (province.isEmpty() || municipality.isEmpty()) {
-            cmbBarangay.removeAllItems();
-            cmbBarangay.addItem("");
-            txtZipCode.setText("");
-            return;
-        }
-        try {
-            int provinceId = RegionXiService.provinceIdByName(province);
-            int municipalityId = RegionXiService.municipalityIdByName(provinceId, municipality);
-            List<String> barangays = RegionXiService.listBarangays(municipalityId);
-            cmbBarangay.removeAllItems();
-            cmbBarangay.addItem("");
-            for (String b : barangays) cmbBarangay.addItem(b);
-            txtZipCode.setText("");
-        } catch (SQLException ex) {
-            ErrorReporter.unexpected("municipalityChanged", ex);
-        }
     }
 
     private LtoOffice findOffice(String name) {
@@ -841,12 +738,12 @@ public class SignUp extends javax.swing.JFrame {
             showMsg("Please select an authorized LTO Region XI Office / Branch.", false);
             return;
         }
-        String province = selectedItem(cmbProvince);
-        String cityMunicipality = selectedItem(cmbCityMunicipality);
-        String barangay = selectedItem(cmbBarangay);
+        String province = txtProvince.getText().trim();
+        String cityMunicipality = txtCityMunicipality.getText().trim();
+        String barangay = txtBarangay.getText().trim();
         String zipCode = txtZipCode.getText().trim();
         if (province.isEmpty() || cityMunicipality.isEmpty() || barangay.isEmpty()) {
-            showMsg("Please select Province, City / Municipality, and Barangay.", false);
+            showMsg("Please enter Province, City / Municipality, and Barangay.", false);
             return;
         }
         if (!password.equals(confirm)) {
@@ -854,20 +751,9 @@ public class SignUp extends javax.swing.JFrame {
             return;
         }
 
-        int provinceId, municipalityId, barangayId;
-        try {
-            provinceId = RegionXiService.provinceIdByName(province);
-            municipalityId = RegionXiService.municipalityIdByName(provinceId, cityMunicipality);
-            barangayId = RegionXiService.barangayIdByName(municipalityId, barangay);
-        } catch (SQLException ex) {
-            ErrorReporter.unexpected("SignUp address lookup", ex);
-            showMsg("Failed to resolve address IDs from database.", false);
-            return;
-        }
-
         RegistrationResult result = RegionXiService.register(fullName, employeeId, position,
                 office.getOfficeId(), email, contact, username, password, confirm,
-                provinceId, municipalityId, barangayId, zipCode);
+                province, cityMunicipality, barangay, zipCode);
         if (!result.isSuccess()) {
             showMsg(result.getMessage(), false);
             return;
@@ -907,9 +793,9 @@ public class SignUp extends javax.swing.JFrame {
         txtFullName.setText("");
         txtEmployeeId.setText("");
         cmbPosition.setSelectedIndex(0);
-        cmbProvince.setSelectedIndex(0);
-        cmbCityMunicipality.setSelectedIndex(0);
-        cmbBarangay.setSelectedIndex(0);
+        txtProvince.setText("");
+        txtCityMunicipality.setText("");
+        txtBarangay.setText("");
         txtZipCode.setText("");
         txtEmail.setText("");
         txtContact.setText("");

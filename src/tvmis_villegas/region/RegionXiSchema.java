@@ -236,10 +236,11 @@ public final class RegionXiSchema {
         addColumnIfMissing(conn, "employees", "suspended_by", "INT NULL");
         addUniqueIndexIfMissing(conn, "personnel", "employee_id", "uq_personnel_employee_id");
 
-        // Address columns on personnel table
-        addColumnIfMissing(conn, "personnel", "province_id", "INT NULL");
-        addColumnIfMissing(conn, "personnel", "municipality_id", "INT NULL");
-        addColumnIfMissing(conn, "personnel", "barangay_id", "INT NULL");
+        // Address columns on personnel table — manually entered VARCHAR values
+        // (replaces the old FK-based province_id / municipality_id / barangay_id)
+        addColumnIfMissing(conn, "personnel", "province", "VARCHAR(100) NULL");
+        addColumnIfMissing(conn, "personnel", "city_municipality", "VARCHAR(100) NULL");
+        addColumnIfMissing(conn, "personnel", "barangay", "VARCHAR(100) NULL");
         addColumnIfMissing(conn, "personnel", "zip_code", "VARCHAR(10) NULL");
 
         // Add SUSPENDED to the user_accounts account_status enum if missing

@@ -46,15 +46,19 @@ CREATE TABLE roles (
 -- 2. personnel
 -- ----------------------------------------------------------------------------
 CREATE TABLE personnel (
-    personnel_id    INT AUTO_INCREMENT PRIMARY KEY,
-    full_name       VARCHAR(100) NOT NULL,
-    employee_id     VARCHAR(30)  UNIQUE,
-    email           VARCHAR(100),
-    contact_number  VARCHAR(20),
-    office_branch   VARCHAR(100),
-    address         VARCHAR(255),
-    position        VARCHAR(100),
-    created_at      DATETIME     DEFAULT CURRENT_TIMESTAMP,
+    personnel_id       INT AUTO_INCREMENT PRIMARY KEY,
+    full_name          VARCHAR(100) NOT NULL,
+    employee_id        VARCHAR(30)  UNIQUE,
+    email              VARCHAR(100),
+    contact_number     VARCHAR(20),
+    office_branch      VARCHAR(100),
+    address            VARCHAR(255),
+    province           VARCHAR(100) NULL,
+    city_municipality  VARCHAR(100) NULL,
+    barangay           VARCHAR(100) NULL,
+    zip_code           VARCHAR(10)  NULL,
+    position           VARCHAR(100),
+    created_at         DATETIME     DEFAULT CURRENT_TIMESTAMP,
     CONSTRAINT chk_personnel_position CHECK (
         position IS NULL OR position IN ('Administrator', 'LTO Field Officer', 'LTO Traffic Enforcer'))
 ) ENGINE=InnoDB;

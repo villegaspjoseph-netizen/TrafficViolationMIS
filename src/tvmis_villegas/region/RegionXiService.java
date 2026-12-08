@@ -324,17 +324,18 @@ public final class RegionXiService {
     // ================= REGISTRATION =================
 
     /**
-     * Validates and submits one registration with detailed address information.
-     * Province, municipality, and barangay are selected from Region XI master
-     * tables; zip code is a free-text field.
+     * Validates and submits one registration with manually entered address fields.
+     * Province, city/municipality, and barangay are stored as plain VARCHAR text
+     * (no cascading dropdowns, no foreign key lookups). Zip code is a free-text field.
      */
     public static synchronized RegistrationResult register(String fullName, String employeeNumber,
             String position, int officeId, String email, String contactNumber,
             String username, String password, String confirmPassword,
-            int provinceId, int municipalityId, int barangayId, String zipCode) {
+            String province, String cityMunicipality, String barangay, String zipCode) {
 
         String inputError = validateInput(fullName, employeeNumber, position, officeId, email,
-                contactNumber, username, password, confirmPassword);
+                contactNumber, username, password, confirmPassword,
+                province, cityMunicipality, barangay);
         if (inputError != null) {
             return RegistrationResult.fail(inputError);
         }
@@ -362,14 +363,12 @@ public final class RegionXiService {
 
             int roleId = defaultRoleId(conn);
             String passwordHash = HASHER.hashPassword(password);
-            String address = (barangayId > 0 ? barangayId + " - " : "")
-                + (municipalityId > 0 ? municipalityId + " - " : "")
-                + (provinceId > 0 ? provinceId + " - " : "")
-                + zipCode;
+            String address = province + ", " + cityMunicipality + ", " + barangay
+                + (zipCode != null && !zipCode.isEmpty() ? ", " + zipCode : "");
 
             int personnelId = insertPersonnel(conn, fullName, employeeNumber, email,
-                    contactNumber, office, address, position, provinceId, municipalityId,
-                    barangayId, zipCode);
+                    contactNumber, office, address, position,
+                    province, cityMunicipality, barangay, zipCode);
             int userId = insertLegacyUser(conn, personnelId, username, passwordHash, roleId);
             int employeeId = insertEmployee(conn, personnelId, employeeNumber, fullName,
                     position, office, email, contactNumber);
@@ -396,7 +395,8 @@ public final class RegionXiService {
 
     private static String validateInput(String fullName, String employeeNumber, String position,
             int officeId, String email, String contactNumber, String username,
-            String password, String confirmPassword) {
+            String password, String confirmPassword,
+            String province, String cityMunicipality, String barangay) {
         if (isBlank(fullName)) return "Full Name is required.";
         if (fullName.trim().length() < 3) return "Please enter the complete Full Name.";
         if (isBlank(employeeNumber)) return "Employee ID Number is required.";
@@ -420,6 +420,9 @@ public final class RegionXiService {
         if (password == null || password.isEmpty()) return "Password is required.";
         if (password.length() < 8) return "Password must be at least 8 characters.";
         if (!password.equals(confirmPassword)) return "Password and Confirm Password do not match.";
+        if (isBlank(province)) return "Province is required.";
+        if (isBlank(cityMunicipality)) return "City / Municipality is required.";
+        if (isBlank(barangay)) return "Barangay is required.";
         return null;
     }
 
@@ -489,11 +492,11 @@ public final class RegionXiService {
 
     private static int insertPersonnel(Connection conn, String fullName, String employeeNumber,
             String email, String contactNumber, LtoOffice office, String address,
-            String position, int provinceId, int municipalityId, int barangayId,
+            String position, String province, String cityMunicipality, String barangay,
             String zipCode) throws SQLException {
         String sql = "INSERT INTO personnel "
                 + "(full_name, employee_id, email, contact_number, office_branch, address, position, "
-                + "province_id, municipality_id, barangay_id, zip_code) "
+                + "province, city_municipality, barangay, zip_code) "
                 + "VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)";
         try (PreparedStatement ps = conn.prepareStatement(sql, Statement.RETURN_GENERATED_KEYS)) {
             ps.setString(1, fullName.trim());
@@ -503,9 +506,9 @@ public final class RegionXiService {
             ps.setString(5, office.getOfficeName());
             ps.setString(6, address);
             ps.setString(7, position.trim());
-            if (provinceId > 0) ps.setInt(8, provinceId); else ps.setNull(8, java.sql.Types.INTEGER);
-            if (municipalityId > 0) ps.setInt(9, municipalityId); else ps.setNull(9, java.sql.Types.INTEGER);
-            if (barangayId > 0) ps.setInt(10, barangayId); else ps.setNull(10, java.sql.Types.INTEGER);
+            ps.setString(8, province.trim());
+            ps.setString(9, cityMunicipality.trim());
+            ps.setString(10, barangay.trim());
             ps.setString(11, zipCode != null ? zipCode.trim() : "");
             ps.executeUpdate();
             return generatedId(ps);

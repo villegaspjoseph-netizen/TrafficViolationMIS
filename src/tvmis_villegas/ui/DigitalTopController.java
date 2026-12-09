@@ -53,14 +53,10 @@ public class DigitalTopController {
     }
 
     /** Generates and saves a Digital T.O.P. for the given apprehension id.
-     *  Returns the created {@link DigitalTop} or null on failure. */
-    public DigitalTop generateTop(int apprehensionId) {
-        try {
-            return topService.generateAndSave(apprehensionId);
-        } catch (Exception ex) {
-            ErrorReporter.unexpected("DigitalTopController.generateTop", ex);
-            return null;
-        }
+     *  Returns the created {@link DigitalTop}.
+     *  @throws Exception if generation or persistence fails (propagated to the caller for user feedback). */
+    public DigitalTop generateTop(int apprehensionId) throws Exception {
+        return topService.generateAndSave(apprehensionId);
     }
 
     /** Persists the given T.O.P. record (placeholder — save is handled in generateTop). */

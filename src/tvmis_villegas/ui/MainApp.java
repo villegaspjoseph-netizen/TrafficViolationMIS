@@ -53,6 +53,7 @@ public class MainApp extends JFrame {
     private JLabel pageTitle;
     private JLabel breadcrumbLabel;
     private AuditLogsPanel auditLogsPanel;
+    private DigitalTopRecordsPanel digitopRecords;
     private final Map<String, NavButton> navButtons = new java.util.HashMap<>();
 
     // Sidebar colors per professional navy theme spec
@@ -398,7 +399,7 @@ public class MainApp extends JFrame {
         apprehensionPanel.setDigitalTopPanel(digitopPanel);
         content.add(apprehensionPanel, "unifiedviolators");
         content.add(digitopPanel, "digitop");
-        DigitalTopRecordsPanel digitopRecords = new DigitalTopRecordsPanel();
+        digitopRecords = new DigitalTopRecordsPanel();
         digitopRecords.setNavigator(() -> navigateTo("digitop"));
         content.add(digitopRecords, "digitoprecords");
 
@@ -501,6 +502,8 @@ public class MainApp extends JFrame {
         cl.show(content, target);
         if ("auditlogs".equals(target)) {
             auditLogsPanel.refresh(); // reload logs for the active admin
+        } else if ("digitoprecords".equals(target)) {
+            digitopRecords.loadTable(); // always show the latest T.O.P. records
         }
         pageTitle.setText(displayName(target));
         breadcrumbLabel.setText(breadcrumbName(target));

@@ -963,33 +963,34 @@ public class DigitalTopGenerator extends JPanel {
                 "Duplicate T.O.P. Prevented", JOptionPane.WARNING_MESSAGE);
             return;
         }
-        DigitalTop top = controller.generateTop(selectedApprehensionId);
-        if (top == null) {
+        try {
+            DigitalTop top = controller.generateTop(selectedApprehensionId);
+            currentTop = top;
+            populateRightDocument(currentSummary, currentTop);
             JOptionPane.showMessageDialog(this,
-                "Failed to generate T.O.P. See error log.", "Generation Failed",
-                JOptionPane.ERROR_MESSAGE);
-            return;
-        }
-        currentTop = top;
-        populateRightDocument(currentSummary, currentTop);
-        JOptionPane.showMessageDialog(this,
-            "Digital T.O.P. Issued — Reference " + top.getTopNumber(),
-            "Issued", JOptionPane.INFORMATION_MESSAGE);
+                "Digital T.O.P. Issued — Reference " + top.getTopNumber(),
+                "Issued", JOptionPane.INFORMATION_MESSAGE);
 
-        // Notify records panel to refresh its table
-        if (onTopGenerated != null) {
-            onTopGenerated.run();
-        }
-
-        // Refresh record combo so status updates (e.g., "[No T.O.P. Issued]" → "[Issued: ...]")
-        loadRecords();
-        // Re-select the same record so its card stays populated
-        for (int i = 0; i < cmbSelectRecord.getItemCount(); i++) {
-            String item = cmbSelectRecord.getItemAt(i);
-            if (item != null && item.startsWith(selectedApprehensionId + " |")) {
-                cmbSelectRecord.setSelectedIndex(i);
-                break;
+            // Notify records panel to refresh its table
+            if (onTopGenerated != null) {
+                onTopGenerated.run();
             }
+
+            // Refresh record combo so status updates (e.g., "[No T.O.P. Issued]" → "[Issued: ...]")
+            loadRecords();
+            // Re-select the same record so its card stays populated
+            for (int i = 0; i < cmbSelectRecord.getItemCount(); i++) {
+                String item = cmbSelectRecord.getItemAt(i);
+                if (item != null && item.startsWith(selectedApprehensionId + " |")) {
+                    cmbSelectRecord.setSelectedIndex(i);
+                    break;
+                }
+            }
+        } catch (Exception ex) {
+            ErrorReporter.unexpected("DigitalTopGenerator.onGenerateTop", ex);
+            JOptionPane.showMessageDialog(this,
+                "Failed to generate T.O.P.: " + ex.getMessage(),
+                "Generation Failed", JOptionPane.ERROR_MESSAGE);
         }
     }
 

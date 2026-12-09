@@ -106,9 +106,6 @@ public class AuthenticationServiceImpl implements AuthenticationService {
         if ("LTO Traffic Enforcer".equalsIgnoreCase(selected) && "LTO Enforcer".equalsIgnoreCase(actual)) {
             return true;
         }
-        if ("LTO Regional Personnel".equalsIgnoreCase(selected) && "LTO REGIONAL PERSONNEL".equalsIgnoreCase(actual)) {
-            return true;
-        }
         return false;
     }
 

@@ -19,6 +19,12 @@
     </properties>
 
     <dependencies>
+        <!-- FlatLaf look and feel (packaged in lib/flatlaf-3.3.jar) -->
+        <dependency>
+            <groupId>com.formdev</groupId>
+            <artifactId>flatlaf</artifactId>
+            <version>3.3</version>
+        </dependency>
         <dependency>
             <groupId>org.openjfx</groupId>
             <artifactId>javafx-controls</artifactId>
